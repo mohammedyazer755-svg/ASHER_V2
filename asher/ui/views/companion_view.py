@@ -1,0 +1,229 @@
+"""ASHER companion view presentation and UI wiring."""
+from __future__ import annotations
+import json
+from PySide6.QtCore import QTimer, Qt
+from PySide6.QtGui import QColor, QPalette
+from PySide6.QtWidgets import (
+    QFrame,
+    QHBoxLayout,
+    QPlainTextEdit,
+    QPushButton,
+    QSizePolicy,
+    QVBoxLayout,
+    QWidget,
+)
+from asher.core.state import AssistantState
+from asher.ui.controller import DesktopSettings, PendingAction
+from asher.ui.orb_widget import visual_for_state
+from asher.ui.web_orb_widget import CompanionOrbHost
+from typing import Any
+from .base_page import _label
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from asher.ui.window import AsherMainWindow
+
+
+class CompanionModePage(QWidget):
+    """Minimal immersive scene shown only during an active voice interaction.
+
+    Workspace owns history, diagnostics and detailed runtime data. Companion
+    mode intentionally keeps only the living ASHER visual, truthful state
+    text, a tiny provider indicator and the always-available local Stop path.
+    """
+
+    def __init__(self, window: "AsherMainWindow") -> None:
+        super().__init__()
+        self.window = window
+        self.setObjectName("companionMode")
+        # QWidget style backgrounds are platform-dependent unless the
+        # widget explicitly paints its Window role.  Match the cinematic
+        # canvas exactly so the square orb widget can never be visible.
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        companion_palette = self.palette()
+        companion_palette.setColor(QPalette.ColorRole.Window, QColor("#02050B"))
+        self.setPalette(companion_palette)
+        self.setAutoFillBackground(True)
+        root = QVBoxLayout(self)
+        self.root_layout = root
+        # Full-frame Companion canvas. Controls keep their own padding.
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
+
+        top = QHBoxLayout()
+        top.setContentsMargins(24, 16, 24, 8)
+        self.brand = _label("ASHER", "companionBrand")
+        top.addWidget(self.brand)
+        top.addStretch()
+        self.presence = _label("LOCAL", "companionTelemetry")
+        top.addWidget(self.presence)
+        gesture = QPushButton("GESTURES")
+        gesture.setObjectName("companionGesture")
+        gesture.setCheckable(True)
+        gesture.setToolTip(
+            "Enable local camera hand tracking for visual rotation and energy unfolding"
+        )
+        gesture.toggled.connect(self._toggle_gestures)
+        self.gesture_button = gesture
+        top.addWidget(gesture)
+        stop = QPushButton("STOP")
+        stop.setObjectName("companionStop")
+        stop.setToolTip("Emergency stop — cancel the active ASHER plan and voice output")
+        stop.setMinimumWidth(74)
+        stop.clicked.connect(window.emergency_stop)
+        self.stop_button = stop
+        top.addWidget(stop)
+        self.top_layout = top
+        root.addLayout(top)
+
+        self.orb = CompanionOrbHost(self)
+        self.orb.set_overlay_text("LISTENING", "")
+        self.orb.rendererChanged.connect(self._renderer_changed)
+        self.orb.gestureStateChanged.connect(self._gesture_state_changed)
+        self._renderer_changed(
+            self.orb.uses_webgl,
+            self.orb.renderer_error or "Local WebGL renderer is starting",
+        )
+        root.addWidget(self.orb, 1)
+
+        # Hidden compatibility labels keep real state/message text available
+        # to accessibility/smoke tests without cluttering the immersive view.
+        self.state = _label("STANDBY", "companionState")
+        self.message = _label("Say “Hey Asher”", "companionMessage")
+        self.state.setVisible(False)
+        self.message.setVisible(False)
+        root.addWidget(self.state)
+        root.addWidget(self.message)
+
+        self.confirm = QFrame()
+        self.confirm.setObjectName("companionConfirm")
+        self.confirm.setMaximumWidth(760)
+        confirm_layout = QVBoxLayout(self.confirm)
+        confirm_layout.setContentsMargins(18, 12, 18, 12)
+        confirm_layout.setSpacing(8)
+        self.confirm_summary = _label("", "companionMessage")
+        self.confirm_summary.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        confirm_layout.addWidget(self.confirm_summary)
+        self.confirm_preview_label = _label("EXACT PREVIEW", "companionTelemetry")
+        self.confirm_preview_label.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        confirm_layout.addWidget(self.confirm_preview_label)
+        self.confirm_preview = QPlainTextEdit()
+        self.confirm_preview.setObjectName("companionPreview")
+        self.confirm_preview.setReadOnly(True)
+        self.confirm_preview.setAccessibleName("Exact pending action preview")
+        self.confirm_preview.setMinimumHeight(96)
+        self.confirm_preview.setMaximumHeight(150)
+        confirm_layout.addWidget(self.confirm_preview)
+        actions = QHBoxLayout()
+        actions.addStretch()
+        cancel = QPushButton("Cancel")
+        cancel.clicked.connect(window.reject_pending)
+        approve = QPushButton("Approve")
+        approve.setObjectName("primary")
+        approve.clicked.connect(window.approve_pending)
+        self.cancel_button = cancel
+        actions.addWidget(cancel)
+        actions.addWidget(approve)
+        actions.addStretch()
+        confirm_layout.addLayout(actions)
+        self.confirm.setVisible(False)
+        root.addWidget(self.confirm, 0, Qt.AlignmentFlag.AlignHCenter)
+        QTimer.singleShot(0, self._fit_orb_to_viewport)
+
+    def _renderer_changed(self, webgl_active: bool, detail: str) -> None:
+        self.gesture_button.setEnabled(bool(webgl_active))
+        self.gesture_button.setToolTip(str(detail or "Local WebGL renderer"))
+        if not webgl_active and self.gesture_button.isChecked():
+            self.gesture_button.setChecked(False)
+
+    def _toggle_gestures(self, enabled: bool) -> None:
+        applied = self.orb.set_gesture_enabled(bool(enabled))
+        if applied != bool(enabled):
+            self.gesture_button.setChecked(applied)
+        self.gesture_button.setText("GESTURES ON" if applied else "GESTURES")
+
+    def _gesture_state_changed(self, enabled: bool, detail: str) -> None:
+        if self.gesture_button.isChecked() != bool(enabled):
+            self.gesture_button.setChecked(bool(enabled))
+        self.gesture_button.setText("GESTURES ON" if enabled else "GESTURES")
+        if detail:
+            self.gesture_button.setToolTip(str(detail))
+
+    def _fit_orb_to_viewport(self) -> int:
+        """Keep WebGL fluid and report the usable viewport short edge."""
+
+        top_height = max(
+            self.brand.sizeHint().height(),
+            self.stop_button.sizeHint().height(),
+        )
+        confirmation_height = (
+            self.confirm.sizeHint().height() if not self.confirm.isHidden() else 0
+        )
+        available_width = max(1, self.width())
+        available_height = max(
+            1,
+            self.height() - top_height - confirmation_height - 24,
+        )
+        self.orb.setMinimumSize(1, 1)
+        self.orb.setMaximumSize(16777215, 16777215)
+        self.orb.setSizePolicy(
+            QSizePolicy.Policy.Expanding,
+            QSizePolicy.Policy.Expanding,
+        )
+        self.orb.updateGeometry()
+        return min(available_width, available_height)
+
+    def resizeEvent(self, event: Any) -> None:  # noqa: N802 - Qt callback
+        super().resizeEvent(event)
+        self._fit_orb_to_viewport()
+
+    def set_state_event(self, event: Any) -> None:
+        state = getattr(event, "state", None)
+        if isinstance(state, AssistantState):
+            self.orb.set_state(state)
+            self.state.setText(state.value.upper().replace("_", " "))
+        message = str(getattr(event, "message", "") or "").strip()
+        if message:
+            self.message.setText(message)
+        self.orb.set_overlay_text(self.state.text(), self.message.text())
+
+    def refresh_status(self, status: Any) -> None:
+        self.orb.set_state(status.state)
+        microphone_level = (
+            getattr(status, "microphone_level", 0.0)
+            if status.microphone_active
+            else 0.0
+        )
+        self.orb.set_audio_level(microphone_level)
+        state_text = status.state.value.upper().replace("_", " ")
+        message = status.message or visual_for_state(status.state).label
+        self.state.setText(state_text)
+        self.message.setText(message)
+        self.orb.set_overlay_text(state_text, message)
+        self.presence.setText("LOCAL" if status.offline else "LOCAL + API")
+        if status.emergency_stopped:
+            self.presence.setText("STOPPED")
+
+    def refresh_settings(self, settings: DesktopSettings) -> None:
+        profile = str(settings.voice_profile or "default").replace("_", " ")
+        self.presence.setToolTip(f"Voice: {profile}")
+
+    def refresh_pending(self, pending: PendingAction | None) -> None:
+        self.confirm.setVisible(pending is not None)
+        if pending is None:
+            self.confirm_summary.setText("")
+            self.confirm_preview.clear()
+            self._fit_orb_to_viewport()
+            return
+        self.confirm_summary.setText(
+            f"{pending.action} · {pending.target} · {pending.effect} · "
+            f"{pending.risk.name.replace('_', ' ')}"
+        )
+        # Render the complete preview as plain text so message/body fields
+        # remain visible and selectable without interpreting user-provided
+        # content as rich text or HTML.
+        self.confirm_preview.setPlainText(
+            json.dumps(dict(pending.preview), indent=2, ensure_ascii=False, sort_keys=True)
+        )
+        self._fit_orb_to_viewport()

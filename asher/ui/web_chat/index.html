@@ -28,27 +28,23 @@
 <div class="app">
 <aside class="sidebar" aria-label="Main navigation">
  <div class="brand"><span class="brand-mark"><svg><use href="#i-mark"/></svg></span><span>asher<span class="brand-period">.</span></span><button id="collapse" class="icon-button" aria-label="Collapse sidebar" title="Collapse sidebar"><svg><use href="#i-menu"/></svg></button></div>
- <nav class="primary-nav">
-  <button class="nav-item selected" id="chat-nav" aria-current="page"><svg><use href="#i-chat"/></svg><span>Chat</span><span class="key-hint" aria-label="Control L">⌃L</span></button>
-  <button class="nav-item" data-page="Companion"><svg><use href="#i-companion"/></svg><span>Companion</span><span class="nav-dot"></span></button>
- </nav>
  <div class="nav-label">WORKSPACE</div>
- <nav>
-  <button class="nav-item" data-page="Memory"><svg><use href="#i-memory"/></svg><span>Memory</span></button>
+ <nav class="primary-nav">
+  <button class="nav-item selected" id="chat-nav" aria-current="page"><svg><use href="#i-chat"/></svg><span>Conversation</span><span class="key-hint" aria-label="Control L">Ctrl L</span></button>
   <button class="nav-item" data-page="Activity log"><svg><use href="#i-activity"/></svg><span>Activity</span></button>
-  <button class="nav-item" data-page="Confirmation"><svg><use href="#i-check"/></svg><span>Approvals</span><span id="pending-count" hidden>1</span></button>
+  <button class="nav-item" data-page="Memory"><svg><use href="#i-memory"/></svg><span>Memory</span></button>
  </nav>
  <div class="session-nav" id="session-nav" hidden><div class="nav-label">THIS SESSION</div><button id="session-link" title="Return to this conversation"></button></div>
  <div class="sidebar-bottom">
-  <button class="nav-item" data-page="Settings"><svg><use href="#i-settings"/></svg><span>Settings</span></button>
-  <button class="nav-item" data-page="Diagnostics"><svg><use href="#i-activity"/></svg><span>Diagnostics</span></button>
+  <div class="nav-label">UTILITY</div>
+  <button class="nav-item" data-page="Settings"><svg><use href="#i-settings"/></svg><span>Settings</span><span id="pending-count" hidden>1</span></button>
   <div class="local-card"><span class="local-icon"><svg><use href="#i-shield"/></svg></span><div><strong id="mode-name">Connecting</strong><span id="mode-detail">Preparing your workspace</span></div></div>
  </div>
 </aside>
 <main>
  <header class="topbar">
   <div class="topbar-left"><button id="expand" class="icon-button" aria-label="Expand sidebar" hidden><svg><use href="#i-menu"/></svg></button><span class="page-label">ASHER</span><span class="divider"></span><span class="status"><span class="status-dot"></span><span id="state-label">Connecting</span></span></div>
-  <div class="topbar-right"><button id="reset" class="text-button" hidden>Reset stop</button><button id="reauth" class="text-button" hidden>Verify session</button><button id="stop" class="stop-button" title="Stop voice and actions · Ctrl+Shift+Space"><svg><use href="#i-stop"/></svg><span>Emergency stop</span></button></div>
+  <div class="topbar-right"><button class="text-button" data-page="Companion">Companion view</button><button id="reset" class="text-button" hidden>Reset stop</button><button id="reauth" class="text-button" hidden>Verify session</button><button id="stop" class="stop-button" title="Stop voice and actions · Ctrl+Shift+Space"><svg><use href="#i-stop"/></svg><span>Emergency stop</span></button></div>
  </header>
  <section class="chat-stage" id="chat-stage" aria-label="Conversation">
   <div class="welcome" id="welcome">

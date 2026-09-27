@@ -1,0 +1,228 @@
+"""ASHER workspace presentation and UI wiring."""
+from __future__ import annotations
+from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QPushButton, QStackedWidget, QVBoxLayout
+from typing import Any
+from .activity_view import ActivityPage, ConversationPage
+from .approvals_view import ConfirmationPage
+from .base_page import _label
+from .companion_view import CompanionModePage
+from .home_view import HomePage
+from .memory_view import MemoryPage
+from .safety_view import PermissionsPage, UsersPage
+from .settings_view import DiagnosticsPage, SettingsPage
+from .widgets import AmbientWorkspace, BrandMark, StatusChipLabel, VectorNavButton
+
+NAV_ITEMS = (("Conversation", "conversation"), ("Activity", "activity"), ("Memory", "memory"), ("Settings", "settings"))
+
+
+class WorkspaceMixin:
+    """Build the workspace shell and maintain its responsive navigation."""
+
+    def _build_shell(self) -> None:
+        self.mode_stack = QStackedWidget()
+        self.setCentralWidget(self.mode_stack)
+
+        workspace = AmbientWorkspace()
+        self.workspace = workspace
+        workspace.setObjectName("workspace")
+        root = QVBoxLayout(workspace)
+        self.workspace_root_layout = root
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
+
+        shell = QFrame()
+        self.workspace_shell = shell
+        shell.setObjectName("workspaceShell")
+        shell_layout = QHBoxLayout(shell)
+        self.workspace_shell_layout = shell_layout
+        shell_layout.setContentsMargins(14, 14, 14, 14)
+        shell_layout.setSpacing(12)
+        root.addWidget(shell, 1)
+
+        sidebar = QFrame()
+        self.sidebar = sidebar
+        sidebar.setObjectName("sidebar")
+        sidebar.setFixedWidth(190)
+        side = QVBoxLayout(sidebar)
+        self.sidebar_layout = side
+        side.setContentsMargins(14, 19, 14, 16)
+        side.setSpacing(4)
+        brand_row = QHBoxLayout()
+        brand_row.setSpacing(10)
+        brand_mark = BrandMark()
+        brand_row.addWidget(brand_mark)
+        brand_copy = QVBoxLayout()
+        brand_copy.setSpacing(1)
+        self.brand_label = _label("ASHER", "brand")
+        self.brand_label.setWordWrap(False)
+        self.brand_subtitle = _label("PRIVATE WINDOWS ASSISTANT", "brandSub")
+        self.brand_subtitle.setWordWrap(False)
+        brand_copy.addWidget(self.brand_label)
+        brand_copy.addWidget(self.brand_subtitle)
+        brand_row.addLayout(brand_copy, 1)
+        side.addLayout(brand_row)
+        side.addSpacing(16)
+        self.nav_section_labels = [_label("WORKSPACE", "subtitle")]
+        side.addWidget(self.nav_section_labels[0])
+        for name, icon_key in NAV_ITEMS:
+            display_name = "VoiceGuard" if name == "Users & VoiceGuard" else name.replace(" & ", " + ")
+            button = VectorNavButton(display_name, icon_key)
+            button.setToolTip(name)
+            route = "Home" if name == "Conversation" else "Activity log" if name == "Activity" else name
+            button.clicked.connect(lambda _checked=False, item=route: self.select_page(item))
+            self._nav_buttons.append(button)
+            if name == 'Settings':
+                side.addStretch()
+                utility = _label('UTILITY', 'subtitle')
+                self.nav_section_labels.append(utility)
+                side.addWidget(utility)
+            side.addWidget(button)
+        core = QFrame()
+        self.sidebar_core = core
+        core.setObjectName("sidebarCore")
+        core_layout = QVBoxLayout(core)
+        core_layout.setContentsMargins(11, 10, 11, 10)
+        core_layout.setSpacing(4)
+        core_layout.addWidget(_label("LOCAL CORE", "sidebarCoreTitle"))
+        core_layout.addWidget(_label("Memory stays local", "sidebarCoreText"))
+        core_layout.addWidget(_label("Guarded actions · auditable steps", "sidebarCoreText"))
+        side.addWidget(core)
+        shell_layout.addWidget(sidebar)
+
+        right = QVBoxLayout()
+        right.setContentsMargins(0, 0, 0, 0)
+        right.setSpacing(12)
+        header = QFrame()
+        self.header = header
+        header.setObjectName("header")
+        header.setMinimumHeight(70)
+        header_layout = QHBoxLayout(header)
+        header_layout.setContentsMargins(17, 8, 12, 8)
+        header_layout.setSpacing(9)
+
+        state_dot = QFrame()
+        self.header_state_dot = state_dot
+        state_dot.setObjectName("stateDot")
+        state_dot.setFixedSize(8, 8)
+        state_dot.setAccessibleName("Assistant status indicator")
+        header_layout.addWidget(state_dot)
+        self.header_state = _label("STANDBY", "state")
+        self.header_state.setWordWrap(False)
+        header_layout.addWidget(self.header_state)
+        self.header_message = _label("Ready for Hey Asher", "muted")
+        self.header_message.setWordWrap(False)
+        header_layout.addWidget(self.header_message, 1)
+        header_layout.addStretch(1)
+
+        trust_cluster = QFrame()
+        trust_cluster.setObjectName("trustCluster")
+        trust_layout = QHBoxLayout(trust_cluster)
+        trust_layout.setContentsMargins(5, 4, 5, 4)
+        trust_layout.setSpacing(2)
+        self.header_offline = StatusChipLabel("LOCAL ONLY", "#67C8FF")
+        trust_layout.addWidget(self.header_offline)
+        self.header_api = StatusChipLabel("API DISABLED", "#9386A8")
+        trust_layout.addWidget(self.header_api)
+        self.header_session = StatusChipLabel("SESSION ACTIVE", "#82E7C7")
+        trust_layout.addWidget(self.header_session)
+        header_layout.addWidget(trust_cluster)
+        self.reauthenticate_button = QPushButton("Re-authenticate")
+        self.reauthenticate_button.setObjectName("reauthButton")
+        self.reauthenticate_button.setToolTip(
+            "Use device authentication to create a fresh owner session"
+        )
+        self.reauthenticate_button.clicked.connect(self.reauthenticate_owner)
+        self.reauthenticate_button.setVisible(False)
+        header_layout.addWidget(self.reauthenticate_button)
+        stop = QPushButton("EMERGENCY STOP")
+        stop.setObjectName("dangerButton")
+        stop.setMinimumHeight(38)
+        stop.setMaximumWidth(170)
+        stop.clicked.connect(self.emergency_stop)
+        self.emergency_stop_button = stop
+        header_layout.addWidget(stop)
+        reset_stop = QPushButton("Reset stop")
+        reset_stop.clicked.connect(self.reset_emergency_stop)
+        reset_stop.setVisible(False)
+        self.reset_stop_button = reset_stop
+        header_layout.addWidget(reset_stop)
+        right.addWidget(header)
+
+        self.stack = QStackedWidget()
+        self.home = HomePage(self)
+        self.conversation_page = ConversationPage(self)
+        self.confirmation_page = ConfirmationPage(self)
+        self.memory_page = MemoryPage(self)
+        self.users_page = UsersPage(self)
+        self.permissions_page = PermissionsPage(self)
+        self.activity_page = ActivityPage(self)
+        self.settings_page = SettingsPage(self)
+        self.diagnostics_page = DiagnosticsPage(self)
+        pages = (
+            ("Home", self.home),
+            ("Conversation", self.conversation_page),
+            ("Confirmation", self.confirmation_page),
+            ("Memory", self.memory_page),
+            ("Users & VoiceGuard", self.users_page),
+            ("Permissions", self.permissions_page),
+            ("Activity log", self.activity_page),
+            ("Settings", self.settings_page),
+            ("Diagnostics", self.diagnostics_page),
+        )
+        for name, page in pages:
+            self._pages[name] = page
+            self.stack.addWidget(page)
+        right.addWidget(self.stack, 1)
+        shell_layout.addLayout(right, 1)
+
+        self.companion_mode = CompanionModePage(self)
+        self.mode_stack.addWidget(workspace)
+        self.mode_stack.addWidget(self.companion_mode)
+        self.mode_stack.setCurrentWidget(workspace)
+        # Warm the sealed local WebGL surface while Workspace is visible.
+        # Mode switching itself still follows controller truth immediately.
+        self.companion_mode.orb.prewarm()
+        self.select_page("Home")
+
+    def resizeEvent(self, event: Any) -> None:  # noqa: N802
+        super().resizeEvent(event)
+        if hasattr(self, "workspace"):
+            self._sync_workspace_density()
+
+    def _sync_workspace_density(self) -> None:
+        """Use an icon rail and quieter header on constrained viewports."""
+
+        if not hasattr(self, "sidebar"):
+            return
+        compact = self.width() < 1300 or self.height() < 800
+        if compact == self._compact_shell:
+            return
+        self._compact_shell = compact
+
+        if compact:
+            self.workspace_root_layout.setContentsMargins(0, 0, 0, 0)
+            self.workspace_shell_layout.setContentsMargins(0, 0, 16, 16)
+            self.workspace_shell_layout.setSpacing(10)
+            self.sidebar.setFixedWidth(78)
+            self.sidebar_layout.setContentsMargins(10, 17, 10, 14)
+        else:
+            self.workspace_root_layout.setContentsMargins(0, 0, 0, 0)
+            self.workspace_shell_layout.setContentsMargins(0, 0, 24, 24)
+            self.workspace_shell_layout.setSpacing(12)
+            self.sidebar.setFixedWidth(190)
+            self.sidebar_layout.setContentsMargins(14, 19, 14, 16)
+
+        self.brand_label.setVisible(not compact)
+        self.brand_subtitle.hide()
+        for label in self.nav_section_labels:
+            label.setVisible(not compact)
+        self.sidebar_core.hide()
+        self.header_message.setVisible(
+            not compact or self.header_state.text() == "ERROR"
+        )
+        for button, (name, _icon_key) in zip(self._nav_buttons, NAV_ITEMS):
+            button.setText("" if compact else ("VoiceGuard" if name == "Users & VoiceGuard" else name.replace(" & ", " + ")))
+        QTimer.singleShot(0, self.home._sync_layout_mode)
+        from asher.ui.web_chat_widget import sync
+        sync(self.home)

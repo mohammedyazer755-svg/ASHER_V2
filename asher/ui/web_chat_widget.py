@@ -15,7 +15,7 @@ from .web_orb_widget import WEBENGINE_AVAILABLE
 ROOT = Path(__file__).resolve().with_name('web_chat')
 INDEX = ROOT / 'index.html'
 PAGES = frozenset({'Home', 'Conversation', 'Companion', 'Memory', 'Activity log',
-                   'Confirmation', 'Settings', 'Diagnostics', 'Permissions', 'Users & VoiceGuard'})
+                   'Confirmation', 'Settings', 'Diagnostics', 'Safety', 'Activity', 'Permissions', 'Users & VoiceGuard'})
 
 
 def local_asset_allowed(url) -> bool:

@@ -53,6 +53,10 @@ QProgressBar#micMeter::chunk { background: $accent; border-radius: ${radius}px; 
 QScrollBar:vertical { background: transparent; width: ${s8}px; }
 QScrollBar::handle:vertical { background: $secondary; min-height: ${s24}px; }
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
+QTabWidget::pane { border: 1px solid $elevated; border-radius: ${card_radius}px; background: $canvas; }
+QTabBar::tab { background: $surface; color: $secondary; padding: ${s12}px ${s16}px; border-bottom: 2px solid $elevated; }
+QTabBar::tab:selected { color: $accent; border-bottom: 2px solid $accent; }
+QTabBar::tab:hover { background: $elevated; }
 QToolTip { background: $surface; color: $primary; border: 1px solid $elevated; padding: ${s8}px; }
 """).substitute(values)
 
