@@ -35,7 +35,7 @@ def local_asset_allowed(url) -> bool:
 if WEBENGINE_AVAILABLE:
     from PySide6.QtCore import QObject, QThreadPool, QTimer, QUrl, Signal, Slot, Qt
     from PySide6.QtGui import QColor
-    from PySide6.QtWidgets import QVBoxLayout, QWidget
+    from PySide6.QtWidgets import QApplication, QVBoxLayout, QWidget
     from PySide6.QtWebChannel import QWebChannel
     from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile, QWebEngineSettings, QWebEngineUrlRequestInterceptor
     from PySide6.QtWebEngineWidgets import QWebEngineView
@@ -146,7 +146,10 @@ if WEBENGINE_AVAILABLE:
             if hasattr(self.page, 'permissionRequested'):
                 self.page.permissionRequested.connect(lambda permission: permission.deny())
             self.view.load(QUrl.fromLocalFile(str(INDEX)))
-            QTimer.singleShot(10000, self._check_ready)
+            self._ready_timer = QTimer(self)
+            self._ready_timer.setSingleShot(True)
+            self._ready_timer.timeout.connect(self._check_ready)
+            self._ready_timer.start(10000)
 
         def _check_ready(self):
             if not self.connected and not self._closed:
@@ -238,10 +241,17 @@ if WEBENGINE_AVAILABLE:
                 return
             self._closed = True
             self.connected = False
+            self._ready_timer.stop()
             self.channel.deregisterObject(self.bridge)
             self.page.setWebChannel(None)
             self.view.stop()
+            self.view.close()
+            # A profile must outlive its pages, including deferred deletion.
+            # Closing the window can release this host before that event runs.
+            self.profile.setParent(QApplication.instance())
+            self.page.destroyed.connect(self.profile.deleteLater)
             self.page.deleteLater()
+            self.view.deleteLater()
 
 
 def install(home):

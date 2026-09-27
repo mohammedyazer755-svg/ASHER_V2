@@ -1,320 +1,158 @@
-<div align="center">
+# ASHER
 
-# 🌌 ASHER V2
-### **Autonomous Speech and Human Engagement Resource**
-*A local-first, voice-driven AI companion and deterministic desktop agent for Windows 11.*
+ASHER is a private, local-first Windows 11 voice assistant for conversation, desktop actions, and user-controlled memory.
 
-[![Python 3.12](https://img.shields.io/badge/Python-3.12%2B-blue.svg?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
-[![Platform](https://img.shields.io/badge/Platform-Windows%2011-0078D4.svg?style=for-the-badge&logo=windows11&logoColor=white)](https://microsoft.com/windows)
-[![UI](https://img.shields.io/badge/UI-PySide6%20%7C%20Three.js%20WebGL-00D2FF.svg?style=for-the-badge&logo=three.js&logoColor=white)](https://threejs.org/)
-[![Local AI](https://img.shields.io/badge/Local%20LLM-Ollama%20%7C%20Qwen%203.5-FF6B6B.svg?style=for-the-badge)](https://ollama.ai/)
-[![Voice](https://img.shields.io/badge/STT-Faster--Whisper-00E5FF.svg?style=for-the-badge)](https://github.com/SYSTRAN/faster-whisper)
-[![Tests](https://img.shields.io/badge/Tests-333%2F333%20Passed%20(100%25)-00C853.svg?style=for-the-badge)](run_tests.ps1)
+Speech recognition uses Faster-Whisper, reasoning uses Ollama, and the desktop uses PySide6 with a local web chat surface. The companion follows assistant state and pauses when hidden or minimized. **Settings → Appearance → Low-Resource / Minimal Mode** selects a lightweight 2D Qt orb.
 
-<br/>
+## Install
 
-<p align="center">
-  <img src="docs/assets/asher-demo-preview.gif" width="95%" alt="ASHER Live Voice & Companion Demo">
-</p>
-
-<p align="center">
-  ▶ <b><a href="https://github.com/mohammedyazer755-svg/ASHER_V2/raw/main/docs/assets/asher-demo.mp4">Watch Full Quality Demo Video (MP4)</a></b>
-</p>
-
----
-
-</div>
-
-## 📌 Executive Summary
-
-**ASHER** is an evolving, local-first desktop AI companion for Windows 11 that seamlessly bridges natural spoken conversation, user-controlled persistent memory, and deterministic, permission-controlled computer actions. 
-
-Rather than acting merely as a conversational text chatbot or an unconstrained shell executor, ASHER operates as a dependable personal computer assistant. It gives you the convenience of talking to your computer naturally while keeping every sensitive operation explicit, auditable, and firmly within your control.
-
-> **Key Philosophy:** Useful before theatrical &bull; Local by default &bull; Bounded execution &bull; Explicit authority &bull; Transparent outcomes.
-
----
-
-## 📸 Visual Showcase & UI Modes
-
-<div align="center">
-<table>
-  <tr>
-    <td width="50%" align="center">
-      <b>🌌 Cinematic WebGL 3D Companion Orb</b><br/>
-      <sub>Real-time Three.js audio reactivity, bloom shaders, and gesture responsiveness</sub><br/><br/>
-      <img src="docs/assets/asher-companion.png" width="100%" alt="Companion Orb Mode"/>
-    </td>
-    <td width="50%" align="center">
-      <b>🖥️ Modern Glassmorphism Workspace</b><br/>
-      <sub>Full-featured control center with real-time stats, tool diagnostics & session health</sub><br/><br/>
-      <img src="docs/assets/web-home.png" width="100%" alt="Workspace View"/>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center">
-      <b>💬 Web Chat Interaction Surface</b><br/>
-      <sub>Integrated local chat canvas with Geist typography, tool output previews, and history</sub><br/><br/>
-      <img src="docs/assets/clean-chat.png" width="100%" alt="Clean Chat Surface"/>
-    </td>
-    <td width="50%" align="center">
-      <b>🎨 Studio Character Presentations</b><br/>
-      <sub>Dual male/female anime aesthetic options alongside the electric-blue orb renderer</sub><br/><br/>
-      <img src="docs/assets/studio-anime.png" width="100%" alt="Studio Anime Mode"/>
-    </td>
-  </tr>
-</table>
-</div>
-
----
-
-## ⚡ Key Highlights & Core Capabilities
-
-### 🎙️ 1. Complete Local Voice Pipeline
-- **Wake Word Detection:** High-speed `"Hey Asher"` detection with word-boundary validation and turn isolation.
-- **Voice-Activity Detection (VAD):** Ambient noise gating and dynamic speech capture without clipping.
-- **Local Speech-to-Text:** Sub-second on-device transcription via **Faster-Whisper** (supports CUDA GPU acceleration and CPU fallback).
-- **Natural Text-to-Speech:** Low-latency local speech synthesis with customizable voice profiles.
-
-### 🧠 2. Hybrid Brain & Structured Planning
-- **Deterministic Fast-Path:** Instant zero-latency execution for common desktop commands (clock, apps, volume, searches, memory).
-- **Local LLM Engine:** Pluggable local LLM orchestration via **Ollama (Qwen 3.5)** for complex reasoning and natural conversation.
-- **Session-Scoped Follow-up Resolution:** Remembers prior queries across turns within the same session (e.g., *"Search YOLO pose estimation"* followed by *"Search that on YouTube"* resolves the query accurately).
-
-### 🛡️ 3. Deterministic Safety & Zero Unsafe Shell
-- **No Arbitrary Shell Execution:** ASHER never exposes raw CMD/PowerShell or `shell=True` execution to the LLM.
-- **Strictly Typed Tool Registry:** Every action passes schema validation, argument sanitation, and path traversal guards.
-- **Risk-Based Authorization Matrix:**
-  - `HARMLESS_LOCAL` (Volume, Clock, Navigation) &rarr; Authenticated session.
-  - `SENSITIVE` (Files, Private Memory, External Apps) &rarr; Exact preview confirmation.
-  - `FINANCIAL_OR_SECURITY` &rarr; Strict device-credential re-authentication (`AuthMethod.DEVICE_CREDENTIAL`).
-- **Global Emergency Stop:** One-click instant kill switch in the UI or voice command (`"emergency stop"`) that latches a global cancellation token and aborts active plans immediately.
-
-### 🔐 4. VoiceGuard Biometric Speaker Verification
-- Pretrained **SpeechBrain ECAPA-TDNN** neural embedding extractor with custom-calibrated classifier heads.
-- Consented multi-session enrollment dataset collection with disjoint validation splits.
-- Identity-first thresholding that **fails closed to guest mode** on missing models or audio anomalies, ensuring private data is never compromised.
-
-### 💾 5. Privacy-First Local Memory Engine
-- Local encrypted SQLite database storing typed memories, source confidence, sensitivity tags, and retention limits.
-- Automatic secret & credential filtering (passwords, PINs, API keys are rejected from memory).
-- Natural voice & text memory commands:
-  - `"remember that [key] is [value]"` &rarr; `memory.put`
-  - `"what is my [topic]"` / `"recall [topic]"` &rarr; `memory.search`
-  - `"delete memory [id]"` &rarr; `memory.delete`
-
----
-
-## 🏗️ System Architecture
-
-```
-                                  ┌───────────────────────────┐
-                                  │      Microphone Input     │
-                                  └─────────────┬─────────────┘
-                                                │
-                                                ▼
-                                  ┌───────────────────────────┐
-                                  │  Energy Gating & VAD Turn │
-                                  └─────────────┬─────────────┘
-                                                │
-                                                ▼
-                                  ┌───────────────────────────┐
-                                  │  Wake Detection (Hey Asher)│
-                                  └─────────────┬─────────────┘
-                                                │
-                                                ▼
-                                  ┌───────────────────────────┐
-                                  │   Local Faster-Whisper    │
-                                  └─────────────┬─────────────┘
-                                                │
-                                                ▼
-                         ┌──────────────────────────────────────────────┐
-                         │              VoiceGuard Engine               │
-                         │ (SpeechBrain ECAPA-TDNN Speaker Verification)│
-                         └──────────────────────┬───────────────────────┘
-                                                │
-                                                ▼
- ┌─────────────────────────────────────────────────────────────────────────────────────────────┐
- │                                     CompanionController                                     │
- │  ┌─────────────────────────┐   ┌──────────────────────────┐   ┌──────────────────────────┐  │
- │  │   Deterministic Brain   │   │   Local Ollama (Qwen)    │   │  Working & Long-term DB  │  │
- │  │    Fast Pattern Route   │   │     Structured Planner   │   │    SQLite Memory Store   │  │
- │  └────────────┬────────────┘   └─────────────┬────────────┘   └─────────────┬────────────┘  │
- └───────────────┼──────────────────────────────┼──────────────────────────────┼───────────────┘
-                 │                              │                              │
-                 ▼                              ▼                              ▼
- ┌─────────────────────────────────────────────────────────────────────────────────────────────┐
- │                                   Security Policy Engine                                    │
- │  - Zero Shell Rule        - Multi-Tier Authorization (Owner / Trusted / Guest)              │
- │  - Confirmation Previews  - Device Authentication Check (Risk: FINANCIAL_OR_SECURITY)       │
- └──────────────────────────────────────────────┬──────────────────────────────────────────────┘
-                                                │ (Authorized Execution Only)
-                                                ▼
- ┌─────────────────────────────────────────────────────────────────────────────────────────────┐
- │                                      Typed Tool Registry                                    │
- │  [apps.launch/close]  [browser.search/open]  [system.volume/screenshot]  [memory.crud]       │
- └──────────────────────────────────────────────┬──────────────────────────────────────────────┘
-                                                │
-                                                ▼
-                                  ┌───────────────────────────┐
-                                  │    Text-to-Speech (TTS)   │
-                                  └─────────────┬─────────────┘
-                                                │
-                                                ▼
-                         ┌──────────────────────────────────────────────┐
-                         │           Cinematic UI Presentation          │
-                         │   • Three.js WebGL Electric-Blue 3D Orb      │
-                         │   • PySide6 Glassmorphic Desktop Workspace   │
-                         │   • Real-Time WebChannel State & Metrics     │
-                         └──────────────────────────────────────────────┘
-```
-
----
-
-## 🛠️ Tech Stack
-
-| Domain | Technology | Description |
-| :--- | :--- | :--- |
-| **Core Architecture** | Python 3.12+ | Asynchronous event controller, typed dataclasses, state machines |
-| **Desktop Application** | PySide6 (Qt for Python) | Native Windows 11 glassmorphism shell, frameless windowing |
-| **3D / Visual Engine** | Three.js & WebGL | Custom shaders, particle systems, UnrealBloom post-processing |
-| **Web Integration** | Qt WebEngine & QWebChannel | Secure, local-only bridge between Python runtime and WebGL canvas |
-| **Speech Recognition** | Faster-Whisper (CTranslate2) | Sub-second local speech-to-text with CPU & GPU/CUDA support |
-| **Local Reasoning / LLM**| Ollama + Qwen 3.5 | Local structured planning, intent parsing, and tool argument schema |
-| **Voice Biometrics** | SpeechBrain ECAPA-TDNN | Neural acoustic feature extraction with calibrated SVM classifier |
-| **Persistent Storage** | SQLite 3 | Local encrypted relational database for memories, sessions & audit logs |
-| **Testing & CI** | Unittest & Pytest | Comprehensive 333-test automated regression & security suite |
-
----
-
-## 🚀 Quick Start & Installation
-
-### 1. Prerequisites
-- **OS:** Windows 11 (or Windows 10 64-bit)
-- **Python:** Python 3.11 or 3.12 (Python 3.12.3 recommended)
-- **PowerShell:** Version 5.1 or newer
-- **Ollama (Optional for Local LLM):** Download from [ollama.ai](https://ollama.ai) and pull `ollama pull qwen2.5:7b` (or `qwen2.5:3b`)
-
-### 2. Clone & Setup
+Install [Python 3.12+](https://www.python.org/downloads/windows/) and [Ollama for Windows](https://ollama.com/download/windows), start Ollama, then open PowerShell in the project folder:
 
 ```powershell
-# Clone the repository
-git clone https://github.com/mohammedyazer755-svg/ASHER_V2.git
-cd ASHER_V2
-
-# Initialize virtual environment and install dependencies
-Set-ExecutionPolicy -Scope Process Bypass
-.\setup_asher.ps1
+ollama pull qwen3.5:9b
+.\install.ps1
+.\run_tests.ps1
+.\run_asher.ps1 -Mode ui
 ```
 
-### 3. Launch ASHER
+The installer checks Windows 11, Python, RAM, NVIDIA hardware/driver availability, the local Ollama service, and the exact model tag. It creates `.venv` if needed, installs the exact top-level package versions in `requirements.txt` and its included files, checks dependency consistency, and probes CTranslate2 CUDA device availability. Existing `.env` files are preserved.
 
-Choose your preferred launch mode:
-
-#### 🌟 Option A: Shared Desktop Mode (Full UI + Voice) — *Recommended*
-```cmd
-START_ASHER_SHARED.cmd
-```
-*Or via PowerShell:*
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\run_asher.ps1 -Mode ui -Live
+.\install.ps1 -CheckOnly          # Read-only prerequisite check
+.\install.ps1 -PullModel          # Download the required model if missing
+.\install.ps1 -PythonExe 'C:\Python312\python.exe'
 ```
 
-#### 🔒 Option B: Secure Mode (Owner Authentication)
-```cmd
-START_ASHER_SECURE.cmd
-```
+Whisper weights download separately on first use; pre-cache the selected model before offline use. A detected GPU does not prove that the complete workload fits in VRAM. Optional VoiceGuard training additionally requires a compatible Torch/torchaudio pair and SpeechBrain; existing enrollment and readiness checks apply. Missing verification never silently authenticates a speaker as the owner.
 
-#### 🎙️ Option C: Terminal / Headless Voice Loop
+## Hardware recommendations
+
+| Component | Recommendation |
+| --- | --- |
+| Operating system | Windows 11, client build 22000 or newer |
+| Python | 3.12+; the measured release environment uses 3.12.3 |
+| Memory | **16 GB RAM** minimum recommendation; 24–32 GB gives concurrent models more room |
+| GPU | **NVIDIA RTX with 6 GB+ VRAM** as an entry tier; prefer 8–12 GB or more for the default 9B model and speech recognition |
+| CPU fallback | Modern multicore x64 CPU, Whisper `int8`, and Ollama CPU inference; expect longer latency |
+| Storage | SSD with about 20 GB free for the environment and weights; additional recordings/models need more space |
+| Audio | Microphone and speakers or headphones |
+
+The [official Ollama listing](https://ollama.com/library/qwen3.5) reports about **6.6 GB** for `qwen3.5:9b`. Download size is not total runtime VRAM: a 6 GB card cannot hold all those weights plus context and speech buffers. Partial CPU offload or a smaller configured model may be necessary. [Faster-Whisper](https://github.com/SYSTRAN/faster-whisper#gpu) documents CUDA 12/cuDNN 9 support and CPU operation.
+
+## Launch modes
+
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\run_asher.ps1 -Mode voice -Live
+.\run_asher.ps1 -Mode ui                    # Desktop, dry run
+.\run_asher.ps1 -Mode headless              # Interactive terminal, dry run
+.\run_asher.ps1 -Mode ui -Live              # Enable supported real actions
+.\run_asher.ps1 -Mode voice -Live           # Explicit microphone runtime
+.\run_asher.ps1 -Mode headless -RuntimeDir 'D:\AsherRuntime'
 ```
 
-#### ⌨️ Option D: Interactive Text Prompt
+`headless` maps to `main.py --text`: no GUI or microphone starts. `text` remains a compatible alias; type `exit` to leave. Without `-Live`, the launcher forces dry-run mode even if a previous shell set `ASHER_DRY_RUN=false`. Dry runs do not launch apps, change volume, or navigate browsers; approved local memory changes still write to the selected runtime database.
+
+`logs/launcher-YYYYMMDD.log` contains lifecycle timestamps, mode, live/dry-run selection, and exit codes. Conversation, audio, and credentials are not copied into this log. The launcher restores the caller's working directory and dry-run variable.
+
+## Five flagship workflows
+
+Use these exact commands in voice mode. Omit “Hey Asher” in text/chat mode. Speech permissions still depend on the authenticated speaker/session.
+
+| Workflow | Sample voice command | Observable result |
+| --- | --- | --- |
+| App launch | **“Hey Asher, open calculator”** | A matching application window must appear before success is reported; verified tool cards include the process ID |
+| Volume and system control | **“Hey Asher, volume up”**, **“Hey Asher, volume down”**, **“Hey Asher, mute”**, **“Hey Asher, what time is it”** | Media-key dispatch in live mode; local-clock evidence for time queries |
+| Web search | **“Hey Asher, search Google for binary search in Python”** | An encoded search URL and observed browser window after dispatch |
+| Reasoning and code | **“Hey Asher, explain why binary search is faster and show Python code”** | A conversational Ollama answer, formatted fenced code, and escaped user/model HTML |
+| Local memory | **“Hey Asher, remember that project language is Python”**, then **“Hey Asher, recall project language”** | Approve the exact write, including required device authentication, then retrieve the stored value |
+
+Volume dispatch currently has no Core Audio state reader. ASHER reports an **unverified** outcome after sending the key instead of claiming an observed volume. Browser-window evidence confirms dispatch, not search-result quality. Generated code is displayed and is not automatically executed.
+
+### Cancellation and memory
+
+**Stop** or **Esc** cancels the current request, interrupts owned subprocesses/providers, stops playback, and records “Cancelled by user.” Late results cannot become the next turn's reply. In a memory editor, Esc first discards the edit. **Emergency stop** or **Ctrl+Shift+Space** also latches the stop barrier; reset it explicitly before further actions. Cancellation cannot undo completed actions.
+
+The Memory page supports authorized key/value inspection, search, inline value editing, per-record deletion, wipe, and JSON export. Sensitive values remain masked until revealed. Changes and export use existing controller permission/device-authentication checks. Export creates a local JSON file containing private content; choose its destination accordingly.
+
+## Local processing and security
+
+The header shows **🟢 100% Local Processing (Whisper + Ollama)** when no cloud processing provider is configured, or **🟡 Cloud Provider Configured** when one is configured, even if cloud use is disabled. The badge describes processing providers; explicitly requested searches and external communication can still use the network.
+
+- Typed tools enforce argument schemas, role/session policy, and risk-based confirmations.
+- Consequential previews show arguments, target paths, and risk classifications; credentials are redacted.
+- Memory and audit data remain in the local runtime. SQLite is **not encrypted by ASHER**; use Windows account protections and disk encryption where needed.
+- Memory rejects credential-like values. A confirmation click alone is not device-authentication proof.
+- Optional cloud providers are controlled separately from explicitly requested web navigation.
+
+## Verification
+
+Reproduce the result instead of relying on a fixed test-count badge:
+
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\run_asher.ps1 -Mode text -Live
+.\run_tests.ps1
 ```
 
----
+This runs syntax checks, the complete unittest suite, and the deterministic legacy voice smoke test. `-Fast` skips only the additional legacy smoke test. The direct release gate is:
 
-## 🧪 Rigorous Verification & Test Coverage
-
-ASHER is built with an extensive automated test suite enforcing strict contracts across security, biometric lifecycles, UI rendering bridges, and tool execution.
-
-To execute the complete test suite:
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\run_tests.ps1
+$env:ASHER_DRY_RUN = 'true'
+$env:QT_QPA_PLATFORM = 'offscreen'
+.\.venv\Scripts\python.exe -B -m unittest discover -s tests -p 'test_*.py'
 ```
 
-### 📊 Verification Metrics:
-- **333 / 333 Unit, Contract & Integration Tests Passed** (100% pass rate in ~35s)
-- **16 / 16 Offline Voice Accuracy & Phonetic Smoke Tests Passed**
-- **Zero Python compilation/import warnings** across all modules.
+Run flagship integration tests alone:
 
-```
-Ran 333 tests in 35.549s
-OK
-Running the deterministic legacy voice smoke test...
-[PASSED] All offline voice-accuracy tests passed.
-All requested checks completed.
+```powershell
+.\.venv\Scripts\python.exe -B -m unittest tests.test_flagship_workflows -v
 ```
 
----
+They exercise wake-phrase parsing, the desktop adapter, planner/provider validation, policy, real tool handlers, audit/request tracing, formatting, persistent memory, and mid-execution cancellation. OS launch/media/browser boundaries, speech output, device authentication, and LLM transport are fixtures. They do not measure live speech accuracy or hardware throughput. Offscreen UI checks do not replace screen-reader and hardware WebGL testing.
 
-## 📂 Project Structure
+## Measured performance
 
-```
-ASHER_V2/
-├── asher/                       # Core package
-│   ├── agent/                   # Agent loop, controller & session state
-│   ├── brain/                   # Deterministic routing & Ollama/LLM providers
-│   ├── core/                    # Token management, cancellation & events
-│   ├── memory/                  # Encrypted SQLite storage & working memory
-│   ├── preferences/             # Opt-in owner preference learning
-│   ├── security/                # Policy engine, confirmations & risk matrix
-│   ├── tools/                   # Allow-listed typed Windows tools
-│   ├── ui/                      # PySide6 views, Web Chat & Three.js 3D Orb
-│   │   ├── home_companion/      # Companion renderers & anime assets
-│   │   ├── web_chat/            # Local HTML5/CSS/JS conversation UI
-│   │   └── web_orb/             # WebGL Three.js electric-blue 3D orb
-│   ├── voice/                   # VAD, Faster-Whisper STT, TTS & streaming wake
-│   └── voiceguard/              # ECAPA-TDNN speaker verification & datasets
-├── data/                        # Sample app catalogues & contact definitions
-├── docs/                        # Architectural documentation, PRD & media assets
-│   └── assets/                  # High-resolution screenshots, GIF demos & videos
-├── tests/                       # 333+ automated unit, contract & security tests
-├── main.py                      # Application entry point
-├── run_asher.ps1                # Main PowerShell runtime launcher
-├── run_tests.ps1                # Automated verification runner
-└── setup_asher.ps1              # Environment setup & dependency installer
+[Recorded evidence](docs/benchmarks/local_phase5.json), measured **2026-09-27 UTC** on Windows 11 build 26200, Python 3.12.3, about 24 GB RAM, and an **RTX 4060 Laptop GPU with 8 GB VRAM**, driver 610.62.
+
+- Faster-Whisper 1.2.1 / CTranslate2 4.8.1: `distil-large-v3`, CUDA `int8_float16`, beam size 5.
+- Ollama 0.34.0: `qwen3.5:9b`, 8,192-token context limit, thinking disabled, generation capped at 128 tokens.
+
+| Measurement | Observed result |
+| --- | --- |
+| Whisper warm transcription of a 5.14-second synthetic clip | **302.4 ms median**; three samples: 296.1, 305.9, 302.4 ms |
+| Whisper initial load | **4.12 s**; warmup decode: 810.1 ms |
+| Ollama warm generation | **42.19 tokens/sec median**; three samples: 42.191, 41.865, 42.372 |
+| Ollama warm request wall time | **2.16 s median**, 86 generated tokens per request |
+| Ollama first observed request | **9.62 s wall time**, including 7.24 s reported model loading |
+
+These are sequential **provider microbenchmarks**, not microphone-to-reply latency or accuracy scores. The clip uses the public phrase in the report, synthesized by Microsoft David. Capture, wake detection, authentication, planning, tools, TTS, concurrent model residency, and GUI work add overhead. There is no general sub-second or zero-latency promise. CPU performance has not been measured for this release.
+
+Tokens/sec is `eval_count / (eval_duration_ns / 1e9)`, using Ollama's [documented counters](https://docs.ollama.com/api/chat). Whisper timing includes complete segment decoding through ASHER's transcriber after separate load/warmup.
+
+Reproduce with cached Whisper weights and local Ollama:
+
+```powershell
+.\.venv\Scripts\python.exe -B benchmark_flagship.py --synthetic --output logs/benchmark.json
+.\.venv\Scripts\python.exe -B benchmark_flagship.py --audio 'D:\Audio\sample.wav' --device cpu --output logs/benchmark-cpu.json
 ```
 
----
+The benchmark uses loopback Ollama only, bypasses HTTP proxies, does not download missing Whisper weights, and exits nonzero if either provider cannot be measured. Reports include hardware/configuration, timings, token counters, and an audio hash; user transcripts and input paths are omitted. Compare the same fixture/model/device/context/warmup conditions before interpreting changes.
 
-## 🗺️ Roadmap
+## Project map
 
-- [x] Fullscreen cinematic WebGL electric-blue 3D Companion Orb with UnrealBloom
-- [x] Faster-Whisper sub-second speech recognition pipeline
-- [x] Deterministic permission policy matrix & zero-shell tool execution
-- [x] Session-scoped context & pronoun/follow-up search query resolution
-- [x] Privacy-first SQLite memory engine with secret redaction
-- [x] WebEngine lifecycle hardening & leak prevention
-- [ ] On-device owner voice enrollment wizard with real hardware acoustic calibration
-- [ ] Low-latency streaming neural wake-word detector (<200ms latency)
-- [ ] Fully rigged 3D avatar scene with lip-sync audio articulation
-- [ ] Android companion protocol bridge
+| Location | Responsibility |
+| --- | --- |
+| `asher/agent/` | Request planning/execution lifecycle |
+| `asher/security/`, `asher/tools/` | Policy, confirmations, typed tools, and evidence |
+| `asher/voice/` | Capture, wake detection, Whisper, speaker verification, and TTS |
+| `asher/memory/` | Local persistence and retrieval |
+| `asher/ui/views/`, `asher/ui/theme_tokens.py` | Modular Qt pages and shared design tokens |
+| `asher/ui/web_chat/`, `asher/ui/web_orb/` | Local web surfaces and companion rendering |
+| `tests/` | Integration, security, voice, and UI regressions |
+| `android/` | Optional [Android companion protocol](android/README.md) |
 
----
+## Troubleshooting
 
-## 👨‍💻 Author
-
-**Mohammed Yazer**  
-*B.Tech Artificial Intelligence & Data Science*  
-- **GitHub:** [@mohammedyazer755-svg](https://github.com/mohammedyazer755-svg)  
-- **Repository:** [mohammedyazer755-svg/ASHER_V2](https://github.com/mohammedyazer755-svg/ASHER_V2)
-
----
-
-## 📄 License & Terms
-
-This project is an ongoing experimental engineering research project. All rights reserved by default until an open-source license is formally designated.
+- **Missing Ollama/model:** start Ollama, run `ollama list`, then `ollama pull qwen3.5:9b` if needed.
+- **CPU speech fallback:** check Settings → Diagnostics, NVIDIA drivers, and local CUDA runtime packages; keep CPU int8 available if GPU decoding fails.
+- **Slow first turn:** distinguish model loading from warm inference; check RAM/VRAM and use Minimal Mode to reduce rendering work.
+- **Protected action denied:** review the owner session and Windows Hello readiness. A confirmation click alone is not device proof.
+- **Dependency installation fails:** use Python 3.12 and a fresh checkout/environment, preserving existing custom GPU packages.
+- **VoiceGuard missing:** use enrollment/readiness checks and install separate ML dependencies. An absent model is not verified identity.

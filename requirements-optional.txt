@@ -1,30 +1,31 @@
 # Desktop UI and provider adapters
-PySide6>=6.7
-openai>=1.50
-ollama>=0.4
+PySide6==6.11.2
+openai==3.3.1
+ollama==0.6.2
 
 # Local speech input/transcription (large model downloads happen only on use)
-sounddevice>=0.5
-faster-whisper>=1.1
-openwakeword>=0.6
+sounddevice==0.5.6
+faster-whisper==1.2.1
+ctranslate2==4.8.1
+openwakeword==0.6.0
 # CTranslate2 CUDA 12 runtime DLLs used by Faster-Whisper on Windows.
-nvidia-cublas-cu12>=12.0; platform_system == "Windows"
-nvidia-cudnn-cu12>=9.0; platform_system == "Windows"
+nvidia-cublas-cu12==12.9.2.10; platform_system == "Windows"
+nvidia-cudnn-cu12==9.24.0.43; platform_system == "Windows"
 
 # VoiceGuard student-trained classifier head
-scikit-learn>=1.5
+scikit-learn==1.9.0
 
 # Windows application/WhatsApp adapters and compatibility voices
-pyautogui>=0.9
-pyperclip>=1.9
-pywinauto>=0.6
-comtypes>=1.4
-winrt-Windows.Security.Credentials.UI>=3.2
-pyttsx3>=2.90
-SpeechRecognition>=3.10
+pyautogui==0.9.54
+pyperclip==1.11.0
+pywinauto==0.6.9
+comtypes==1.4.16
+winrt-Windows.Security.Credentials.UI==3.2.1
+pyttsx3==2.99
+SpeechRecognition==3.17.0
 
 # Android companion protocol reference tests
-cryptography>=42
+cryptography==50.0.0
 
 # Development convenience
-pytest>=8.0
+pytest==9.1.1

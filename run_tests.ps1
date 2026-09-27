@@ -8,7 +8,7 @@ $ProjectRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location -LiteralPath $ProjectRoot
 $VenvPython = Join-Path $ProjectRoot '.venv\Scripts\python.exe'
 if (-not (Test-Path -LiteralPath $VenvPython)) {
-    throw 'The project environment is missing. Run .\setup_asher.ps1 first.'
+    throw 'The project environment is missing. Run .\install.ps1 first.'
 }
 
 # Keep the verification command hermetic even when a developer has live
@@ -44,4 +44,4 @@ try {
     if ($null -eq $savedQtPlatform) { Remove-Item Env:QT_QPA_PLATFORM -ErrorAction SilentlyContinue } else { $env:QT_QPA_PLATFORM = $savedQtPlatform }
 }
 
-Write-Host 'All requested checks completed.' -ForegroundColor Green 
+Write-Host 'All requested checks completed.' -ForegroundColor Green

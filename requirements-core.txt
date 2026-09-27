@@ -1,4 +1,4 @@
-python-dotenv>=1.0
-requests>=2.31
-numpy>=1.26
-send2trash>=1.8
+python-dotenv==1.2.3
+requests==2.34.2
+numpy==2.5.2
+send2trash==2.1.0

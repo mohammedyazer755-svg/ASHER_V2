@@ -127,7 +127,7 @@ class DeterministicPlanner:
             return compound
 
         patterns: tuple[tuple[re.Pattern[str], Callable[[re.Match[str], str], ProposedPlan]], ...] = (
-            (re.compile(r"^(?:remember that|remember:|remember)\s+(.+?)\s+(?:is|=|:)\s+(.+)$"), lambda m, _: ProposedPlan(original, (_step("memory.put", {"memory_type": "user_preference", "key": m.group(1).strip(), "value": m.group(2).strip(), "sensitivity": "normal"}, f"Save memory for {m.group(1).strip()}"),))),
+            (re.compile(r"^(?:remember that|remember:|remember)\s+(.+?)\s+(?:is|=|:)\s+(.+)$", re.IGNORECASE), lambda m, _: ProposedPlan(original, (_step("memory.put", {"memory_type": "preference_routine", "key": m.group(1).strip(), "value": m.group(2).strip(), "sensitivity": "normal"}, f"Save memory for {m.group(1).strip()}"),))),
             (re.compile(r"^(?:what is my|what's my|do you remember|recall|search memory for|find in memory)\s+(.+)$"), lambda m, _: ProposedPlan(original, (_step("memory.search", {"query": m.group(1).strip()}, "Search relevant private memory"),))),
             (re.compile(r"^(?:delete memory|forget memory|remove memory)\s+(?:id\s+)?([a-f0-9\-]+)$"), lambda m, _: ProposedPlan(original, (_step("memory.delete", {"memory_id": m.group(1).strip()}, f"Delete memory {m.group(1).strip()}"),))),
             (re.compile(r"^(?:open|launch|start)\s+(.+)$"), lambda m, _: ProposedPlan(original, (_step("app.open", {"app_name": m.group(1).strip()}, f"Open {m.group(1).strip()}"),))),
@@ -140,7 +140,7 @@ class DeterministicPlanner:
             (re.compile(r"^(?:take (?:a )?)?screenshot$|^capture (?:my )?screen$"), lambda _, __: ProposedPlan(original, (_step("system.screenshot", {}, "Capture screenshot"),))),
         )
         for pattern, builder in patterns:
-            match = pattern.match(lowered)
+            match = pattern.match(original if pattern.flags & re.IGNORECASE else lowered)
             if match:
                 return builder(match, original)
 

@@ -1,4 +1,4 @@
-# Install the small, deterministic core first. Optional hardware/model/UI
-# packages are listed separately so setup can continue on a minimal machine.
+# Exact top-level dependency versions from the verified Windows Python 3.12
+# environment. Model weights and optional VoiceGuard Torch training are separate.
 -r requirements-core.txt
 -r requirements-optional.txt

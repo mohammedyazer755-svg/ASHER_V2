@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "measured_at_utc": "2026-09-27T09:38:14.238176+00:00",
+  "python": "3.12.3",
+  "os": "Windows-11-10.0.26200-SP0",
+  "scope": "Provider microbenchmarks, not microphone-to-reply latency or accuracy.",
+  "repetitions": 3,
+  "synthetic_phrase": "Hey Asher, explain why binary search is faster than a linear search.",
+  "ollama_prompt": "Explain why binary search is faster than linear search in three concise sentences.",
+  "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU, 8188 MiB, 610.62",
+  "packages": {
+    "faster-whisper": "1.2.1",
+    "ctranslate2": "4.8.1",
+    "numpy": "2.5.2"
+  },
+  "synthetic_voice": "Microsoft David Desktop - English (United States)",
+  "audio_seconds": 5.1388208616780044,
+  "sample_rate_hz": 22050,
+  "audio_sha256": "ea3e36563c57f0e04c7bee4038c39038e3e89ea984652bd00b19e5b1de972d2a",
+  "whisper": {
+    "status": "measured",
+    "model": "distil-large-v3",
+    "device": "cuda",
+    "compute_type": "int8_float16",
+    "beam_size": 5,
+    "model_load_ms": 4118.263,
+    "warmup_decode_ms": 810.085,
+    "warm_transcription_ms": {
+      "samples": [
+        296.143,
+        305.85,
+        302.407
+      ],
+      "median": 302.407,
+      "min": 296.143,
+      "max": 305.85
+    }
+  },
+  "ollama": {
+    "status": "measured",
+    "model": "qwen3.5:9b",
+    "model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+    "ollama_version": "0.34.0",
+    "num_ctx": 8192,
+    "num_predict": 128,
+    "think": false,
+    "first_request_wall_ms": 9623.15,
+    "first_load_duration_ns": 7240338700,
+    "warm_generation_tokens_per_second": {
+      "samples": [
+        42.191,
+        41.865,
+        42.372
+      ],
+      "median": 42.191,
+      "min": 41.865,
+      "max": 42.372
+    },
+    "warm_request_wall_ms": {
+      "samples": [
+        2172.357,
+        2162.338,
+        2116.002
+      ],
+      "median": 2162.338,
+      "min": 2116.002,
+      "max": 2172.357
+    },
+    "eval_count": [
+      86,
+      86,
+      86
+    ],
+    "eval_duration_ns": [
+      2038373000,
+      2054201000,
+      2029661000
+    ]
+  }
+}

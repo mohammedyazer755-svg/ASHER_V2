@@ -98,6 +98,18 @@ class AccessibilityPolicy(QObject):
         app = QApplication.instance()
         if app is not None:
             app.removeEventFilter(self)
+        # Closed windows can remain alive until Python/Qt garbage collection.
+        # Remove filters on their children as well, before deferred destruction.
+        if isValid(self.window):
+            for widget in self.window.findChildren(QWidget):
+                if isValid(widget) and widget.property('asherAccessible'):
+                    widget.removeEventFilter(self)
+                    widget.setProperty('asherAccessible', False)
+        for ring in self._rings.values():
+            if isValid(ring):
+                ring.hide()
+                ring.deleteLater()
+        self._rings.clear()
 
     def eventFilter(self, widget, event):
         kind = event.type()
