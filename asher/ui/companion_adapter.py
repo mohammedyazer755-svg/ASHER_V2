@@ -1327,8 +1327,20 @@ class CompanionDesktopController:
             return updated
 
     def run_diagnostics(self) -> DiagnosticReport:
+        settings = self.settings()
+        selected_mic = "Automatic device selection" if settings.microphone_index is None else f"Saved device {settings.microphone_index}"
+        try:
+            import sounddevice as sd  # type: ignore[import-not-found]
+            if settings.microphone_index is None:
+                device = sd.query_devices(kind="input")
+            else:
+                device = sd.query_devices(settings.microphone_index)
+            selected_mic = str(device.get("name", selected_mic)) if isinstance(device, dict) else str(getattr(device, "name", selected_mic))
+        except Exception:
+            pass
         checks = {
             "Desktop UI": "available" if importlib.util.find_spec("PySide6") else "PySide6 not installed",
+            "Microphone input": selected_mic,
             "Microphone backend": "available" if importlib.util.find_spec("sounddevice") else "sounddevice not installed",
             "Faster-Whisper": "available" if importlib.util.find_spec("faster_whisper") else "not installed",
             "Offline TTS": "Windows SAPI provider registered" if "sapi" in self._tts.provider_names() else "not registered",

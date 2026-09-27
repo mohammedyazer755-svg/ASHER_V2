@@ -12,7 +12,6 @@ from PySide6.QtWidgets import (
     QHeaderView,
     QLineEdit,
     QPushButton,
-    QSpinBox,
     QTableWidget,
     QTableWidgetItem,
 )
@@ -20,6 +19,7 @@ from asher.ui.controller import DesktopSettings, DiagnosticReport
 from asher.ui.home_companion_widget import FemaleCompanion, MaleCompanion
 from dataclasses import replace
 from .base_page import scroll_area, _Page, _label
+from .setup_wizard import SetupWizard, query_audio_devices
 
 from typing import TYPE_CHECKING
 
@@ -61,14 +61,19 @@ class SettingsPage(_Page):
         self.speed.setSingleStep(0.05)
         self.speed.setDecimals(2)
         self.style = QLineEdit()
-        self.mic = QSpinBox()
-        self.mic.setRange(-1, 64)
-        self.mic.setSpecialValueText('Automatic')
+        self.mic = QComboBox()
+        self.mic.setAccessibleName('Microphone input device')
+        self.mic.setAccessibleDescription('Choose an input device by its system device name. Automatic uses the Windows default input.')
+        self.refresh_audio_devices()
         voice_form.addRow('Voice profile', self.voice)
         voice_form.addRow('Speed', self.speed)
         voice_form.addRow('Style', self.style)
-        voice_form.addRow('Microphone index', self.mic)
+        voice_form.addRow('Microphone input', self.mic)
         self.section_layouts['Voice'].addLayout(voice_form)
+        setup = QPushButton('Audio and model setup wizard')
+        setup.setAccessibleDescription('Test your microphone and speaker, check local model readiness, and try a first command.')
+        setup.clicked.connect(self.open_setup_wizard)
+        self.section_layouts['Voice'].addWidget(setup)
 
         config = getattr(getattr(window.controller, 'companion', None), 'config', None)
         model = getattr(config, 'ollama_model', 'Not configured by this controller')
@@ -147,6 +152,28 @@ class SettingsPage(_Page):
         if name in self.sections:
             self.tabs.setCurrentWidget(self.sections[name])
 
+    def refresh_audio_devices(self) -> None:
+        selected = self.mic.currentData() if hasattr(self, 'mic') else None
+        self.mic.clear()
+        self._audio_devices = query_audio_devices()
+        for device in self._audio_devices:
+            self.mic.addItem(device.label, device.index)
+        index = self.mic.findData(selected)
+        if index >= 0:
+            self.mic.setCurrentIndex(index)
+
+    def open_setup_wizard(self) -> None:
+        wizard = SetupWizard(self.window, self.window)
+        saved = self.mic.currentData()
+        index = wizard.device.findData(saved)
+        if index >= 0:
+            wizard.device.setCurrentIndex(index)
+        wizard.exec()
+        selected = wizard.device.currentData()
+        index = self.mic.findData(selected)
+        if index >= 0:
+            self.mic.setCurrentIndex(index)
+
     def restore_defaults(self) -> None:
         defaults = DesktopSettings()
         names = [self.voice.itemData(i) for i in range(self.voice.count())]
@@ -173,7 +200,11 @@ class SettingsPage(_Page):
         self.style.setText(settings.speech_style)
         self.offline.setChecked(settings.offline_only)
         self.api.setChecked(settings.api_enabled)
-        self.mic.setValue(-1 if settings.microphone_index is None else settings.microphone_index)
+        selected = self.mic.findData(settings.microphone_index)
+        if selected < 0 and settings.microphone_index is not None:
+            self.mic.addItem(f'Saved audio device · {settings.microphone_index}', settings.microphone_index)
+            selected = self.mic.count() - 1
+        self.mic.setCurrentIndex(max(0, selected))
 
 
 class DiagnosticsPage(_Page):
@@ -208,7 +239,7 @@ class SettingsActions:
 
     def apply_settings(self) -> None:
         profile = self.settings_page.voice.currentData()
-        mic = self.settings_page.mic.value()
+        mic = self.settings_page.mic.currentData()
         companion = self.settings_page.companion_appearance.currentData()
         changes = {
             "voice_profile": profile,
@@ -216,7 +247,7 @@ class SettingsActions:
             "speech_style": self.settings_page.style.text().strip(),
             "offline_only": self.settings_page.offline.isChecked(),
             "api_enabled": self.settings_page.api.isChecked(),
-            "microphone_index": None if mic < 0 else mic,
+            "microphone_index": None if mic is None else int(mic),
             "companion_appearance": companion,
             "low_resource_mode": self.settings_page.low_resource.isChecked(),
         }

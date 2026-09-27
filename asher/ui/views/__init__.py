@@ -10,6 +10,7 @@ from .presentation import PresentationMixin
 from .safety_view import UsersPage, PermissionsPage, SafetyActions
 from .settings_view import SettingsPage, DiagnosticsPage, SettingsActions
 from .recovery_actions import RecoveryActions
+from .setup_wizard import SetupWizard, AudioDevice, query_audio_devices, play_test_chime
 from .workspace import WorkspaceMixin
 
 __all__ = [
@@ -30,6 +31,10 @@ __all__ = [
     "SafetyActions",
     "SettingsActions",
     "RecoveryActions",
+    "SetupWizard",
+    "AudioDevice",
+    "query_audio_devices",
+    "play_test_chime",
     "WorkspaceMixin",
     "CompanionPresentationMixin",
     "PresentationMixin",

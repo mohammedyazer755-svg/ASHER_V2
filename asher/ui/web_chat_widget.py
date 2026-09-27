@@ -15,6 +15,22 @@ from .theme_tokens import PALETTE, web_tokens
 from .recovery import recovery_actions
 from pathlib import Path
 
+# QtWebEngine can return transparent/blank captures on machines without a
+# working GPU context (including Qt's offscreen test platform). Set Chromium's
+# software-compatible path before constructing any WebEngine page.
+_software_webengine = (
+    os.getenv("QT_QPA_PLATFORM", "").casefold() == "offscreen"
+    or os.getenv("ASHER_WEBENGINE_SOFTWARE_RENDERING", "").casefold() in {"1", "true", "yes"}
+)
+if _software_webengine:
+    _flags = os.getenv("QTWEBENGINE_CHROMIUM_FLAGS", "").split()
+    for _flag in ("--disable-gpu", "--disable-gpu-compositing", "--disable-features=VizDisplayCompositor",
+                  "--use-gl=angle", "--use-angle=swiftshader"):
+        if _flag not in _flags:
+            _flags.append(_flag)
+    os.environ["QTWEBENGINE_CHROMIUM_FLAGS"] = " ".join(_flags)
+    os.environ.setdefault("QT_OPENGL", "software")
+
 from .web_orb_widget import WEBENGINE_AVAILABLE
 
 ROOT = Path(__file__).resolve().with_name('web_chat')
