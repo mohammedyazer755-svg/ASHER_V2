@@ -331,6 +331,8 @@ else:
             self._overlay_title = "STANDBY"
             self._overlay_message = ""
             self._active = False
+            self._window_active = True
+            self._low_resource = False
             self._gesture_enabled = False
             self._cinematic_mode = True
             self._display_size = 700
@@ -362,6 +364,9 @@ else:
             self._fallback.set_cinematic_mode(True)
             self._fallback.set_interactive_resize(False)
             self._layout.addWidget(self._fallback)
+            from .minimal_orb_widget import MinimalOrbWidget
+            self._minimal = MinimalOrbWidget(self)
+            self._layout.addWidget(self._minimal)
             self._layout.setCurrentWidget(self._startup_surface)
 
             self.bridge = WebOrbBridge(self)
@@ -398,7 +403,7 @@ else:
             """Preserve the legacy non-WebGL contract during safe startup/failure."""
 
             current = self._layout.currentWidget()
-            return current is self._startup_surface or current is self._fallback
+            return current in (self._startup_surface, self._fallback, self._minimal)
 
         @property
         def renderer_error(self) -> str:
@@ -409,19 +414,20 @@ else:
             """Return True once Companion can switch without exposing startup fallback."""
 
             return bool(
-                self._web_ready
+                self._low_resource
+                or self._web_ready
                 or self._renderer_failed
                 or not self._web_supported
             )
 
         @property
         def gestures_available(self) -> bool:
-            return bool(self._web_ready and self._view is not None)
+            return bool(not self._low_resource and self._web_ready and self._view is not None)
 
         def prewarm(self) -> bool:
             """Start the sealed local WebGL renderer while Companion is still hidden."""
 
-            if self._shutdown or not self._web_supported:
+            if self._shutdown or self._low_resource or not self._web_supported:
                 return self.presentation_ready
             if self._view is None:
                 try:
@@ -489,7 +495,11 @@ else:
             self._web_ready = True
             self._renderer_failed = False
             self._renderer_error = ""
+            if self._low_resource:
+                self._sync_rendering()
+                return
             self._layout.setCurrentWidget(self._view)
+            self._sync_rendering()
             # A page prepared while its stack is hidden may retain Chromium's
             # default 100x30 viewport. Deliver the current host geometry once
             # the native view is attached and visible.
@@ -512,7 +522,7 @@ else:
             self._renderer_error = str(reason or "WebGL renderer unavailable")[:500]
             self._gesture_enabled = False
             self.bridge.set_gesture_enabled(False)
-            self._layout.setCurrentWidget(self._fallback)
+            self._layout.setCurrentWidget(self._minimal if self._low_resource else self._fallback)
             self.rendererChanged.emit(False, self._renderer_error)
             self.gestureStateChanged.emit(False, self._renderer_error)
 
@@ -560,12 +570,14 @@ else:
                 state = AssistantState(str(state))
             self._state = state
             self._fallback.set_state(state)
+            self._minimal.set_state(state)
             self.bridge.set_state(state)
             self.setAccessibleDescription(state.value.replace("_", " "))
 
         def set_audio_level(self, level: Any) -> None:
             self._audio_level = bounded_presentation_value(level)
             self._fallback.set_audio_level(self._audio_level)
+            self._minimal.set_audio_level(self._audio_level)
             self.bridge.set_audio_level(self._audio_level)
 
         def set_overlay_text(self, title: str, message: str = "") -> None:
@@ -582,6 +594,7 @@ else:
         def set_reduced_motion(self, enabled: bool) -> None:
             self._reduced_motion = bool(enabled)
             self._fallback.set_reduced_motion(self._reduced_motion)
+            self._minimal.set_reduced_motion(self._reduced_motion)
             self.bridge.set_reduced_motion(self._reduced_motion)
 
         def set_animation_intensity(self, intensity: Any) -> None:
@@ -627,17 +640,50 @@ else:
             )
             return applied
 
+        def set_low_resource_mode(self, enabled: bool) -> None:
+            enabled = bool(enabled)
+            if enabled == self._low_resource:
+                return
+            self._low_resource = enabled
+            if enabled:
+                self._gesture_enabled = False
+                self.bridge.set_gesture_enabled(False)
+                self._layout.setCurrentWidget(self._minimal)
+                self.rendererChanged.emit(False, 'Minimal 2D Qt renderer active')
+                self.gestureStateChanged.emit(False, 'Gestures off in minimal mode')
+            elif self._web_ready:
+                self._activate_webgl()
+            elif self._renderer_failed:
+                self._layout.setCurrentWidget(self._fallback)
+            else:
+                self._layout.setCurrentWidget(self._startup_surface)
+                self.prewarm()
+            self._sync_rendering()
+
+        def set_window_active(self, enabled: bool) -> None:
+            self._window_active = bool(enabled)
+            self._sync_rendering()
+
+        def _sync_rendering(self) -> None:
+            visible = self._active and self._window_active and self.isVisible() and not self.window().isMinimized()
+            self.bridge.set_active(visible and not self._low_resource)
+            self._minimal.set_active(visible and self._low_resource)
+            if not visible or self._low_resource:
+                self._fallback._timer.stop()
+            elif self._layout.currentWidget() is self._fallback:
+                self._fallback._sync_timer()
+
         def showEvent(self, event: Any) -> None:  # noqa: N802
             super().showEvent(event)
             self._active = True
-            self.bridge.set_active(True)
+            self._sync_rendering()
             self.prewarm()
             QTimer.singleShot(0, self._sync_web_viewport)
 
         def hideEvent(self, event: Any) -> None:  # noqa: N802
             self._active = False
             self._gesture_enabled = False
-            self.bridge.set_active(False)
+            self._sync_rendering()
             self.gestureStateChanged.emit(False, "Gestures off")
             super().hideEvent(event)
 
@@ -645,6 +691,8 @@ else:
             if self._shutdown:
                 return
             self._shutdown = True
+            self._minimal.set_active(False)
+            self._fallback._timer.stop()
             self._active = False
             self._gesture_enabled = False
             self.bridge.set_active(False)

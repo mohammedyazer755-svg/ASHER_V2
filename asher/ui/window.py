@@ -10,7 +10,7 @@ from asher.ui.workers import FunctionWorker, QT_WORKERS_AVAILABLE
 from asher.ui.companion_state import should_use_companion_mode
 
 try:
-    from PySide6.QtCore import QObject, QThreadPool, QTimer, Qt, Signal
+    from PySide6.QtCore import QObject, QThreadPool, QTimer, Qt, Signal, QEvent
     from PySide6.QtGui import QKeySequence, QShortcut, QAction
     # QFileDialog remains exported for existing callers that patch its UI boundary.
     from PySide6.QtWidgets import QMainWindow, QWidget, QFileDialog, QPushButton, QSystemTrayIcon, QMenu, QStyle
@@ -71,6 +71,8 @@ else:
             self.resize(1500, 900)
             self.setStyleSheet(RELEASE_STYLE)
             self._build_shell()
+            from asher.ui.accessibility import AccessibilityPolicy
+            self._accessibility = AccessibilityPolicy(self)
             QTimer.singleShot(0, self._sync_workspace_density)
             self._stop_shortcut = QShortcut(QKeySequence("Ctrl+Shift+Space"), self)
             self._stop_shortcut.activated.connect(self.emergency_stop)
@@ -181,6 +183,8 @@ else:
                 self.companion_mode.refresh_settings(settings)
             except Exception as error:
                 self._show_error(f"View refresh failed: {error}")
+            if hasattr(self, "_accessibility"):
+                self._accessibility.refresh()
             self._refresh_status()
 
         def submit_text(self) -> None:
@@ -290,7 +294,28 @@ else:
             self.raise_()
             self.activateWindow()
 
+        def _sync_renderers(self):
+            active = self.isVisible() and not self.isMinimized()
+            for renderer in (self.home.companion_host, self.home.studio_orb, self.companion_mode.orb):
+                renderer.set_window_active(active)
+
+        def changeEvent(self, event):
+            super().changeEvent(event)
+            if event.type() == QEvent.Type.WindowStateChange and hasattr(self, 'home'):
+                self._sync_renderers()
+
+        def showEvent(self, event):
+            super().showEvent(event)
+            if hasattr(self, 'home'):
+                QTimer.singleShot(0, self._sync_renderers)
+
+        def hideEvent(self, event):
+            super().hideEvent(event)
+            if hasattr(self, 'home'):
+                self._sync_renderers()
+
         def closeEvent(self, event: Any) -> None:  # noqa: N802 - Qt callback name
+            self._accessibility.detach()
             if self.tray is not None:
                 self.tray.hide()
             self._timer.stop()

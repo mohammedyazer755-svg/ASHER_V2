@@ -1,5 +1,6 @@
 """ASHER companion view presentation and UI wiring."""
 from __future__ import annotations
+from asher.core.redaction import redact_mapping, redact_text
 import json
 from PySide6.QtCore import QTimer, Qt
 from PySide6.QtGui import QColor, QPalette
@@ -58,6 +59,10 @@ class CompanionModePage(QWidget):
         top.addStretch()
         self.presence = _label("LOCAL", "companionTelemetry")
         top.addWidget(self.presence)
+        self.privacy_badge = _label("Provider status", "privacyBadge")
+        self.privacy_badge.setAccessibleName("Processing privacy status")
+        self.privacy_badge.setWordWrap(False)
+        top.addWidget(self.privacy_badge)
         gesture = QPushButton("GESTURES")
         gesture.setObjectName("companionGesture")
         gesture.setCheckable(True)
@@ -115,12 +120,20 @@ class CompanionModePage(QWidget):
         self.confirm_preview_label.setAlignment(Qt.AlignmentFlag.AlignHCenter)
         confirm_layout.addWidget(self.confirm_preview_label)
         self.confirm_preview = QPlainTextEdit()
+        self.confirm_preview.setAccessibleName('Action effect preview')
+        self.confirm_preview.setAccessibleDescription('Read the proposed changes before approving or rejecting this action.')
         self.confirm_preview.setObjectName("companionPreview")
         self.confirm_preview.setReadOnly(True)
         self.confirm_preview.setAccessibleName("Exact pending action preview")
         self.confirm_preview.setMinimumHeight(96)
         self.confirm_preview.setMaximumHeight(150)
         confirm_layout.addWidget(self.confirm_preview)
+        self.confirm_arguments = QPlainTextEdit()
+        self.confirm_arguments.setReadOnly(True)
+        self.confirm_arguments.setMaximumHeight(90)
+        self.confirm_arguments.setAccessibleName("Exact confirmation arguments and target paths")
+        self.confirm_arguments.setAccessibleDescription("Complete, session-bound tool arguments. Review before approving a sensitive action.")
+        confirm_layout.addWidget(self.confirm_arguments)
         actions = QHBoxLayout()
         actions.addStretch()
         cancel = QPushButton("Cancel")
@@ -212,6 +225,8 @@ class CompanionModePage(QWidget):
             self.presence.setText("STOPPED")
 
     def refresh_settings(self, settings: DesktopSettings) -> None:
+        self.orb.set_low_resource_mode(settings.low_resource_mode)
+        self.gesture_button.setEnabled(not settings.low_resource_mode and self.orb.gestures_available)
         profile = str(settings.voice_profile or "default").replace("_", " ")
         self.presence.setToolTip(f"Voice: {profile}")
 
@@ -220,16 +235,18 @@ class CompanionModePage(QWidget):
         if pending is None:
             self.confirm_summary.setText("")
             self.confirm_preview.clear()
+            self.confirm_arguments.clear()
             self._fit_orb_to_viewport()
             return
+        self.confirm_arguments.setPlainText(json.dumps(redact_mapping(pending.arguments or pending.preview), indent=2, ensure_ascii=False))
         self.confirm_summary.setText(
-            f"{pending.action} · {pending.target} · {pending.effect} · "
+            f"{redact_text(pending.action)} · {redact_text(pending.target)} · {redact_text(pending.effect)} · "
             f"{pending.risk.name.replace('_', ' ')}"
         )
         # Render the complete preview as plain text so message/body fields
         # remain visible and selectable without interpreting user-provided
         # content as rich text or HTML.
         self.confirm_preview.setPlainText(
-            json.dumps(dict(pending.preview), indent=2, ensure_ascii=False, sort_keys=True)
+            json.dumps(redact_mapping(pending.preview), indent=2, ensure_ascii=False, sort_keys=True)
         )
         self._fit_orb_to_viewport()

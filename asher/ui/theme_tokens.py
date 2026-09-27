@@ -4,6 +4,7 @@ from types import MappingProxyType
 PALETTE = MappingProxyType({
     "canvas": "#090d16", "surface": "#111726", "elevated": "#1a2236",
     "accent": "#38bdf8", "secondary": "#94a3b8", "primary": "#f8fafc", "danger": "#ef4444",
+    "danger_text": "#f87171", "positive": "#86efac", "warning": "#fde68a",
 })
 FONT_FAMILY = '"Segoe UI Variable Text", "Segoe UI", sans-serif'
 MONOSPACE_FAMILY = '"Consolas", "Cascadia Code", monospace'
@@ -14,7 +15,7 @@ RADII = MappingProxyType({"control": 10, "card": 14})
 
 def web_tokens() -> dict[str, str]:
     """CSS custom properties sent through the existing presentation bridge."""
-    tokens = {f"--{name}": value for name, value in PALETTE.items()}
+    tokens = {f"--{name.replace('_', '-')}": value for name, value in PALETTE.items()}
     tokens.update({"--font-family": FONT_FAMILY, "--font-mono": MONOSPACE_FAMILY})
     tokens.update({f"--font-{name.replace('_', '-')}": f"{value}px" for name, value in TYPE_SIZES.items()})
     tokens.update({f"--space-{value}": f"{value}px" for value in SPACING})
@@ -25,3 +26,19 @@ def web_tokens() -> dict[str, str]:
 def css_variables() -> str:
     """Generate the static :root fallback used before the bridge connects."""
     return ":root {\n" + "".join(f"    {key}: {value};\n" for key, value in web_tokens().items()) + "}\n"
+
+
+def relative_luminance(color: str) -> float:
+    """WCAG 2.2 sRGB relative luminance (opaque six-digit colors)."""
+    channels = [int(color.lstrip('#')[i:i+2], 16) / 255 for i in (0, 2, 4)]
+    linear = [value / 12.92 if value <= .04045 else ((value + .055) / 1.055) ** 2.4 for value in channels]
+    return sum(value * weight for value, weight in zip(linear, (.2126, .7152, .0722)))
+
+
+def contrast_ratio(foreground: str, background: str = PALETTE['canvas']) -> float:
+    light, dark = sorted((relative_luminance(foreground), relative_luminance(background)), reverse=True)
+    return (light + .05) / (dark + .05)
+
+
+def accessible_text_color(color: str, background: str = PALETTE['canvas']) -> str:
+    return color if contrast_ratio(color, background) >= 4.5 else PALETTE['secondary']

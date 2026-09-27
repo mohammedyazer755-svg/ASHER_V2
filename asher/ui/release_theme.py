@@ -57,6 +57,15 @@ QTabWidget::pane { border: 1px solid $elevated; border-radius: ${card_radius}px;
 QTabBar::tab { background: $surface; color: $secondary; padding: ${s12}px ${s16}px; border-bottom: 2px solid $elevated; }
 QTabBar::tab:selected { color: $accent; border-bottom: 2px solid $accent; }
 QTabBar::tab:hover { background: $elevated; }
+QPushButton:focus, QPushButton#nav:focus, QPushButton#primary:focus, QPushButton#voiceStart:focus,
+QPushButton#suggestion:focus, QPushButton#dangerButton:focus, QLineEdit:focus, QLineEdit#heroInput:focus,
+QTextEdit:focus, QPlainTextEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus,
+QTableWidget:focus, QTreeWidget:focus, QListWidget:focus, QTabBar::tab:focus, QSlider:focus, QScrollBar:focus {
+ border: 2px solid $accent; }
+QCheckBox:focus, QRadioButton:focus { border: 2px solid $accent; border-radius: ${radius}px; }
+QCheckBox::indicator, QRadioButton::indicator { width:16px; height:16px; border:1px solid $secondary; background:$surface; }
+QCheckBox::indicator:checked, QRadioButton::indicator:checked { background:$accent; }
+QLabel#privacyBadge { color: $primary; background: $elevated; border: 1px solid $secondary; border-radius:${radius}px; padding:${s8}px; }
 QToolTip { background: $surface; color: $primary; border: 1px solid $elevated; padding: ${s8}px; }
 """).substitute(values)
 

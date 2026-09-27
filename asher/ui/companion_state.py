@@ -27,3 +27,15 @@ def should_use_companion_mode(state: AssistantState, microphone_active: bool) ->
     """
 
     return bool(microphone_active and state in _COMPANION_ACTIVE_STATES)
+
+
+def orb_phase(state: AssistantState) -> str:
+    """Canonical presentation phase; never guess task progress from audio."""
+    if state is AssistantState.SPEAKING:
+        return 'speaking'
+    if state in {AssistantState.WAKE_DETECTED, AssistantState.AUTHENTICATED, AssistantState.LISTENING}:
+        return 'listening'
+    if state in {AssistantState.AUTHENTICATING, AssistantState.TRANSCRIBING, AssistantState.THINKING,
+                 AssistantState.UNDERSTANDING, AssistantState.EXECUTING, AssistantState.ACTING, AssistantState.OBSERVING}:
+        return 'thinking'
+    return 'idle'

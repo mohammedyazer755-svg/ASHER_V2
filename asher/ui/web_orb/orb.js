@@ -7,7 +7,9 @@ export function createAsherOrbRenderer(container) {
   let audioLevel = 0;
   let reducedMotion = false;
   let animationIntensity = 1;
-  let active = true;
+  let active = false;
+  let disposed = false;
+  let phase = "idle";
   let documentVisible = true;
   let expansion = 0;
   let gestureMode = "idle";
@@ -36,9 +38,12 @@ export function createAsherOrbRenderer(container) {
 
   function setState(value) {
     state = String(value ?? "standby").trim().toLowerCase() || "standby";
+    phase = state === 'speaking' ? 'speaking' : ['wake_detected','authenticated','listening'].includes(state) ? 'listening' : ['authenticating','transcribing','thinking','understanding','executing','acting','observing'].includes(state) ? 'thinking' : 'idle';
+    scene.setAssistantPhase(phase);
   }
 
   function animateSpeakingBreath(now) {
+    if (disposed || !active || !documentVisible || reducedMotion || animationIntensity <= 0) { speakingRaf=0; return; }
     const dt = Math.min(0.05, Math.max(0, (now - lastFrameTime) / 1000));
     lastFrameTime = now;
 
@@ -77,7 +82,15 @@ export function createAsherOrbRenderer(container) {
     speakingRaf = requestAnimationFrame(animateSpeakingBreath);
   }
 
-  speakingRaf = requestAnimationFrame(animateSpeakingBreath);
+  function syncAnimation() {
+    cancelAnimationFrame(speakingRaf); speakingRaf=0;
+    scene.setMotion(reducedMotion ? 0 : animationIntensity);
+    scene.setActive(!disposed && active && documentVisible);
+    if (!disposed && active && documentVisible && !reducedMotion && animationIntensity > 0) {
+      lastFrameTime=performance.now();
+      speakingRaf=requestAnimationFrame(animateSpeakingBreath);
+    }
+  }
 
   function setAudioLevel(value) {
     const number = Number(value);
@@ -86,6 +99,7 @@ export function createAsherOrbRenderer(container) {
 
   function setReducedMotion(value) {
     reducedMotion = Boolean(value);
+    syncAnimation();
   }
 
   function setAnimationIntensity(value) {
@@ -93,6 +107,7 @@ export function createAsherOrbRenderer(container) {
     animationIntensity = Number.isFinite(number)
       ? Math.max(0, Math.min(1, number))
       : 1;
+    syncAnimation();
   }
 
   function setOverlay(title, message = "") {
@@ -103,10 +118,12 @@ export function createAsherOrbRenderer(container) {
   function setActive(value) {
     active = Boolean(value);
     container.style.visibility = active ? "visible" : "hidden";
+    syncAnimation();
   }
 
   function setDocumentVisible(value) {
     documentVisible = Boolean(value);
+    syncAnimation();
   }
 
   function applyGesture(rotationX, rotationY, expansionValue, modeValue = "idle") {
@@ -135,6 +152,7 @@ export function createAsherOrbRenderer(container) {
       exactReferenceRenderer: true,
       recolored: false,
       state,
+      phase,
       audioLevel,
       reducedMotion,
       animationIntensity,
@@ -148,6 +166,7 @@ export function createAsherOrbRenderer(container) {
   }
 
   function dispose() {
+    disposed = true;
     if (speakingRaf) {
       cancelAnimationFrame(speakingRaf);
       speakingRaf = 0;

@@ -82,9 +82,13 @@ class SettingsPage(_Page):
         self.companion_appearance.addItem(MaleCompanion.label, 'male')
         self.companion_appearance.addItem(FemaleCompanion.label, 'female')
         appearance_form.addRow('Companion appearance', self.companion_appearance)
+        self.low_resource = QCheckBox('Low-Resource / Minimal Mode')
+        self.low_resource.setAccessibleName('Low-Resource / Minimal Mode')
+        self.low_resource.setAccessibleDescription('Use a lightweight 2D Qt vector orb instead of Three.js WebGL. Camera gestures are disabled.')
+        appearance_form.addRow('Rendering', self.low_resource)
         self.section_layouts['Appearance'].addLayout(appearance_form)
         self.section_layouts['Appearance'].addWidget(_label('Interface: Charcoal / Electric Sky Blue. Appearance follows the shared design tokens.', 'muted'))
-        self.section_layouts['Advanced'].addWidget(_label('Ctrl+Shift+Space: emergency stop\nF11: companion fullscreen\nEsc: leave companion fullscreen', 'muted'))
+        self.section_layouts['Advanced'].addWidget(_label('Ctrl+Shift+Space: emergency stop\nF11: companion fullscreen\nEsc: cancel current request and leave companion fullscreen', 'muted'))
         activity = QPushButton('Inspect activity and execution evidence')
         activity.clicked.connect(lambda: window.select_page('Activity'))
         self.section_layouts['Advanced'].addWidget(activity)
@@ -152,6 +156,7 @@ class SettingsPage(_Page):
         comp_idx = self.companion_appearance.findData(comp_app)
         if comp_idx >= 0:
             self.companion_appearance.setCurrentIndex(comp_idx)
+        self.low_resource.setChecked(settings.low_resource_mode)
         self.speed.setValue(settings.speech_speed)
         self.style.setText(settings.speech_style)
         self.offline.setChecked(settings.offline_only)
@@ -201,6 +206,7 @@ class SettingsActions:
             "api_enabled": self.settings_page.api.isChecked(),
             "microphone_index": None if mic < 0 else mic,
             "companion_appearance": companion,
+            "low_resource_mode": self.settings_page.low_resource.isChecked(),
         }
         if hasattr(self.home, "companion_host"):
             self.home.companion_host.set_character(companion)

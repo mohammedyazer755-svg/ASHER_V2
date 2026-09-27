@@ -152,6 +152,16 @@ class PresentationMixin:
             owner_session_active=bool(status.owner_session_active),
             microphone_active=bool(status.microphone_active),
         )
+        from asher.ui.privacy import privacy_snapshot
+        privacy = privacy_snapshot(status)
+        self.privacy_badge.setText(privacy["label"])
+        self.privacy_badge.setToolTip(privacy["description"])
+        self.privacy_badge.setAccessibleDescription(privacy["description"])
+        self.privacy_badge.setStyleSheet(f"color: {privacy['color']};")
+        self.header_offline.hide()
+        self.companion_mode.privacy_badge.setText(privacy["label"])
+        self.companion_mode.privacy_badge.setToolTip(privacy["description"])
+        self.companion_mode.privacy_badge.setAccessibleDescription(privacy["description"])
         if status.offline:
             self.header_offline.setText("LOCAL MODE")
             self.header_offline.set_tone("#67C8FF")

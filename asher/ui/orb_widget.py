@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from asher.core.state import AssistantState
+from asher.ui.theme_tokens import PALETTE, accessible_text_color
 
 
 @dataclass(frozen=True)
@@ -431,7 +432,7 @@ else:
             return cinematic_scale_for_activity(self._render_activity())
 
         def _sync_timer(self) -> None:
-            if self._reduced_motion or self._animation_intensity <= 0.0:
+            if self._reduced_motion or self._animation_intensity <= 0.0 or self.window().isMinimized():
                 self._timer.stop()
                 return
             if not self.isVisible() and self.parentWidget() is not None:
@@ -452,7 +453,7 @@ else:
                 self._timer.start()
 
         def _advance(self) -> None:
-            if not self.isVisible():
+            if not self.isVisible() or self.window().isMinimized():
                 self._timer.stop()
                 return
             now = time.monotonic()
@@ -1496,35 +1497,36 @@ else:
                 if self._state in _SEMANTIC_ACCENT_STATES
                 else "#EDF9FC"
             )
-            painter.setPen(title_color)
+            painter.setPen(QColor(accessible_text_color(title_color.name())))
             font = QFont(self._font_family)
             font.setBold(True)
             font.setPointSize(max(10, int(radius * 0.043)))
             font.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 2.2)
             painter.setFont(font)
-            # Keep the compact energetic knot visible; state copy sits just
-            # below it rather than masking the centre of the sphere.
+            # A fixed opaque footer keeps text legible without covering the orb.
+            footer_y = self.height() - 80.0
             title_rect = QRectF(
                 center.x() - radius * 0.78,
-                center.y() + radius * 0.14,
+                footer_y,
                 radius * 1.56,
                 34.0,
             )
+            painter.fillRect(title_rect, QColor(PALETTE['canvas']))
             painter.drawText(title_rect, Qt.AlignmentFlag.AlignCenter, title)
 
             if message:
-                muted = QColor("#93AAB7")
-                muted.setAlpha(150)
+                muted = QColor(PALETTE['secondary'])
                 painter.setPen(muted)
                 small = QFont(self._font_family)
                 small.setPointSize(max(7, int(radius * 0.027)))
                 painter.setFont(small)
                 message_rect = QRectF(
                     center.x() - radius * 0.72,
-                    center.y() + radius * 0.31,
+                    footer_y + 36.0,
                     radius * 1.44,
-                    radius * 0.24,
+                    36.0,
                 )
+                painter.fillRect(message_rect, QColor(PALETTE['canvas']))
                 painter.drawText(message_rect, Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop, message[:96])
 
         def _draw_ambient_glow(self, painter: QPainter, center: QPointF, radius: float) -> None:

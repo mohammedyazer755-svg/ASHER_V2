@@ -120,6 +120,10 @@ class WorkspaceMixin:
         trust_layout = QHBoxLayout(trust_cluster)
         trust_layout.setContentsMargins(5, 4, 5, 4)
         trust_layout.setSpacing(2)
+        self.privacy_badge = _label("Provider status", "privacyBadge")
+        self.privacy_badge.setAccessibleName("Processing privacy status")
+        self.privacy_badge.setWordWrap(False)
+        trust_layout.addWidget(self.privacy_badge)
         self.header_offline = StatusChipLabel("LOCAL ONLY", "#67C8FF")
         trust_layout.addWidget(self.header_offline)
         self.header_api = StatusChipLabel("API DISABLED", "#9386A8")
@@ -180,6 +184,7 @@ class WorkspaceMixin:
         self.mode_stack.addWidget(workspace)
         self.mode_stack.addWidget(self.companion_mode)
         self.mode_stack.setCurrentWidget(workspace)
+        self.companion_mode.refresh_settings(self.controller.settings())
         # Warm the sealed local WebGL surface while Workspace is visible.
         # Mode switching itself still follows controller truth immediately.
         self.companion_mode.orb.prewarm()

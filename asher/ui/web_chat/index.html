@@ -27,24 +27,24 @@
 </defs></svg>
 <div class="app">
 <aside class="sidebar" aria-label="Main navigation">
- <div class="brand"><span class="brand-mark"><svg><use href="#i-mark"/></svg></span><span>asher<span class="brand-period">.</span></span><button id="collapse" class="icon-button" aria-label="Collapse sidebar" title="Collapse sidebar"><svg><use href="#i-menu"/></svg></button></div>
+ <div class="brand"><span class="brand-mark"><svg><use href="#i-mark"/></svg></span><span>asher<span class="brand-period">.</span></span><button id="collapse" class="icon-button" aria-label="Collapse sidebar" title="Collapse sidebar" aria-description="Collapse sidebar. Tab and Shift+Tab move focus; Enter activates buttons."><svg><use href="#i-menu"/></svg></button></div>
  <div class="nav-label">WORKSPACE</div>
  <nav class="primary-nav">
-  <button class="nav-item selected" id="chat-nav" aria-current="page"><svg><use href="#i-chat"/></svg><span>Conversation</span><span class="key-hint" aria-label="Control L">Ctrl L</span></button>
-  <button class="nav-item" data-page="Activity log"><svg><use href="#i-activity"/></svg><span>Activity</span></button>
-  <button class="nav-item" data-page="Memory"><svg><use href="#i-memory"/></svg><span>Memory</span></button>
+  <button class="nav-item selected" id="chat-nav" aria-current="page" aria-label="ConversationCtrl L" aria-description="ConversationCtrl L. Tab and Shift+Tab move focus; Enter activates buttons."><svg><use href="#i-chat"/></svg><span>Conversation</span><span class="key-hint" aria-label="Control L">Ctrl L</span></button>
+  <button class="nav-item" data-page="Activity log" aria-label="Activity" aria-description="Activity. Tab and Shift+Tab move focus; Enter activates buttons."><svg><use href="#i-activity"/></svg><span>Activity</span></button>
+  <button class="nav-item" data-page="Memory" aria-label="Memory" aria-description="Memory. Tab and Shift+Tab move focus; Enter activates buttons."><svg><use href="#i-memory"/></svg><span>Memory</span></button>
  </nav>
- <div class="session-nav" id="session-nav" hidden><div class="nav-label">THIS SESSION</div><button id="session-link" title="Return to this conversation"></button></div>
+ <div class="session-nav" id="session-nav" hidden><div class="nav-label">THIS SESSION</div><button id="session-link" title="Return to this conversation" aria-label="Current conversation" aria-description="Current conversation. Tab and Shift+Tab move focus; Enter activates buttons."></button></div>
  <div class="sidebar-bottom">
   <div class="nav-label">UTILITY</div>
-  <button class="nav-item" data-page="Settings"><svg><use href="#i-settings"/></svg><span>Settings</span><span id="pending-count" hidden>1</span></button>
+  <button class="nav-item" data-page="Settings" aria-label="Settings1" aria-description="Settings1. Tab and Shift+Tab move focus; Enter activates buttons."><svg><use href="#i-settings"/></svg><span>Settings</span><span id="pending-count" hidden>1</span></button>
   <div class="local-card"><span class="local-icon"><svg><use href="#i-shield"/></svg></span><div><strong id="mode-name">Connecting</strong><span id="mode-detail">Preparing your workspace</span></div></div>
  </div>
 </aside>
 <main>
  <header class="topbar">
-  <div class="topbar-left"><button id="expand" class="icon-button" aria-label="Expand sidebar" hidden><svg><use href="#i-menu"/></svg></button><span class="page-label">ASHER</span><span class="divider"></span><span class="status"><span class="status-dot"></span><span id="state-label">Connecting</span></span></div>
-  <div class="topbar-right"><button class="text-button" data-page="Companion">Companion view</button><button id="reset" class="text-button" hidden>Reset stop</button><button id="reauth" class="text-button" hidden>Verify session</button><button id="stop" class="stop-button" title="Stop voice and actions · Ctrl+Shift+Space"><svg><use href="#i-stop"/></svg><span>Emergency stop</span></button></div>
+  <div class="topbar-left"><button id="expand" class="icon-button" aria-label="Expand sidebar" hidden aria-description="Expand sidebar. Tab and Shift+Tab move focus; Enter activates buttons."><svg><use href="#i-menu"/></svg></button><span class="page-label">ASHER</span><span class="divider"></span><span class="status"><span class="status-dot"></span><span id="state-label">Connecting</span></span></div>
+  <div class="topbar-right"><span id="privacy-badge" class="privacy-badge" role="status" aria-label="Processing privacy status">Provider status unavailable</span><button class="text-button" data-page="Companion" aria-label="Companion view" aria-description="Companion view. Tab and Shift+Tab move focus; Enter activates buttons.">Companion view</button><button id="reset" class="text-button" hidden aria-label="Reset stop" aria-description="Reset stop. Tab and Shift+Tab move focus; Enter activates buttons.">Reset stop</button><button id="reauth" class="text-button" hidden aria-label="Verify session" aria-description="Verify session. Tab and Shift+Tab move focus; Enter activates buttons.">Verify session</button><button id="stop" class="stop-button" title="Stop voice and actions · Ctrl+Shift+Space" aria-label="Emergency stop" aria-description="Emergency stop blocks further actions until reset."><svg><use href="#i-stop"/></svg><span>Emergency stop</span></button></div>
  </header>
  <section class="chat-stage" id="chat-stage" aria-label="Conversation">
   <div class="welcome" id="welcome">
@@ -52,29 +52,29 @@
    <p class="welcome-description">Speak a command or type below.</p>
   </div>
   <div id="messages" class="messages" role="log" aria-label="Messages" aria-live="polite" aria-relevant="additions"></div>
-  <button id="jump" class="jump" hidden>Latest message ↓</button>
+  <button id="jump" class="jump" hidden aria-label="Latest message ↓" aria-description="Latest message ↓. Tab and Shift+Tab move focus; Enter activates buttons.">Latest message ↓</button>
   <div class="compose-area">
-   <div id="notice" class="notice" role="status" hidden><span id="notice-text"></span><button id="notice-action" hidden>Review</button></div>
+   <div id="notice" class="notice" role="status" hidden><span id="notice-text"></span><button id="notice-action" hidden aria-label="Review" aria-description="Review. Tab and Shift+Tab move focus; Enter activates buttons.">Review</button></div>
    <div class="voice-action-bar">
-    <button id="ptt" type="button" class="voice-button" disabled title="Hold to record; release to send">Hold to talk</button><button id="cancel-task" type="button" class="stop-button" title="Cancel current request (Esc)">Stop</button>
-    <button id="voice" class="voice-button" type="button" disabled><svg><use href="#i-mic"/></svg><span id="voice-label">Talk to Asher</span></button>
-    <div class="mic-readout"><span id="mic-state">Microphone off</span><div id="mic-meter" class="vu-meter" role="meter" aria-label="Microphone input level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="mic-level" class="vu-level"></span></div></div>
+    <button id="ptt" type="button" class="voice-button" disabled title="Hold to record; release to send" aria-label="Push to talk" aria-description="Hold Space or Enter to record; release to send. Escape cancels the recording.">Hold to talk</button><button id="cancel-task" type="button" class="stop-button" title="Cancel current request (Esc)" aria-label="Stop current request" aria-description="Cancel planning, tools, or speech playback. Keyboard shortcut: Escape.">Stop</button>
+    <button id="voice" class="voice-button" type="button" disabled aria-label="Talk to Asher" aria-description="Toggle hands-free listening. The microphone meter shows live input level."><svg><use href="#i-mic"/></svg><span id="voice-label">Talk to Asher</span></button>
+    <div class="mic-readout"><span id="mic-state">Microphone off</span><div id="mic-meter" class="vu-meter" role="meter" aria-label="Microphone input level" aria-description="Live microphone amplitude from zero to one hundred; no fabricated audio levels." aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="mic-level" class="vu-level"></span></div></div>
    </div>
    <form id="composer" class="composer">
     <label class="sr-only" for="message">Message Asher</label>
-    <textarea id="message" rows="2" maxlength="12000" placeholder="Ask Asher anything…" spellcheck="true" disabled></textarea>
-    <div class="compose-actions"><div class="send-controls"><span class="enter-hint">Enter to send &#183; Shift+Enter for a new line</span><button id="send" type="submit" class="send-button" aria-label="Send message" disabled><svg><use href="#i-arrow"/></svg></button></div></div>
+    <textarea id="message" rows="2" maxlength="12000" placeholder="Ask Asher anything…" spellcheck="true" disabled aria-label="Message Asher" aria-description="Enter sends your message; Shift+Enter inserts a new line. Escape cancels the active request."></textarea>
+    <div class="compose-actions"><div class="send-controls"><span class="enter-hint">Enter to send &#183; Shift+Enter for a new line</span><button id="send" type="submit" class="send-button" aria-label="Send message" disabled aria-description="Send message. Tab and Shift+Tab move focus; Enter activates buttons."><svg><use href="#i-arrow"/></svg></button></div></div>
    </form>
    <div class="suggestions" id="suggestions">
-    <button data-prompt="Explain machine learning in simple terms"><svg><use href="#i-sun"/></svg><span>Explain a concept</span></button>
-    <button data-prompt="Open calculator"><svg><use href="#i-app"/></svg><span>Open an app</span></button>
-    <button data-prompt="Search Google for "><svg><use href="#i-search"/></svg><span>Search the web</span></button>
-    <button data-prompt="Remember that project review is on Friday"><svg><use href="#i-memory"/></svg><span>Local memory</span></button>
+    <button data-prompt="Explain machine learning in simple terms" aria-label="Explain a concept" aria-description="Explain a concept. Tab and Shift+Tab move focus; Enter activates buttons."><svg><use href="#i-sun"/></svg><span>Explain a concept</span></button>
+    <button data-prompt="Open calculator" aria-label="Open an app" aria-description="Open an app. Tab and Shift+Tab move focus; Enter activates buttons."><svg><use href="#i-app"/></svg><span>Open an app</span></button>
+    <button data-prompt="Search Google for " aria-label="Search the web" aria-description="Search the web. Tab and Shift+Tab move focus; Enter activates buttons."><svg><use href="#i-search"/></svg><span>Search the web</span></button>
+    <button data-prompt="Remember that project review is on Friday" aria-label="Local memory" aria-description="Local memory. Tab and Shift+Tab move focus; Enter activates buttons."><svg><use href="#i-memory"/></svg><span>Local memory</span></button>
    </div>
    <p class="composer-footnote" id="voice-hint">Connecting to your local assistant…</p>
   </div>
  </section>
- <footer class="footer"><span>Private Windows voice assistant</span><button data-page="Permissions">You’re in control <svg><use href="#i-chevron"/></svg></button></footer>
+ <footer class="footer"><span>Private Windows voice assistant</span><button data-page="Permissions" aria-label="You’re in control" aria-description="You’re in control. Tab and Shift+Tab move focus; Enter activates buttons.">You’re in control <svg><use href="#i-chevron"/></svg></button></footer>
 </main>
 </div>
 </body></html>

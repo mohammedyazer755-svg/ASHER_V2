@@ -25,7 +25,7 @@ from typing import Any
 from uuid import uuid4
 
 from asher.agent.controller import CompanionController
-from asher.core.redaction import redact_text
+from asher.core.redaction import redact_text, redact_mapping
 from asher.core.state import AssistantState, StateEvent
 from asher.memory.store import MemoryRecord as StoreMemoryRecord, MemoryStore
 from asher.security.strong_auth import DenyStrongAuthenticator, StrongAuthenticator
@@ -107,6 +107,10 @@ class CompanionDesktopController:
                 else None
             ),
         )
+        with companion.database.connect() as connection:
+            row = connection.execute("SELECT setting_value FROM app_settings WHERE setting_key=?", ('ui.low_resource_mode',)).fetchone()
+        if row is not None:
+            self._settings = replace(self._settings, low_resource_mode=str(row[0]) == 'true')
         self._unsubscribe_state = companion.loop.states.subscribe(self._on_state_event)
 
     # ------------------------------------------------------------------ state
@@ -166,6 +170,8 @@ class CompanionDesktopController:
                 microphone_active=microphone_active,
                 owner_session_active=owner_session_active,
                 microphone_level=microphone_level,
+                cloud_provider_configured=bool(self.companion.config.openai_enabled or not self.companion.config.ollama_local or getattr(self._tts.selected_profile, "provider", "sapi") == "openai" or getattr(runtime, "cloud_transcriber", None) is not None),
+                privacy_description="Provider configuration is shown even when cloud use is disabled. Local memories stay on this device; external search or communication tools can use the network after policy checks.",
                 busy=self._requests.busy or self.companion._requests.busy,
                 request_id=self.companion._requests.latest.request_id if self.companion._requests.latest else "",
                 playback_level=self._tts.playback.level if hasattr(self._tts, "playback") else 0.0,
@@ -721,6 +727,7 @@ class CompanionDesktopController:
             target=confirmation.target,
             effect=confirmation.effect,
             preview=confirmation.preview,
+            arguments=redact_mapping(dict(active.plan.steps[active.next_index].call.arguments)),
             risk=confirmation.risk,
             expires_at=confirmation.expires_at,
         )
@@ -1225,11 +1232,15 @@ class CompanionDesktopController:
 
     def update_settings(self, **changes: Any) -> DesktopSettings:
         session = self._active_owner_session()
-        allowed = {"voice_profile", "speech_speed", "speech_style", "offline_only", "api_enabled", "microphone_index"}
+        allowed = {"voice_profile", "speech_speed", "speech_style", "offline_only", "api_enabled", "microphone_index", "companion_appearance", "low_resource_mode"}
         unknown = set(changes) - allowed
         if unknown:
             raise ValueError(f"Unknown setting: {sorted(unknown)[0]}")
         with self._lock:
+            if "low_resource_mode" in changes and not isinstance(changes["low_resource_mode"], bool):
+                raise ValueError("Minimal mode must be a boolean")
+            if changes.get("companion_appearance", self._settings.companion_appearance) not in {"male", "female"}:
+                raise ValueError("Unknown companion appearance")
             updated = replace(self._settings, **changes)
             profile = self._tts.registry.get(updated.voice_profile)
             if updated.offline_only and profile.provider != "sapi":
@@ -1252,6 +1263,10 @@ class CompanionDesktopController:
             self.companion.planner.online_enabled = bool(
                 updated.api_enabled and not updated.offline_only
             )
+            if 'low_resource_mode' in changes:
+                with self.companion.database.connect() as connection:
+                    connection.execute("INSERT INTO app_settings(setting_key,setting_value,updated_at) VALUES(?,?,?) ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value,updated_at=excluded.updated_at",
+                                       ('ui.low_resource_mode','true' if updated.low_resource_mode else 'false',utc_now().isoformat()))
             self._settings = updated
             self.companion.audit.append(
                 "ui_settings_change",

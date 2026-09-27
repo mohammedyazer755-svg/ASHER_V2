@@ -1,6 +1,6 @@
 """ASHER memory view presentation and UI wiring."""
 from __future__ import annotations
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QSignalBlocker
 from PySide6.QtWidgets import (
     QCheckBox,
     QFileDialog,
@@ -36,9 +36,13 @@ class MemoryPage(_Page):
         self.search.textChanged.connect(lambda _: self.refresh(self._records))
         layout.addWidget(self.search)
         self.table = QTableWidget(0, 5)
+        self.table.setObjectName("memoryTable")
         self.table.setHorizontalHeaderLabels(["Key", "Value", "Type", "Sensitivity", "Updated"])
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
-        self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.table.setEditTriggers(QTableWidget.EditTrigger.DoubleClicked | QTableWidget.EditTrigger.EditKeyPressed | QTableWidget.EditTrigger.SelectedClicked)
+        self.table.setAccessibleName("Stored memory keys and content")
+        self.table.setAccessibleDescription("All authorized stored keys. Arrow keys navigate rows. F2 or double-click a visible value to edit; Return commits; Escape discards an edit. Protected values cannot be edited until revealed.")
+        self.table.itemChanged.connect(self._edit_inline)
         self.table.verticalHeader().setVisible(False)
         self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
         self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
@@ -70,6 +74,7 @@ class MemoryPage(_Page):
 
     def refresh(self, records: tuple[MemoryRecord, ...]) -> None:
         self._records = tuple(records)
+        blocker = QSignalBlocker(self.table)
         selected = self.selected_id()
         query = self.search.text().strip().casefold()
         self.table.setRowCount(0)
@@ -90,9 +95,42 @@ class MemoryPage(_Page):
             item.setData(Qt.ItemDataRole.UserRole, record.memory_id)
             self.table.setVerticalHeaderItem(row, item)
             for col, value in enumerate(values):
-                self.table.setItem(row, col, QTableWidgetItem(str(value)))
+                cell = QTableWidgetItem(str(value))
+                if col != 1 or (record.sensitivity == "sensitive" and not self.reveal_sensitive.isChecked()):
+                    cell.setFlags(cell.flags() & ~Qt.ItemFlag.ItemIsEditable)
+                self.table.setItem(row, col, cell)
             if record.memory_id == selected:
                 self.table.selectRow(row)
+
+    def _edit_inline(self, item):
+        if item.column() != 1:
+            return
+        header = self.table.verticalHeaderItem(item.row())
+        identity = header.data(Qt.ItemDataRole.UserRole) if header else None
+        record = next((r for r in self._records if r.memory_id == identity), None)
+        if record is None or item.text() == record.value:
+            return
+        if record.sensitivity == 'sensitive' and not self.reveal_sensitive.isChecked():
+            self.refresh(self._records)
+            return
+        value = item.text()
+        answer = QMessageBox.question(self, 'Save memory edit',
+            f'Save edited local memory?\nKey: {record.key}\nMemory ID: {record.memory_id}\nType: {record.memory_type}\nSensitivity: {record.sensitivity}\nRisk: local content replacement.\nThe existing value will be replaced.',
+            defaultButton=QMessageBox.StandardButton.No)
+        if answer != QMessageBox.StandardButton.Yes:
+            self.refresh(self._records)
+            return
+        self.table.setEnabled(False)
+        def save():
+            current = next((r for r in self.window.controller.list_memories() if r.memory_id == identity), None)
+            if current is None or current.updated_at != record.updated_at:
+                raise RuntimeError('Memory changed during editing. Refresh before saving again.')
+            return self.window.controller.update_memory(identity, value, record.memory_type, record.sensitivity,
+                                                        record.sensitivity == 'sensitive')
+        def settled():
+            self.table.setEnabled(True)
+            self.window._refresh_views()
+        self.window._run(save, on_finished=settled)
 
     def selected_id(self) -> str | None:
         row = self.table.currentRow()

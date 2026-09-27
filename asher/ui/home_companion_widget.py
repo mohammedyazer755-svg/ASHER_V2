@@ -404,6 +404,8 @@ if QT_AVAILABLE:
             self.setAutoFillBackground(False)
             self.setStyleSheet("background: transparent; border: 0;")
 
+            self._low_resource = False
+            self._window_active = True
             self._character = "male"
             self._state = AssistantState.STANDBY
             self._audio_level = 0.0
@@ -482,6 +484,20 @@ if QT_AVAILABLE:
             if self._bridge:
                 self._bridge.playbackLevelSignal.emit(value)
 
+        def set_low_resource_mode(self, enabled):
+            self._low_resource = bool(enabled)
+            if self._low_resource:
+                self.pause_rendering()
+            else:
+                self.resume_rendering()
+
+        def set_window_active(self, enabled):
+            self._window_active = bool(enabled)
+            if enabled:
+                self.resume_rendering()
+            else:
+                self.pause_rendering()
+
         def pause_rendering(self) -> None:
             """Halt rendering completely to preserve GPU resources for Companion mode or background tabs."""
             self._active = False
@@ -491,7 +507,7 @@ if QT_AVAILABLE:
 
         def resume_rendering(self) -> None:
             """Resume companion rendering when Home workspace becomes active."""
-            if not self.isVisible():
+            if self._low_resource or not self._window_active or not self.isVisible() or self.window().isMinimized():
                 self._active = False
                 self._fallback.pause()
                 if self._bridge:
@@ -536,7 +552,7 @@ if QT_AVAILABLE:
 
         def prewarm(self) -> bool:
             """Start the local WebGL renderer if supported."""
-            if not self._web_supported:
+            if self._low_resource or not self._web_supported:
                 return False
             if self._view is None:
                 self._setup_web_view()

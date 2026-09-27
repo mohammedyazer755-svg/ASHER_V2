@@ -5,7 +5,12 @@ import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 
+export type OrbPhase = "idle" | "listening" | "thinking" | "speaking";
+
 export interface OrbSceneApi {
+  setActive(value: boolean): void;
+  setMotion(value: number): void;
+  setAssistantPhase(value: OrbPhase): void;
   /** Rotate the camera around the orb by the given angles (radians). */
   rotateBy(deltaTheta: number, deltaPhi: number): void;
   /** Multiply the camera distance by `factor` (<1 zooms in, >1 zooms out). */
@@ -697,32 +702,61 @@ export function createOrbScene(container: HTMLElement): OrbSceneApi {
   let flickerTimer = 0;
   let rafId = 0;
   let disposed = false;
+  let renderingActive = false;
+  let motionIntensity = 1;
+  let assistantPhase: OrbPhase = 'idle';
+  let elapsedTime = 0;
+
+  function setActive(value: boolean) {
+    renderingActive = Boolean(value);
+    cancelAnimationFrame(rafId);
+    rafId = 0;
+    if (renderingActive && !disposed) {
+      clock.start();
+      if (motionIntensity > 0) rafId = requestAnimationFrame(animate);
+      else composer.render();
+    } else clock.stop();
+  }
+
+  function setMotion(value: number) {
+    motionIntensity = Math.max(0, Math.min(1, Number(value) || 0));
+    chromaticPass.uniforms.uIntensity.value = motionIntensity ? 0.003 : 0;
+    setActive(renderingActive);
+  }
+
+  function setAssistantPhase(value: OrbPhase) {
+    assistantPhase = ['idle','listening','thinking','speaking'].includes(value) ? value : 'idle';
+    if (renderingActive && motionIntensity === 0) composer.render();
+  }
 
   function animate() {
-    if (disposed) return;
+    if (disposed || !renderingActive || motionIntensity <= 0) return;
     rafId = requestAnimationFrame(animate);
-    const t = clock.getElapsedTime();
+    const speed = {idle:0.35,listening:0.7,thinking:1.15,speaking:0.9}[assistantPhase];
+    const step = Math.min(.05, clock.getDelta()) * 60 * speed * motionIntensity;
+    elapsedTime += step / 60;
+    const t = elapsedTime;
 
     // Outer shell rotation
-    outerShell.rotation.y += 0.0015;
+    outerShell.rotation.y += 0.0015 * step;
     outerShell.rotation.x = Math.sin(t * 0.08) * 0.05;
 
     // Panel group follows shell but with slight offset
-    panelGroup.rotation.y += 0.0018;
+    panelGroup.rotation.y += 0.0018 * step;
     panelGroup.rotation.x = Math.sin(t * 0.08 + 0.5) * 0.04;
 
     // Secondary shell counter-rotates slowly
-    shell2.rotation.y -= 0.001;
+    shell2.rotation.y -= 0.001 * step;
     shell2.rotation.z = Math.sin(t * 0.12) * 0.03;
 
     // Inner core — opposite, faster
-    innerCore.rotation.y -= 0.005;
-    innerCore.rotation.z += 0.002;
+    innerCore.rotation.y -= 0.005 * step;
+    innerCore.rotation.z += 0.002 * step;
     innerCore.rotation.x = Math.cos(t * 0.1) * 0.08;
 
     // Innermost wireframe
-    icoWire.rotation.x += 0.008;
-    icoWire.rotation.y += 0.012;
+    icoWire.rotation.x += 0.008 * step;
+    icoWire.rotation.y += 0.012 * step;
 
     // Core pulse — dramatic surges but mostly transparent
     const wave1 = Math.sin(t * 1.2);
@@ -753,8 +787,8 @@ export function createOrbScene(container: HTMLElement): OrbSceneApi {
         u.orbitR * Math.sin(u.tiltX) * Math.sin(a * 0.8) + Math.sin(a * 0.3 + u.tiltZ) * 0.2,
         u.orbitR * Math.sin(a) * Math.cos(u.tiltZ),
       );
-      d.rotation.x += 0.015;
-      d.rotation.z += 0.01;
+      d.rotation.x += 0.015 * step;
+      d.rotation.z += 0.01 * step;
     });
 
     // Text drift
@@ -766,7 +800,7 @@ export function createOrbScene(container: HTMLElement): OrbSceneApi {
     for (const [group, mult] of driftGroups) {
       group.children.forEach((sp) => {
         const u = sp.userData as SpriteDrift;
-        u.theta += u.speed * mult;
+        u.theta += u.speed * mult * step;
         sp.position.set(
           u.r * Math.sin(u.phi) * Math.cos(u.theta),
           u.r * Math.cos(u.phi),
@@ -789,21 +823,21 @@ export function createOrbScene(container: HTMLElement): OrbSceneApi {
     (scanRing2.material as THREE.MeshBasicMaterial).opacity = 0.15 * scanS2;
 
     // Dust rotation
-    dustPoints.rotation.y += 0.0002;
+    dustPoints.rotation.y += 0.0002 * step;
 
     // Random flicker on some panels
-    flickerTimer += 0.016;
+    flickerTimer += step / 60;
     if (flickerTimer > 0.1) {
       flickerTimer = 0;
       panelGroup.children.forEach((p) => {
-        if (Math.random() > 0.95) {
+        if (assistantPhase === 'thinking' && Math.random() > 0.95) {
           p.visible = !p.visible;
         }
       });
     }
 
     // Bloom pulse
-    bloom.strength = 1.6 + Math.sin(t * 0.8) * 0.3;
+    bloom.strength = ({idle:1.2,listening:1.4,thinking:1.6,speaking:1.5}[assistantPhase]) + Math.sin(t * .8) * .15 * motionIntensity;
 
     // Update chromatic aberration time
     chromaticPass.uniforms.uTime.value = t;
@@ -812,7 +846,7 @@ export function createOrbScene(container: HTMLElement): OrbSceneApi {
     composer.render();
   }
 
-  animate();
+  // Rendering starts only after Python and document visibility allow it.
 
   // ——— RESIZE ———
   function onResize() {
@@ -848,6 +882,9 @@ export function createOrbScene(container: HTMLElement): OrbSceneApi {
   }
 
   return {
+    setActive,
+    setMotion,
+    setAssistantPhase,
     rotateBy,
     zoomBy,
     zoomIn: () => zoomBy(0.65),

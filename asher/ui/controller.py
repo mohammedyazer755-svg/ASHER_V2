@@ -62,6 +62,8 @@ class DesktopStatus:
     playback_level: float = 0.0
     request_id: str = ""
     busy: bool = False
+    cloud_provider_configured: bool = False
+    privacy_description: str = "Local processing; no cloud provider is configured."
 
 
 @dataclass(frozen=True, slots=True)
@@ -96,6 +98,7 @@ class PendingAction:
     preview: Mapping[str, Any]
     risk: RiskLevel
     expires_at: datetime = field(default_factory=lambda: utc_now() + timedelta(seconds=90))
+    arguments: Mapping[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -144,6 +147,7 @@ class DesktopSettings:
     api_enabled: bool = False
     microphone_index: int | None = None
     companion_appearance: str = "male"
+    low_resource_mode: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -306,6 +310,7 @@ class DesktopController:
                 self._state == AssistantState.LISTENING,
                 request_id=self._requests.latest.request_id if self._requests.latest else "",
                 busy=self._requests.busy,
+                cloud_provider_configured=bool(os.getenv("OPENAI_API_KEY", "").strip()),
             )
 
     def toggle_listening(self) -> DesktopStatus:
@@ -658,6 +663,7 @@ class DesktopController:
             "api_enabled",
             "microphone_index",
             "companion_appearance",
+            "low_resource_mode",
         }
         unknown = set(changes) - allowed
         if unknown:
@@ -668,6 +674,8 @@ class DesktopController:
                 if app_val not in {"male", "female"}:
                     raise ValueError(f"Invalid companion appearance: {changes['companion_appearance']}")
                 changes["companion_appearance"] = app_val
+            if "low_resource_mode" in changes and not isinstance(changes["low_resource_mode"], bool):
+                raise ValueError("Minimal mode must be a boolean")
             updated = replace(self._settings, **changes)
             selected = self._tts.registry.get(updated.voice_profile)
             if updated.offline_only and selected.provider != "sapi":

@@ -8,6 +8,7 @@ import json
 import os
 import math
 from asher.core.cancellation import CancelledError
+from .privacy import privacy_snapshot
 from .theme_tokens import PALETTE, web_tokens
 from pathlib import Path
 
@@ -202,7 +203,7 @@ if WEBENGINE_AVAILABLE:
                 level = float(getattr(status, 'microphone_level', 0.0)) if status.microphone_active and not status.emergency_stopped else 0.0
                 level = max(0.0, min(1.0, level)) if math.isfinite(level) else 0.0
                 data = {
-                    'designTokens': web_tokens(), 'microphoneLevel': level,
+                    'privacy': privacy_snapshot(status), 'designTokens': web_tokens(), 'microphoneLevel': level,
                     'state': status.state.value, 'message': status.message,
                     'stopped': bool(status.emergency_stopped), 'microphone': bool(status.microphone_active),
                     'offline': bool(status.offline), 'apiConfigured': bool(status.api_configured),

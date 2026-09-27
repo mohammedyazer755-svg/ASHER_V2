@@ -119,6 +119,7 @@ def install(home) -> None:
     home.listen_button.setText('Talk to Asher')
     voice_layout.addWidget(home.listen_button)
     home.ptt_button = QPushButton('Hold to talk')
+    home.ptt_button.setProperty('pushToTalk', True)
     home.ptt_button.setToolTip('Hold to record; release to send (speaker authentication required)')
     home.ptt_button.pressed.connect(home.window.start_push_to_talk)
     home.ptt_button.released.connect(home.window.end_push_to_talk)

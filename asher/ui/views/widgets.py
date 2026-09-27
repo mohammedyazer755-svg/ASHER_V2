@@ -16,6 +16,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QFrame, QLabel, QPushButton, QSizePolicy, QWidget
 from typing import Any
+from asher.ui.theme_tokens import PALETTE, TYPE_SIZES, RADII
 
 
 def _draw_line_icon(
@@ -295,19 +296,13 @@ class VectorNavButton(QPushButton):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         if self.isChecked():
             accent = QLinearGradient(0.0, 7.0, 0.0, float(self.height() - 7))
-            accent.setColorAt(0.0, QColor("#92bdb2"))
-            accent.setColorAt(0.52, QColor("#92bdb2"))
-            accent.setColorAt(1.0, QColor("#92bdb2"))
+            accent.setColorAt(0.0, QColor(PALETTE['accent']))
+            accent.setColorAt(0.52, QColor(PALETTE['accent']))
+            accent.setColorAt(1.0, QColor(PALETTE['accent']))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QBrush(accent))
             painter.drawRoundedRect(QRectF(4.0, 9.0, 2.5, self.height() - 18.0), 1.25, 1.25)
-        icon_color = QColor(
-            "#202124"
-            if self.isChecked()
-            else "#404448"
-            if self.underMouse()
-            else "#777d82"
-        )
+        icon_color = QColor(PALETTE['accent'] if self.isChecked() else PALETTE['secondary'])
         _draw_line_icon(
             painter,
             self._icon_key,
@@ -361,15 +356,13 @@ class CapabilityCard(QPushButton):
         surface = QLinearGradient(rect.topLeft(), rect.bottomRight())
         tint = QColor(self._accent)
         tint.setAlpha(58 if hovered else 32)
-        surface.setColorAt(0.0, QColor(48, 42, 73, 235))
-        surface.setColorAt(0.33, tint)
-        surface.setColorAt(0.62, QColor(24, 27, 47, 235))
-        surface.setColorAt(1.0, QColor(14, 18, 34, 244))
+        surface.setColorAt(0.0, QColor(PALETTE['elevated'] if hovered else PALETTE['surface']))
+        surface.setColorAt(1.0, QColor(PALETTE['surface']))
         painter.setBrush(QBrush(surface))
         border = QColor(self._accent)
         border.setAlpha(142 if hovered or self.hasFocus() else 57)
         painter.setPen(QPen(border, 1.05))
-        painter.drawRoundedRect(rect, 15.0, 15.0)
+        painter.drawRoundedRect(rect, RADII['card'], RADII['card'])
 
         highlight = QLinearGradient(rect.left() + 14.0, 0.0, rect.right() - 14.0, 0.0)
         start = QColor(self._accent)
@@ -414,9 +407,10 @@ class CapabilityCard(QPushButton):
         )
 
         title_font = QFont("Segoe UI Variable Text", 10)
+        title_font.setPixelSize(TYPE_SIZES['body'])
         title_font.setWeight(QFont.Weight.DemiBold)
         painter.setFont(title_font)
-        painter.setPen(QColor("#F7F3FF"))
+        painter.setPen(QColor(PALETTE['primary']))
         title_rect = QRectF(
             icon_rect.right() + 12.0,
             rect.top() + 14.0,
@@ -430,8 +424,9 @@ class CapabilityCard(QPushButton):
         )
 
         description_font = QFont("Segoe UI Variable Text", 8)
+        description_font.setPixelSize(TYPE_SIZES['metadata'])
         painter.setFont(description_font)
-        painter.setPen(QColor("#9C96AC"))
+        painter.setPen(QColor(PALETTE['secondary']))
         description_rect = QRectF(
             rect.left() + 15.0,
             rect.top() + 66.0,

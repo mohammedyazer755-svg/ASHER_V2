@@ -3,6 +3,11 @@
  const $ = id => document.getElementById(id);
  let bridge = null, snapshot = null, connected = false, submitting = false, signature = '';
  const input = $('message'), messages = $('messages');
+ document.querySelectorAll('button,textarea,input,select,[role="meter"]').forEach(control => {
+  const name=control.getAttribute('aria-label') || control.title || control.textContent.trim() || 'Message Asher';
+  control.setAttribute('aria-label',name);
+  control.setAttribute('aria-description',control.getAttribute('aria-description') || control.title || `${name}. Tab or Shift+Tab moves focus. Enter activates buttons.`);
+ });
  function controls() {
   const blocked = !connected || !snapshot || snapshot.stopped;
   input.disabled = blocked;
@@ -76,6 +81,11 @@
  }
  function update(raw) {
   try { snapshot=JSON.parse(raw); } catch (_) { notice('Could not read assistant status.',true);return; }
+  const privacy=snapshot.privacy;
+  $('privacy-badge').textContent=privacy?.label || 'Provider status unavailable';
+  $('privacy-badge').title=privacy?.description || 'Provider information is unavailable.';
+  $('privacy-badge').setAttribute('aria-description',privacy?.description || 'Provider information is unavailable.');
+  $('privacy-badge').classList.toggle('cloud',Boolean(privacy?.cloudConfigured));
   Object.entries(snapshot.designTokens || {}).forEach(([key,value]) => document.documentElement.style.setProperty(key,value));
   const level = snapshot.microphone && !snapshot.stopped && Number.isFinite(snapshot.microphoneLevel) ? Math.max(0,Math.min(1,snapshot.microphoneLevel)) : 0;
   $('mic-level').style.transform = `scaleX(${level})`;

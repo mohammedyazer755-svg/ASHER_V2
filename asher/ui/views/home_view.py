@@ -652,6 +652,12 @@ class HomePage(QWidget):
             self.companion_female_btn.setChecked(is_female and self.scene_stack.currentIndex() == 1)
 
     def refresh_settings(self, settings: DesktopSettings) -> None:
+        self.studio_orb.set_low_resource_mode(settings.low_resource_mode)
+        self.companion_host.set_low_resource_mode(settings.low_resource_mode)
+        self.companion_male_btn.setEnabled(not settings.low_resource_mode)
+        self.companion_female_btn.setEnabled(not settings.low_resource_mode)
+        if settings.low_resource_mode:
+            self._select_scene(False)
         profile = str(settings.voice_profile or "default").replace("_", " ")
         self.voice.setText(f"VOICE | {profile}")
         self.voice_value.setText(profile)

@@ -1,5 +1,6 @@
 """ASHER approvals view presentation and UI wiring."""
 from __future__ import annotations
+from asher.core.redaction import redact_mapping, redact_text
 import json
 from PySide6.QtWidgets import (
     QFormLayout,
@@ -39,8 +40,16 @@ class ConfirmationPage(_Page):
         layout.addWidget(_label("Preview", "subtitle"))
         self.preview = QPlainTextEdit()
         self.preview.setReadOnly(True)
+        self.preview.setAccessibleName('Action effect preview')
+        self.preview.setAccessibleDescription('Read the proposed changes before approving or rejecting this action.')
         self.preview.setMinimumHeight(150)
         layout.addWidget(self.preview)
+        layout.addWidget(_label("Exact tool arguments (including target paths)", "subtitle"))
+        self.arguments = QPlainTextEdit()
+        self.arguments.setReadOnly(True)
+        self.arguments.setAccessibleName("Exact action arguments")
+        self.arguments.setAccessibleDescription("Read the complete arguments and file paths before approving. Approval is bound to this payload and authenticated session.")
+        layout.addWidget(self.arguments)
         row = QHBoxLayout()
         self.approve = QPushButton("Approve in local UI")
         self.approve.setObjectName("primary")
@@ -69,13 +78,15 @@ class ConfirmationPage(_Page):
             for label in (self.action, self.target, self.effect, self.risk, self.expires):
                 label.setText("—")
             self.preview.clear()
+            self.arguments.clear()
             return
-        self.action.setText(pending.action)
-        self.target.setText(pending.target)
-        self.effect.setText(pending.effect)
+        self.action.setText(redact_text(pending.action))
+        self.target.setText(redact_text(pending.target))
+        self.effect.setText(redact_text(pending.effect))
         self.risk.setText(pending.risk.name.replace("_", " "))
         self.expires.setText(pending.expires_at.strftime("%H:%M:%S UTC"))
-        self.preview.setPlainText(json.dumps(dict(pending.preview), indent=2, ensure_ascii=False))
+        self.preview.setPlainText(json.dumps(redact_mapping(pending.preview), indent=2, ensure_ascii=False))
+        self.arguments.setPlainText(json.dumps(redact_mapping(pending.arguments or pending.preview), indent=2, ensure_ascii=False))
 
 
     def refresh_history(self, records: tuple[AuditRecord, ...]) -> None:
