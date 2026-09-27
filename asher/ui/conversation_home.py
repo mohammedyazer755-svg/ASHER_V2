@@ -118,8 +118,15 @@ def refresh_chat(home, turns) -> None:
     for sender, message in signature:
         who = html.escape(sender)
         body = html.escape(message).replace('\n', '<br>')
-        parts.append(f'<div style="margin:18px 0 26px 0"><p style="font-size:11px;color:#73777c;margin-bottom:8px">{who}</p>'
-                     f'<p style="font-size:16px;color:#202124;line-height:1.6;">{body}</p></div>')
+        is_user = who.casefold() in {'you', 'user'}
+        badge_color = '#94a3b8' if is_user else '#38bdf8'
+        bg_color = 'rgba(255, 255, 255, 0.04)' if is_user else 'rgba(56, 189, 248, 0.07)'
+        border_color = 'rgba(255, 255, 255, 0.08)' if is_user else 'rgba(56, 189, 248, 0.22)'
+        parts.append(
+            f'<div style="margin:10px 0; padding:12px 16px; background:{bg_color}; border:1px solid {border_color}; border-radius:12px;">'
+            f'<p style="font-size:10px; font-weight:700; color:{badge_color}; margin:0 0 6px 0; letter-spacing:1px; text-transform:uppercase;">{who}</p>'
+            f'<p style="font-size:14px; color:#f8fafc; line-height:1.5; margin:0;">{body}</p></div>'
+        )
     bar = home.chat_history.verticalScrollBar()
     at_bottom = bar.value() >= bar.maximum()-30
     previous = bar.value()
