@@ -15,6 +15,9 @@ import math
 import os
 import threading
 from dataclasses import replace
+from contextvars import copy_context
+from asher.core.cancellation import CancelledError
+from asher.core.requests import RequestManager, traced_request, current_request_id, current_request, check_request
 from datetime import datetime
 from collections.abc import Callable
 from pathlib import Path
@@ -63,6 +66,8 @@ class CompanionDesktopController:
     ) -> None:
         self.companion = companion
         self._lock = threading.RLock()
+        self._requests = RequestManager()
+        self._ptt_released = threading.Event()
         self._reauth_lock = threading.Lock()
         self._owner_session = companion.create_owner_session(AuthMethod.LOCAL_UI)
         self._tts = tts or build_default_tts(selected_profile=companion.config.voice_profile)
@@ -161,6 +166,8 @@ class CompanionDesktopController:
                 microphone_active=microphone_active,
                 owner_session_active=owner_session_active,
                 microphone_level=microphone_level,
+                busy=self._requests.busy or self.companion._requests.busy,
+                request_id=self.companion._requests.latest.request_id if self.companion._requests.latest else "",
                 playback_level=self._tts.playback.level if hasattr(self._tts, "playback") else 0.0,
             )
 
@@ -312,6 +319,9 @@ class CompanionDesktopController:
     def _on_voice_event(self, event: Any) -> None:
         """Consume runtime events without touching Qt objects from its thread."""
 
+        context = current_request()
+        if context and context.cancellation.cancelled:
+            return
         with self._lock:
             message = redact_text(getattr(event, "message", ""))
             self._message = message or self._message
@@ -324,12 +334,13 @@ class CompanionDesktopController:
                 if not text and transcript is not None:
                     text = redact_text(getattr(transcript, "normalized_text", "")).strip()
                 if text:
-                    self._conversation.append(ConversationTurn("You", text))
+                    self._conversation.append(ConversationTurn("You", text, request_id=getattr(event, "request_id", "")))
             reply = getattr(event, "reply", None)
             if getattr(event, "kind", "") == "reply" and reply is not None:
+                self._append_tool_outcomes(reply)
                 text = redact_text(getattr(reply, "text", "")).strip()
                 if text:
-                    self._conversation.append(ConversationTurn("Asher", text))
+                    self._conversation.append(ConversationTurn("Asher", text, request_id=getattr(event, "request_id", "")))
                 for update in getattr(reply, "updates", ()):
                     status = str(getattr(update, "status", "step"))
                     self._steps.append(
@@ -337,6 +348,7 @@ class CompanionDesktopController:
                             uuid4().hex,
                             redact_text(getattr(update, "message", "Voice task")),
                             status,
+                            request_id=getattr(event, "request_id", ""),
                         )
                     )
 
@@ -501,6 +513,7 @@ class CompanionDesktopController:
             )
             return self.status()
 
+    @traced_request
     def submit_text(self, text: str) -> ConversationTurn:
         clean = str(text).strip()
         if not clean:
@@ -510,13 +523,14 @@ class CompanionDesktopController:
         step_id = uuid4().hex
         with self._lock:
             self._message = "Understanding your request"
-            self._steps.append(LiveStep(step_id, "Understand and authorize request", "running"))
-            self._conversation.append(ConversationTurn("You", redact_text(clean)))
+            self._steps.append(LiveStep(step_id, "Understand and authorize request", "running", request_id=current_request_id()))
+            self._conversation.append(ConversationTurn("You", redact_text(clean), request_id=current_request_id()))
         try:
             session = self._active_owner_session()
             reply = self.companion.handle_text(clean, session)
-            response = ConversationTurn("Asher", redact_text(reply.text))
-            with self._lock:
+            response = ConversationTurn("Asher", redact_text(reply.text), request_id=current_request_id())
+            with self._requests.guard(), self._lock:
+                self._append_tool_outcomes(reply)
                 self._conversation.append(response)
                 detail = "Confirmation required" if reply.confirmation_id else "Request processed"
                 status = "awaiting_confirmation" if reply.confirmation_id else "complete"
@@ -531,11 +545,98 @@ class CompanionDesktopController:
                 ),
             )
             return response
+        except CancelledError:
+            raise
         except Exception as error:
+            check_request()
             with self._lock:
                 self._replace_step(step_id, "error", f"{type(error).__name__}")
                 self._message = "Request failed safely"
             raise
+
+    def _append_tool_outcomes(self, reply):
+        seen = set()
+        for update in getattr(reply, 'updates', ()):
+            result = getattr(update, 'result', None)
+            if result is None or result.call_id in seen:
+                continue
+            seen.add(result.call_id)
+            evidence = tuple({"kind": item.kind, "summary": redact_text(item.summary),
+                              "process_id": item.data.get("process_id")}
+                             for item in result.evidence)
+            self._conversation.append(ConversationTurn(
+                "Tool", redact_text(result.message), request_id=result.request_id or getattr(reply, 'request_id', ''),
+                kind="tool", tool_name=result.tool_name, status=result.status, evidence=evidence,
+                tool_success=result.success, dry_run=result.dry_run))
+
+    def is_request_current(self, identity, *, allow_cancelled=False):
+        if not identity:
+            return True
+        runtime = self._voice_runtime
+        voice = getattr(runtime, '_turn_request', None)
+        latest = self.companion._requests.latest
+        candidates = (voice, latest, self._requests.latest)
+        return any(item is not None and item.request_id == identity
+                   and (allow_cancelled or not item.cancellation.cancelled) for item in candidates)
+
+    def stop_current_task(self):
+        runtime = self._voice_runtime
+        voice = getattr(runtime, "_turn_request", None)
+        identity = self._requests.latest.request_id if self._requests.busy else voice.request_id if voice and not voice.cancellation.cancelled else None
+        self._requests.cancel()
+        if runtime is not None:
+            runtime.cancel_current_turn()
+        self._ptt_released.set()
+        self._tts.stop()
+        self.companion.stop_current_task(request_id=identity)
+        with self._lock:
+            self._message = "Cancelled by user"
+            self._steps = [replace(item, status="cancelled", detail="Cancelled by user")
+                           if item.status in {"running", "queued", "awaiting_confirmation"} else item for item in self._steps]
+        return self.status()
+
+    def start_push_to_talk(self):
+        if self.companion.emergency_stopped or self._closed:
+            raise RuntimeError("Voice input is stopped")
+        with self._lock:
+            if self._voice_thread is not None and self._voice_runtime is None and self._listening:
+                raise RuntimeError("Microphone is starting")
+        if self._requests.busy or self.companion._requests.busy or self.companion.loop.active is not None or getattr(self._tts, "is_speaking", False):
+            self.stop_current_task()
+        else:
+            self._tts.stop()
+        self._ptt_released.clear()
+        with self._lock:
+            if self._voice_runtime is not None:
+                self._voice_runtime.start_push_to_talk()
+                return
+            self._listening = True
+        def start():
+            try:
+                runtime = self._build_voice_runtime()
+                runtime._ptt_only = True
+                with self._lock:
+                    if self._closed or self.companion.emergency_stopped:
+                        runtime.stop()
+                        return
+                    self._voice_runtime = runtime
+                    runtime.start_push_to_talk()
+                    if self._ptt_released.is_set():
+                        runtime.end_push_to_talk()
+                self._run_voice_runtime(runtime)
+            except Exception as error:
+                with self._lock:
+                    self._listening = False
+                    self._message = f"Voice input unavailable: {type(error).__name__}"
+        thread = threading.Thread(target=start, name="asher-ptt", daemon=True)
+        self._voice_thread = thread
+        thread.start()
+
+    def end_push_to_talk(self):
+        self._ptt_released.set()
+        runtime = self._voice_runtime
+        if runtime is not None:
+            runtime.end_push_to_talk()
 
     def _speak_reply(self, text: str, *, return_state: AssistantState) -> None:
         clean = str(text).strip()
@@ -560,6 +661,7 @@ class CompanionDesktopController:
             self.companion.loop.states.transition(return_state, "Ready")
             return
 
+        context = current_request()
         def finish_state() -> None:
             try:
                 result = handle.wait()
@@ -569,6 +671,8 @@ class CompanionDesktopController:
                     "Speech output failed",
                     error=type(error).__name__,
                 )
+                return
+            if context and (context.cancellation.cancelled or self._requests.latest is not context):
                 return
             if result is not None and not getattr(result, "success", False):
                 if getattr(result, "cancelled", False):
@@ -583,7 +687,8 @@ class CompanionDesktopController:
                 self.companion.loop.states.transition(return_state, "Ready")
 
         threading.Thread(
-            target=finish_state,
+            target=copy_context().run,
+            args=(finish_state,),
             name="asher-ui-tts-state",
             daemon=True,
         ).start()
@@ -682,6 +787,7 @@ class CompanionDesktopController:
             device_authenticated=pending.risk >= RiskLevel.SENSITIVE,
         )
         with self._lock:
+            self._append_tool_outcomes(reply)
             self._message = redact_text(reply.text)
         return bool(reply.updates and any(item.status in {"complete", "step"} for item in reply.updates))
 
@@ -1101,6 +1207,7 @@ class CompanionDesktopController:
             records.append(
                 AuditRecord(
                     timestamp=timestamp,
+                    request_id=str(item.get("request_id", "")),
                     event=str(item.get("event", "event")),
                     result=str(item.get("outcome", "")),
                     details=item.get("details", {}) if isinstance(item.get("details", {}), dict) else {},
@@ -1180,6 +1287,9 @@ class CompanionDesktopController:
 
     # --------------------------------------------------------------- stop/reset
     def emergency_stop(self) -> DesktopStatus:
+        self._requests.cancel()
+        self.companion._requests.cancel()
+        self._ptt_released.set()
         runtime: Any | None
         thread: threading.Thread | None
         # Serialize the latch/snapshot with toggle_listening(). Once this lock
@@ -1209,6 +1319,9 @@ class CompanionDesktopController:
     def close(self) -> None:
         """Stop background voice/TTS work when the desktop window closes."""
 
+        self._requests.cancel()
+        self.companion._requests.cancel()
+        self._ptt_released.set()
         # Share the lifecycle lock with toggle_listening() so a closing window
         # cannot lose a runtime that is concurrently being constructed.
         with self._lock:

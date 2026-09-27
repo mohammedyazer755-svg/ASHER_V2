@@ -6,6 +6,8 @@ argument list whose first item is an executable path/name.
 
 from __future__ import annotations
 
+from asher.core.requests import cancel_owned_process, run_request_process
+
 import ctypes
 import difflib
 import json
@@ -73,7 +75,7 @@ class AppCatalog:
             return []
         fixed_script = "Get-StartApps | Select-Object Name,AppID | ConvertTo-Json -Compress"
         try:
-            result = subprocess.run(
+            result = run_request_process(
                 ["powershell", "-NoProfile", "-NonInteractive", "-Command", fixed_script],
                 capture_output=True,
                 text=True,
@@ -237,24 +239,28 @@ class WindowsAppTools:
         except OSError as error:
             return _tool_failure(context, "launch_failed", f"Could not launch {entry.name}: {type(error).__name__}")
 
-        deadline = time.monotonic() + 8
-        observed: tuple[int, str] | None = None
-        target = _normalise(entry.name)
-        while time.monotonic() < deadline:
-            context.cancellation.raise_if_cancelled()
-            for handle, title in visible_windows():
-                if handle not in before and (target in _normalise(title) or _normalise(title) in target):
-                    observed = (handle, title)
+        unlink = cancel_owned_process(process, context.cancellation)
+        try:
+            deadline = time.monotonic() + 8
+            observed: tuple[int, str] | None = None
+            target = _normalise(entry.name)
+            while time.monotonic() < deadline:
+                context.cancellation.raise_if_cancelled()
+                for handle, title in visible_windows():
+                    if handle not in before and (target in _normalise(title) or _normalise(title) in target):
+                        observed = (handle, title)
+                        break
+                if observed:
                     break
-            if observed:
-                break
-            time.sleep(0.2)
-        if not observed:
-            return _tool_failure(context, "unverified_launch", f"{entry.name} was launched but no matching window was observed.")
-        return successful_result(
-            context.metadata["call_id"], context.metadata["tool_name"], f"Opened {entry.name}.",
-            (Evidence("window_observed", "Matching application window appeared", {"window_title": observed[1], "process_id": process.pid}),),
-        )
+                time.sleep(0.2)
+            if not observed:
+                return _tool_failure(context, "unverified_launch", f"{entry.name} was launched but no matching window was observed.")
+            return successful_result(
+                context.metadata["call_id"], context.metadata["tool_name"], f"Opened {entry.name}.",
+                (Evidence("window_observed", "Matching application window appeared", {"window_title": observed[1], "process_id": process.pid}),),
+            )
+        finally:
+            unlink()
 
     def close_app(self, arguments: dict[str, Any], context: ToolContext) -> ToolResult:
         query = arguments["app_name"].strip()

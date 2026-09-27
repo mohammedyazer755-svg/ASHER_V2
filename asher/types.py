@@ -98,6 +98,7 @@ class ToolResult:
     dry_run: bool = False
     started_at: datetime = field(default_factory=utc_now)
     completed_at: datetime = field(default_factory=utc_now)
+    request_id: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         value = asdict(self)
@@ -122,3 +123,4 @@ class ExecutionPlan:
     steps: tuple[PlanStep, ...]
     plan_id: str = field(default_factory=lambda: uuid4().hex)
     created_at: datetime = field(default_factory=utc_now)
+    request_id: str = ""

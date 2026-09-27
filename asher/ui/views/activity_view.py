@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 from asher.ui.controller import AuditRecord, ConversationTurn, LiveStep
-from asher.ui.conversation_home import format_message_html
+from asher.ui.conversation_home import format_message_html, format_tool_outcome_html
 from asher.ui.theme_tokens import PALETTE, TYPE_SIZES, RADII
 from .base_page import format_header, _Page
 
@@ -138,7 +138,7 @@ def render_timeline(turns: tuple[ConversationTurn, ...], steps: tuple[LiveStep, 
     """Order timestamped evidence; show untimed live steps as current execution."""
     events = []
     for turn in turns:
-        events.append((turn.timestamp, turn.sender, format_message_html(turn.message)))
+        events.append((turn.timestamp, turn.sender, (format_tool_outcome_html(turn) if getattr(turn, "kind", "") == "tool" else format_message_html(turn.message))))
     for record in records:
         detail = json.dumps(dict(record.details), ensure_ascii=False)
         events.append((record.timestamp, f'{record.event} - {record.result}', html.escape(detail)))

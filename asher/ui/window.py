@@ -2,6 +2,7 @@
 from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
+from asher.core.cancellation import CancelledError
 from asher.core.state import AssistantState
 from asher.ui.controller import DesktopController, DesktopControllerProtocol, ConversationTurn
 from asher.ui.release_theme import RELEASE_STYLE
@@ -51,6 +52,8 @@ else:
             super().__init__(parent)
             self.controller = controller or DesktopController()
             self._workers: set[FunctionWorker] = set()
+            self._request_epoch = 0
+            self._submit_busy = False
             self._nav_buttons: list[QPushButton] = []
             self._pages: dict[str, QWidget] = {}
             self._state_unsubscribe: Callable[[], None] | None = None
@@ -76,7 +79,7 @@ else:
             self._fullscreen_shortcut.activated.connect(self._toggle_companion_fullscreen)
             self._windowed_shortcut = QShortcut(QKeySequence("Esc"), self)
             self._windowed_shortcut.setContext(Qt.ShortcutContext.WindowShortcut)
-            self._windowed_shortcut.activated.connect(self._leave_companion_fullscreen)
+            self._windowed_shortcut.activated.connect(self.stop_current_task)
             subscribe = getattr(self.controller, "subscribe_state", None)
             if callable(subscribe):
                 self._state_unsubscribe = subscribe(self._state_bridge.state_event.emit)
@@ -129,15 +132,27 @@ else:
             on_error: Callable[[str], None] | None = None,
             **kwargs: Any,
         ) -> None:
-            worker = FunctionWorker(function, *args, **kwargs)
+            is_submit = function == self.controller.submit_text
+            if is_submit and self._submit_busy:
+                return
+            epoch = self._request_epoch
+            if is_submit:
+                self._submit_busy = True
+            def invoke():
+                if is_submit and epoch != self._request_epoch:
+                    raise CancelledError("Cancelled by user")
+                return function(*args, **kwargs)
+            worker = FunctionWorker(invoke)
+            if is_submit:
+                worker.signals.finished.connect(lambda: self._submit_settled(epoch))
             self._workers.add(worker)
             if on_result is not None:
-                worker.signals.result.connect(on_result)
+                worker.signals.result.connect(lambda result: on_result(result) if not is_submit or epoch == self._request_epoch else None)
             if on_finished is not None:
                 worker.signals.finished.connect(on_finished)
             if on_error is not None:
-                worker.signals.error.connect(on_error)
-            worker.signals.error.connect(self._show_error)
+                worker.signals.error.connect(lambda error: on_error(error) if not is_submit or epoch == self._request_epoch else None)
+            worker.signals.error.connect(lambda error: self._show_error(error) if not is_submit or epoch == self._request_epoch else None)
             worker.signals.finished.connect(lambda worker=worker: self._workers.discard(worker))
             QThreadPool.globalInstance().start(worker)
 
@@ -181,8 +196,47 @@ else:
                 self._run(self.controller.submit_text, text, on_result=self._text_result)
 
         def _text_result(self, turn: ConversationTurn) -> None:
+            identity = getattr(turn, "request_id", "")
+            latest = getattr(self.controller.status(), "request_id", "")
+            if identity and latest and identity != latest:
+                return
             self.home.show_reply(turn.message)
             self._refresh_views()
+
+        def _submit_settled(self, epoch):
+            if epoch == self._request_epoch:
+                self._submit_busy = False
+
+        def stop_current_task(self):
+            self._request_epoch += 1
+            self._submit_busy = False
+            self.controller.stop_current_task()
+            host = getattr(self.home, 'web_chat', None)
+            if host is not None:
+                host.busy = False
+                host.error = ''
+            self._leave_companion_fullscreen()
+            self.header_message.setText("Cancelled by user")
+            self._refresh_pending_views()
+            self.conversation_page.refresh(self.controller.conversation(), self.controller.live_steps())
+            self.activity_page.refresh(self.controller.audit_records(), self.controller.conversation(), self.controller.live_steps())
+            if host is not None:
+                host.publish(force=True)
+
+        def start_push_to_talk(self):
+            self._request_epoch += 1
+            self._submit_busy = False
+            host = getattr(self.home, "web_chat", None)
+            if host is not None:
+                host.busy = False
+                host.error = ""
+            try:
+                self.controller.start_push_to_talk()
+            except Exception as error:
+                self._show_error(str(error))
+
+        def end_push_to_talk(self):
+            self.controller.end_push_to_talk()
 
         def toggle_listening(self) -> None:
             self._run(self.controller.toggle_listening, on_result=lambda _result: self._refresh_views())
@@ -206,6 +260,8 @@ else:
             self._refresh_views()
 
         def emergency_stop(self) -> None:
+            self._request_epoch += 1
+            self._submit_busy = False
             self._run(self.controller.emergency_stop, on_result=lambda _result: self._refresh_views())
 
         def reset_emergency_stop(self) -> None:

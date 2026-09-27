@@ -7,6 +7,8 @@ safe on machines where the optional speech stack is not installed.
 
 from __future__ import annotations
 
+from asher.core.requests import traced_result
+
 import importlib
 import importlib.util
 import gc
@@ -330,6 +332,7 @@ class FasterWhisperTranscriber:
             segments, info = decoded, None
         return list(segments or ()), info
 
+    @traced_result
     def transcribe(
         self,
         audio: str | Path | Any,

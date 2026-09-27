@@ -13,6 +13,7 @@ from asher.brain.plans import as_execution_plan
 from asher.brain.providers import HybridPlanner, OllamaProvider, OpenAIResponsesProvider
 from asher.config import AsherConfig
 from asher.core.cancellation import EmergencyStop
+from asher.core.requests import RequestManager, traced_request, current_request_id, check_request, cancellable_call, traced_continuation
 from asher.core.state import AssistantState
 from asher.core.redaction import contains_prohibited_secret, redact_text
 from asher.memory.retrieval import MemoryRetriever
@@ -36,6 +37,7 @@ class CompanionReply:
     offline: bool = True
     provider: str = "deterministic"
     confirmation_id: str | None = None
+    request_id: str = ""
 
 
 @dataclass(frozen=True)
@@ -93,6 +95,7 @@ class CompanionController:
         # Continuation hints are authentication-session scoped. A controller-
         # global "last contact" could otherwise leak a private name from an
         # owner turn into a trusted user's pronoun-based request.
+        self._requests = RequestManager()
         self._context_lock = threading.RLock()
         self._session_context: dict[str, dict[str, str]] = {}
         self._preference_lock = threading.RLock()
@@ -394,7 +397,11 @@ class CompanionController:
             provider="preference-local",
         )
 
+    @traced_request
     def handle_text(self, text: str, session: SessionContext) -> CompanionReply:
+        check_request()
+        if self.loop.active is not None and self.loop.active.token.cancelled:
+            self.loop.cancel("Superseded by a new request")
         text = str(text).strip()
         if not text:
             return CompanionReply("Please tell me what you would like me to do.")
@@ -430,7 +437,7 @@ class CompanionController:
         preference_control = self._handle_preference_control(text, session)
         if preference_control is not None:
             return preference_control
-        context: dict[str, Any] = {"session": session}
+        context: dict[str, Any] = {"session": session, "request_id": current_request_id()}
         with self._context_lock:
             continuation = dict(self._session_context.get(session.session_id, {}))
         # Only send continuation context when the wording needs it. This keeps
@@ -459,7 +466,8 @@ class CompanionController:
             "Understanding and planning the request",
             actor_id=session.actor.user_id,
         )
-        plan = self.planner.plan(text, context=context)
+        plan = cancellable_call(lambda: self.planner.plan(text, context=context))
+        check_request()
         if (
             not self.memory_store.enabled
             and any(step.call.tool_name.startswith("memory.") for step in plan.steps)
@@ -488,7 +496,9 @@ class CompanionController:
                 "excited": "That sounds exciting. I’m ready to help with the next step.",
                 "urgent": "I hear the urgency. I’ll start with the fastest safe option.",
             }.get(emotional.cue, plan.response)
-            self.working_memory.append(session.session_id, "assistant", redact_text(response))
+            check_request()
+            with self._requests.guard():
+                self.working_memory.append(session.session_id, "assistant", redact_text(response))
             self.loop.states.transition(
                 AssistantState.SUCCESS,
                 "Response ready",
@@ -505,7 +515,9 @@ class CompanionController:
             return CompanionReply(response, offline=plan.offline, provider=plan.provider)
         if not plan.steps:
             response = plan.response or "I’m not sure how to help with that yet."
-            self.working_memory.append(session.session_id, "assistant", redact_text(response))
+            check_request()
+            with self._requests.guard():
+                self.working_memory.append(session.session_id, "assistant", redact_text(response))
             self.loop.states.transition(
                 AssistantState.SUCCESS,
                 "Response ready",
@@ -545,7 +557,9 @@ class CompanionController:
                 )
             else:
                 text_reply = "I do not have a non-sensitive memory matching that yet."
-        self.working_memory.append(session.session_id, "assistant", redact_text(text_reply))
+        check_request()
+        with self._requests.guard():
+            self.working_memory.append(session.session_id, "assistant", redact_text(text_reply))
         self._remember_preference_candidate(
             session,
             user_text=text,
@@ -556,6 +570,17 @@ class CompanionController:
             tool_names=tuple(step.call.tool_name for step in plan.steps),
         )
         return CompanionReply(text_reply, updates, offline=plan.offline, provider=plan.provider, confirmation_id=confirmation_id)
+
+    def stop_current_task(self, *, request_id: str | None = None):
+        context = self._requests.cancel()
+        identity = request_id or (context.request_id if context else "")
+        updates = self.loop.cancel("Cancelled by user")
+        self.audit.append("request_cancelled", outcome="cancelled",
+                          request_id=identity,
+                          details={"message": "Cancelled by user"})
+        self.loop.states.transition(AssistantState.STANDBY, "Cancelled by user",
+                                    request_id=identity)
+        return updates
 
     @property
     def memory_enabled(self) -> bool:
@@ -573,6 +598,7 @@ class CompanionController:
             retention_days=retention_days,
         )
 
+    @traced_continuation
     def approve(self, confirmation_id: str, session: SessionContext, *, device_authenticated: bool = False) -> CompanionReply:
         active_session = self._resolve_session(session)
         if active_session is None:
@@ -613,6 +639,7 @@ class CompanionController:
         updates = tuple(self.loop.approve_and_resume(confirmation_id, session, method))
         return CompanionReply(next((item.message for item in reversed(updates) if item.message), "Approval processed."), updates, offline=self.planner.offline, provider=self.planner.last_provider)
 
+    @traced_continuation
     def reject(self, confirmation_id: str, session: SessionContext) -> CompanionReply:
         active_session = self._resolve_session(session)
         if active_session is None:

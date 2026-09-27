@@ -11,6 +11,8 @@ import re
 import tempfile
 import threading
 import time
+from contextvars import copy_context
+from asher.core.requests import current_request, current_request_id, check_request, close_on_cancel
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -194,6 +196,7 @@ class SpeechResult:
     cancelled: bool = False
     error: str | None = None
     elapsed_seconds: float = 0.0
+    request_id: str = ""
 
 
 class SpeechHandle:
@@ -281,7 +284,7 @@ class TTSManager:
     @property
     def is_speaking(self) -> bool:
         with self._lock:
-            return self._active is not None
+            return any(not handle.stop_event.is_set() for handle in self._handles)
 
     @property
     def active_handle(self) -> SpeechHandle | None:
@@ -330,13 +333,17 @@ class TTSManager:
                 raise RuntimeError("TTS manager is closed")
             selected = profile_name or self._selected_profile
             profile = self.registry.get(selected).adjusted(speed=speed, style=style)
+            check_request()
             handle = SpeechHandle(uuid4().hex, self._cancel_handle)
+            handle.request_id = current_request_id()
+            context = current_request()
+            handle._unlink_request = context.cancellation.add_callback(lambda reason: handle.cancel()) if context else lambda: None
             self._handles.add(handle)
             if self._executor is None:
                 self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="asher-tts")
             executor = self._executor
 
-        executor.submit(self._run, handle, clean_text, profile)
+        executor.submit(copy_context().run, self._run, handle, clean_text, profile)
         return handle
 
     def speak(
@@ -447,11 +454,13 @@ class TTSManager:
                 cancelled=cancelled,
                 error=None if cancelled else error,
                 elapsed_seconds=max(0.0, time.monotonic() - started),
+                request_id=handle.request_id,
             )
             with self._lock:
                 if self._active is not None and self._active[0] is handle:
                     self._active = None
                 self._handles.discard(handle)
+            handle._unlink_request()
             handle._finish(result)
 
 
@@ -647,7 +656,11 @@ class OpenAISpeechProvider:
             streaming = getattr(speech_api, "with_streaming_response", None)
             if streaming is not None:
                 with streaming.create(**request) as response:
-                    response.stream_to_file(output_path)
+                    unlink = close_on_cancel(response)
+                    try:
+                        response.stream_to_file(output_path)
+                    finally:
+                        unlink()
             else:
                 response = speech_api.create(**request)
                 if hasattr(response, "write_to_file"):

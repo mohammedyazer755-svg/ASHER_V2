@@ -66,6 +66,7 @@ class TranscriptResult:
     model: str = "unknown"
     device: str = "cpu"
     metadata: dict[str, Any] = field(default_factory=dict)
+    request_id: str = ""
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "raw_text", str(self.raw_text))

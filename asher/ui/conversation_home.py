@@ -34,6 +34,23 @@ def format_message_html(text: str) -> str:
     return re.sub(r'\x00(\d+)\x00', lambda m: blocks[int(m.group(1))], result)
 
 
+def tool_outcome_label(turn):
+    status = str(getattr(turn, 'status', 'unknown'))
+    evidence = getattr(turn, 'evidence', ())
+    dry = getattr(turn, 'dry_run', False) or any(item.get('kind') == 'dry_run' for item in evidence)
+    verified = getattr(turn, 'tool_success', None) is not False and status in {'verified', 'success', 'completed', 'ok'} and bool(evidence) and not dry
+    prefix = 'Dry run' if dry else '\u2714' if verified else 'Failed' if getattr(turn, 'tool_success', None) is False and status == 'verified' else status.replace('_', ' ').capitalize()
+    pid = next((item.get('process_id') for item in evidence if item.get('process_id')), None)
+    return f"{prefix} {turn.message}" + (f" [PID {pid}]" if pid and verified else '')
+
+
+def format_tool_outcome_html(turn):
+    name = html.escape(str(getattr(turn, 'tool_name', 'Tool')))
+    label = html.escape(tool_outcome_label(turn))
+    return (f'<div style="background:{PALETTE["elevated"]}; padding:12px;">'
+            f'<p style="color:{PALETTE["accent"]};">{name}</p><strong>{label}</strong></div>')
+
+
 def install(home) -> None:
     root = home.layout()
     root.removeWidget(home.scroll)
@@ -101,6 +118,15 @@ def install(home) -> None:
     home.listen_button.setObjectName('voiceStart')
     home.listen_button.setText('Talk to Asher')
     voice_layout.addWidget(home.listen_button)
+    home.ptt_button = QPushButton('Hold to talk')
+    home.ptt_button.setToolTip('Hold to record; release to send (speaker authentication required)')
+    home.ptt_button.pressed.connect(home.window.start_push_to_talk)
+    home.ptt_button.released.connect(home.window.end_push_to_talk)
+    voice_layout.addWidget(home.ptt_button)
+    home.stop_button = QPushButton('Stop')
+    home.stop_button.setToolTip('Cancel current request and speech (Esc)')
+    home.stop_button.clicked.connect(home.window.stop_current_task)
+    voice_layout.addWidget(home.stop_button)
     mic_column = QVBoxLayout()
     home.mic_status = QLabel('Microphone off')
     home.mic_status.setObjectName('micStatus')
@@ -154,7 +180,8 @@ def select_view(home, enabled: bool) -> None:
 
 
 def refresh_chat(home, turns) -> None:
-    signature = tuple((str(t.sender), str(t.message)) for t in turns)[-100:]
+    turns = tuple(turns)[-100:]
+    signature = turns
     if signature == home._chat_signature:
         return
     home._chat_signature = signature
@@ -166,9 +193,9 @@ def refresh_chat(home, turns) -> None:
     layout.setStretch(0, 0)
     layout.setStretch(layout.count()-1, 0 if active else 1)
     parts = []
-    for sender, message in signature:
-        who = sender
-        formatted_body = format_message_html(message)
+    for turn in turns:
+        who = turn.sender
+        formatted_body = format_tool_outcome_html(turn) if getattr(turn, "kind", "") == "tool" else format_message_html(turn.message)
         is_user = who.casefold() in {'you', 'user'}
         badge_color = PALETTE['secondary'] if is_user else PALETTE['accent']
         bg_color = PALETTE['elevated'] if is_user else PALETTE['surface']
@@ -196,6 +223,7 @@ def resize_columns(home) -> None:
 def refresh_voice(home, status) -> None:
     """Present real controller activity; never animate a fabricated input level."""
     stopped = bool(status.emergency_stopped)
+    home.ptt_button.setEnabled(not stopped)
     active = bool(status.microphone_active) and not stopped
     state = status.state.value.replace('_', ' ')
     label = 'Stopped' if stopped else ('Ready to help' if state in {'idle', 'standby', 'ready'} else state.capitalize())

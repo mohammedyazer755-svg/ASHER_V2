@@ -10,6 +10,7 @@ from enum import Enum
 from typing import Any
 
 from asher.types import utc_now
+from .requests import current_request, current_request_id
 
 
 class AssistantState(str, Enum):
@@ -52,6 +53,7 @@ class StateEvent:
     details: dict[str, Any] = field(default_factory=dict)
     timestamp: datetime = field(default_factory=utc_now)
     previous_state: AssistantState | None = None
+    request_id: str = ""
 
 
 class StateStore:
@@ -79,7 +81,13 @@ class StateStore:
         return unsubscribe
 
     def transition(self, state: AssistantState, message: str = "", **details: Any) -> StateEvent:
+        context = current_request()
+        identity = details.pop('request_id', None) or current_request_id()
+        if context and context.cancellation.cancelled:
+            return StateEvent(state, message, details, request_id=identity)
         with self._lock:
+            if context and context.cancellation.cancelled:
+                return StateEvent(state, message, details, request_id=identity)
             previous = self._state
             self._state = state
             subscribers = tuple(self._subscribers)
@@ -88,6 +96,7 @@ class StateStore:
             message=message,
             details=details,
             previous_state=previous,
+            request_id=identity,
         )
         for subscriber in subscribers:
             try:

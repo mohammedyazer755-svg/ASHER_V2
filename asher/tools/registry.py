@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from contextvars import copy_context
+import time
+from asher.core.requests import traced_result, current_request_id
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
@@ -20,6 +23,7 @@ class ToolContext:
     cancellation: CancellationToken
     dry_run: bool
     metadata: dict[str, Any] = field(default_factory=dict)
+    request_id: str = ""
 
 
 ToolHandler = Callable[[dict[str, Any], ToolContext], ToolResult]
@@ -134,6 +138,7 @@ class ToolRegistry:
                 schemas.append(definition.function_schema())
         return schemas
 
+    @traced_result
     def execute(self, call: ToolCall, context: ToolContext) -> ToolResult:
         started = datetime.now(UTC)
         definition = self._tools.get(call.tool_name)
@@ -238,9 +243,20 @@ class ToolRegistry:
             # ``__exit__`` waits for a non-cooperative handler, defeating the
             # advertised timeout and making emergency stop feel frozen.
             executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix=f"asher-{definition.name}")
-            future = executor.submit(definition.handler, call.arguments, execution_context)
+            future = executor.submit(copy_context().run, definition.handler, call.arguments, execution_context)
             try:
-                result = future.result(timeout=definition.timeout_seconds)
+                deadline = time.monotonic() + definition.timeout_seconds
+                while True:
+                    context.cancellation.raise_if_cancelled()
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        raise FutureTimeout()
+                    try:
+                        result = future.result(timeout=min(.025, remaining))
+                        break
+                    except FutureTimeout:
+                        if time.monotonic() >= deadline:
+                            raise
             except FutureTimeout:
                 timed_out = True
                 operation_token.cancel(f"Tool timed out: {definition.name}")
@@ -258,6 +274,8 @@ class ToolRegistry:
                     retryable=definition.idempotent,
                 )
         except CancelledError as error:
+            timed_out = True
+            operation_token.cancel(str(error))
             result = _failure(call, "cancelled", str(error), started)
         except Exception as error:
             result = _failure(call, "tool_error", f"{definition.name} failed safely: {type(error).__name__}", started)
@@ -266,6 +284,7 @@ class ToolRegistry:
             if executor is not None:
                 executor.shutdown(wait=not timed_out, cancel_futures=True)
 
+        context.cancellation.raise_if_cancelled()
         if result.success and definition.verifier is not None:
             try:
                 result = definition.verifier(call.arguments, execution_context, result)

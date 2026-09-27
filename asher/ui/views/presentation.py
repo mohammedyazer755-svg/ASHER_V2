@@ -50,6 +50,10 @@ class PresentationMixin:
     def _on_state_event(self, event: Any) -> None:
         """Apply real controller state on the Qt thread immediately."""
 
+        accept = getattr(self.controller, 'is_request_current', None)
+        if callable(accept) and not accept(getattr(event, 'request_id', ''),
+                                          allow_cancelled=getattr(event, 'message', '') == 'Cancelled by user'):
+            return
         self.home.set_state_event(event)
         self.companion_mode.set_state_event(event)
         state = getattr(event, "state", None)

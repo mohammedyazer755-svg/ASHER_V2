@@ -8,6 +8,8 @@
   input.disabled = blocked;
   $('send').disabled = blocked || submitting || snapshot?.busy || !input.value.trim();
   $('voice').disabled = blocked;
+  $('ptt').disabled = blocked;
+  $('cancel-task').disabled = !connected;
   $('stop').disabled = !connected || Boolean(snapshot?.stopped);
  }
  function fitInput() { input.style.height = 'auto'; input.style.height = Math.min(176, Math.max(60, input.scrollHeight)) + 'px'; }
@@ -18,6 +20,17 @@
  $('chat-nav').onclick = $('session-link').onclick = () => { messages.scrollTop = messages.scrollHeight; focusInput(); };
  $('collapse').onclick = () => { document.body.classList.toggle('collapsed'); $('collapse').setAttribute('aria-label', document.body.classList.contains('collapsed') ? 'Expand sidebar' : 'Collapse sidebar'); };
  $('voice').onclick = () => { if (connected) bridge.toggleVoice(); };
+ $('cancel-task').onclick = () => { if(connected) bridge.stopCurrentTask(); };
+ let pttHeld = false;
+ const releasePtt = () => { if(pttHeld && connected) bridge.endPushToTalk(); pttHeld=false; };
+ $('ptt').addEventListener('pointerdown', event => { if(!connected || $('ptt').disabled)return; event.preventDefault(); pttHeld=true; $('ptt').setPointerCapture(event.pointerId); bridge.startPushToTalk(); });
+ $('ptt').addEventListener('pointerup', releasePtt);
+ $('ptt').addEventListener('pointercancel', releasePtt);
+ $('ptt').addEventListener('lostpointercapture', releasePtt);
+ $('ptt').addEventListener('keydown', event => { if((event.key===' ' || event.key==='Enter') && !event.repeat && connected){event.preventDefault();pttHeld=true;bridge.startPushToTalk();} });
+ $('ptt').addEventListener('keyup', releasePtt);
+ window.addEventListener('blur', releasePtt);
+ document.addEventListener('keydown', event => { if(event.key==='Escape' && connected){releasePtt();bridge.stopCurrentTask();} });
  $('stop').onclick = () => { if (connected) bridge.stop(); };
  $('reset').onclick = () => { if (connected) bridge.resetStop(); };
  $('reauth').onclick = () => { if (connected) bridge.verifySession(); };
@@ -52,7 +65,8 @@
    const article=document.createElement('article');article.className='turn '+(user?'user':'assistant');
    const content=document.createElement('div');content.className=user?'bubble':'answer';
    if(!user){const name=document.createElement('div');name.className='assistant-name';name.textContent=turn.sender;content.append(name);}
-   const body=document.createElement('div');body.className='message-body';body.textContent=turn.message;content.append(body);
+   const body=document.createElement('div');body.className='message-body';body.textContent=turn.kind==='tool' ? turn.outcome : turn.message;content.append(body);
+   if(turn.kind==='tool'){article.classList.add('tool-outcome');const tool=document.createElement('small');tool.textContent=turn.toolName+' \u00b7 '+turn.status;content.prepend(tool);}
    article.append(content);fragment.append(article);
   });
   messages.replaceChildren(fragment);

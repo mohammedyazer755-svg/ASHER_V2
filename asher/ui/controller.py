@@ -18,7 +18,8 @@ from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 from uuid import uuid4
 
-from asher.core.cancellation import EmergencyStop
+from asher.core.cancellation import EmergencyStop, CancelledError
+from asher.core.requests import RequestManager, traced_request, current_request_id, check_request, cancellable_call
 from asher.core.redaction import contains_prohibited_secret, redact_mapping, redact_text
 from asher.core.state import AssistantState
 from asher.types import RiskLevel, utc_now
@@ -59,6 +60,8 @@ class DesktopStatus:
     # fabricates this signal and raw PCM is never stored in desktop status.
     microphone_level: float = 0.0
     playback_level: float = 0.0
+    request_id: str = ""
+    busy: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,6 +69,13 @@ class ConversationTurn:
     sender: str
     message: str
     timestamp: datetime = field(default_factory=utc_now)
+    request_id: str = ""
+    kind: str = "conversation"
+    tool_name: str = ""
+    status: str = ""
+    evidence: tuple[dict[str, Any], ...] = ()
+    tool_success: bool | None = None
+    dry_run: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,6 +84,7 @@ class LiveStep:
     description: str
     status: str
     detail: str = ""
+    request_id: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,6 +132,7 @@ class AuditRecord:
     event: str
     result: str
     details: Mapping[str, Any] = field(default_factory=dict)
+    request_id: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -156,7 +168,13 @@ class DesktopControllerProtocol(Protocol):
 
     def toggle_listening(self) -> DesktopStatus: ...
 
-    def submit_text(self, text: str) -> ConversationTurn: ...
+    def submit_text(self, text: str, *, request_id: str | None = None) -> ConversationTurn: ...
+
+    def stop_current_task(self) -> DesktopStatus: ...
+
+    def start_push_to_talk(self) -> None: ...
+
+    def end_push_to_talk(self) -> None: ...
 
     def conversation(self) -> tuple[ConversationTurn, ...]: ...
 
@@ -229,6 +247,7 @@ class DesktopController:
         self._emergency = emergency_stop or EmergencyStop()
         self._voiceguard = voiceguard
         self._strong_auth = strong_auth
+        self._requests = RequestManager()
         self._state = AssistantState.STANDBY
         self._message = "Ready for Hey Asher"
         self._conversation: list[ConversationTurn] = []
@@ -273,7 +292,7 @@ class DesktopController:
     def _record(self, event: str, result: str, **details: Any) -> None:
         clean_details = redact_mapping(details)
         self._audit.append(
-            AuditRecord(utc_now(), event, result, clean_details if isinstance(clean_details, dict) else {})
+            AuditRecord(utc_now(), event, result, clean_details if isinstance(clean_details, dict) else {}, current_request_id())
         )
 
     def status(self) -> DesktopStatus:
@@ -285,6 +304,8 @@ class DesktopController:
                 bool(os.getenv("OPENAI_API_KEY", "").strip() and importlib.util.find_spec("openai")),
                 self._emergency.latched,
                 self._state == AssistantState.LISTENING,
+                request_id=self._requests.latest.request_id if self._requests.latest else "",
+                busy=self._requests.busy,
             )
 
     def toggle_listening(self) -> DesktopStatus:
@@ -300,7 +321,8 @@ class DesktopController:
             self._record("listening", "updated", state=self._state.value)
             return self.status()
 
-    def submit_text(self, text: str) -> ConversationTurn:
+    @traced_request
+    def submit_text(self, text: str, *, request_id: str | None = None) -> ConversationTurn:
         clean = str(text).strip()
         if not clean:
             raise ValueError("Enter a message first")
@@ -309,8 +331,8 @@ class DesktopController:
                 raise RuntimeError("Reset the emergency stop before sending a command")
             self._state = AssistantState.UNDERSTANDING
             self._message = "Understanding your request"
-            self._conversation.append(ConversationTurn("You", redact_text(clean)))
-            step = LiveStep(uuid4().hex, "Understand text request", "running")
+            self._conversation.append(ConversationTurn("You", redact_text(clean), request_id=current_request_id()))
+            step = LiveStep(uuid4().hex, "Understand text request", "running", request_id=current_request_id())
             self._steps.append(step)
 
         try:
@@ -320,9 +342,9 @@ class DesktopController:
                 # The UI adapter never forwards raw credential-like text to a
                 # model/tool handler; local rendering still keeps the request
                 # understandable through the redaction marker.
-                reply = str(self._handler(redact_text(clean))).strip() or "Request completed."
-            response = ConversationTurn("Asher", redact_text(reply))
-            with self._lock:
+                reply = str(cancellable_call(lambda: self._handler(redact_text(clean)))).strip() or "Request completed."
+            response = ConversationTurn("Asher", redact_text(reply), request_id=current_request_id())
+            with self._requests.guard(), self._lock:
                 self._conversation.append(response)
                 for index, current in enumerate(self._steps):
                     if current.step_id == step.step_id:
@@ -332,7 +354,10 @@ class DesktopController:
                 self._message = "Request complete"
                 self._record("text_request", "complete", request=redact_text(clean))
             return response
+        except CancelledError:
+            raise
         except Exception as error:
+            check_request()
             with self._lock:
                 for index, current in enumerate(self._steps):
                     if current.step_id == step.step_id:
@@ -342,6 +367,28 @@ class DesktopController:
                 self._message = "Request failed"
                 self._record("text_request", "error", error=str(error))
             raise
+
+    def is_request_current(self, identity, *, allow_cancelled=False):
+        latest = self._requests.latest
+        return not identity or (latest is not None and latest.request_id == identity
+                                and (allow_cancelled or not latest.cancellation.cancelled))
+
+    def stop_current_task(self) -> DesktopStatus:
+        context = self._requests.cancel()
+        self._tts.stop()
+        with self._lock:
+            self._pending = None
+            self._state = AssistantState.STANDBY
+            self._message = 'Cancelled by user'
+            self._steps = [replace(s, status='cancelled', detail='Cancelled by user') if s.status in {'running', 'queued', 'awaiting_confirmation'} else s for s in self._steps]
+            self._audit.append(AuditRecord(utc_now(), 'request_cancelled', 'Cancelled by user', {}, context.request_id if context else ''))
+        return self.status()
+
+    def start_push_to_talk(self) -> None:
+        raise ControllerUnavailable('Push-to-talk requires the live voice controller')
+
+    def end_push_to_talk(self) -> None:
+        pass
 
     def conversation(self) -> tuple[ConversationTurn, ...]:
         with self._lock:
@@ -664,6 +711,7 @@ class DesktopController:
         return DiagnosticReport(checks, summary, healthy)
 
     def emergency_stop(self) -> DesktopStatus:
+        self._requests.cancel()
         cancelled = self._emergency.trigger("Emergency stop activated from local UI")
         self._tts.stop()
         with self._lock:

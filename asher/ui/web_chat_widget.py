@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import os
 import math
+from asher.core.cancellation import CancelledError
 from .theme_tokens import PALETTE, web_tokens
 from pathlib import Path
 
@@ -38,6 +39,7 @@ if WEBENGINE_AVAILABLE:
     from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile, QWebEngineSettings, QWebEngineUrlRequestInterceptor
     from PySide6.QtWebEngineWidgets import QWebEngineView
     from .workers import FunctionWorker
+    from .conversation_home import tool_outcome_label
 
     class AssetInterceptor(QWebEngineUrlRequestInterceptor):
         def interceptRequest(self, info):
@@ -78,6 +80,18 @@ if WEBENGINE_AVAILABLE:
         @Slot()
         def stop(self):
             self.host.window.emergency_stop()
+
+        @Slot()
+        def stopCurrentTask(self):
+            self.host.window.stop_current_task()
+
+        @Slot()
+        def startPushToTalk(self):
+            self.host.window.start_push_to_talk()
+
+        @Slot()
+        def endPushToTalk(self):
+            self.host.window.end_push_to_talk()
 
         @Slot()
         def resetStop(self):
@@ -159,10 +173,16 @@ if WEBENGINE_AVAILABLE:
                 return False
             self.busy = True
             self.error = ''
-            worker = FunctionWorker(self.window.controller.submit_text, text)
+            epoch = getattr(self.window, "_request_epoch", 0)
+            def invoke():
+                if epoch != getattr(self.window, "_request_epoch", 0):
+                    raise CancelledError("Cancelled by user")
+                return self.window.controller.submit_text(text)
+            worker = FunctionWorker(invoke)
+            worker.request_epoch = epoch
             self.window._workers.add(worker)
-            worker.signals.result.connect(self.window._text_result)
-            worker.signals.error.connect(self.report_error)
+            worker.signals.result.connect(lambda result: self.window._text_result(result) if epoch == getattr(self.window, "_request_epoch", 0) else None)
+            worker.signals.error.connect(lambda error: self.report_error(error) if epoch == getattr(self.window, "_request_epoch", 0) else None)
             worker.signals.finished.connect(lambda: self._settled(worker))
             QThreadPool.globalInstance().start(worker)
             self.publish(force=True)
@@ -170,7 +190,8 @@ if WEBENGINE_AVAILABLE:
 
         def _settled(self, worker):
             self.window._workers.discard(worker)
-            self.busy = False
+            if getattr(worker, "request_epoch", 0) == getattr(self.window, "_request_epoch", 0):
+                self.busy = False
             self.publish(force=True)
 
         def publish(self, status=None, force=False):
@@ -185,9 +206,9 @@ if WEBENGINE_AVAILABLE:
                     'state': status.state.value, 'message': status.message,
                     'stopped': bool(status.emergency_stopped), 'microphone': bool(status.microphone_active),
                     'offline': bool(status.offline), 'apiConfigured': bool(status.api_configured),
-                    'sessionActive': bool(status.owner_session_active), 'busy': self.busy, 'error': self.error,
+                    'sessionActive': bool(status.owner_session_active), 'busy': self.busy or getattr(status, 'busy', False), 'error': self.error,
                     'pending': self.window.controller.pending_action() is not None,
-                    'turns': [{'sender': t.sender, 'message': t.message} for t in self.window.controller.conversation()[-100:]],
+                    'turns': [{'sender': t.sender, 'message': t.message, 'kind': getattr(t, 'kind', 'conversation'), 'toolName': getattr(t, 'tool_name', ''), 'status': getattr(t, 'status', ''), 'outcome': tool_outcome_label(t) if getattr(t, 'kind', '') == 'tool' else '', 'requestId': getattr(t, 'request_id', '')} for t in self.window.controller.conversation()[-100:]],
                 }
                 raw = json.dumps(data, ensure_ascii=False)
             except Exception:

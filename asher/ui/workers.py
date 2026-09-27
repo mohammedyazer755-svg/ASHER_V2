@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
+from contextvars import copy_context
+from asher.core.cancellation import CancelledError
 from asher.core.redaction import redact_text
 
 
@@ -29,6 +31,7 @@ if QT_WORKERS_AVAILABLE:
 
         def __init__(self, function: Callable[..., Any], *args: Any, **kwargs: Any) -> None:
             super().__init__()
+            self.context = copy_context()
             self.function = function
             self.args = args
             self.kwargs = kwargs
@@ -38,7 +41,9 @@ if QT_WORKERS_AVAILABLE:
         @Slot()
         def run(self) -> None:
             try:
-                self.signals.result.emit(self.function(*self.args, **self.kwargs))
+                self.signals.result.emit(self.context.run(self.function, *self.args, **self.kwargs))
+            except CancelledError:
+                pass
             except Exception as error:  # errors become UI state, never GUI crashes
                 self.signals.error.emit(redact_text(f"{type(error).__name__}: {error}"))
             finally:

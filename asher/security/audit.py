@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from asher.core.requests import current_request_id
 from asher.core.redaction import REDACTED, SENSITIVE_KEYS, redact_mapping, redact_text
 
 
@@ -47,6 +48,7 @@ class AuditLog:
         target: str = "",
         outcome: str = "",
         details: dict[str, Any] | None = None,
+        request_id: str = "",
     ) -> None:
         target_text = str(target).strip()
         target_digest = (
@@ -56,6 +58,7 @@ class AuditLog:
         )
         record = {
             "timestamp": datetime.now(UTC).isoformat(),
+            "request_id": request_id or current_request_id(),
             "event": redact_text(event),
             "actor_id": actor_id,
             "session_id": session_id,

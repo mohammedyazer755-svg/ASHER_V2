@@ -67,6 +67,12 @@ class CompanionModePage(QWidget):
         gesture.toggled.connect(self._toggle_gestures)
         self.gesture_button = gesture
         top.addWidget(gesture)
+        cancel_task = QPushButton("Stop")
+        cancel_task.setObjectName("companionStop")
+        cancel_task.setToolTip("Cancel current request and speech (Esc)")
+        cancel_task.clicked.connect(window.stop_current_task)
+        self.cancel_task_button = cancel_task
+        top.addWidget(cancel_task)
         stop = QPushButton("STOP")
         stop.setObjectName("companionStop")
         stop.setToolTip("Emergency stop — cancel the active ASHER plan and voice output")

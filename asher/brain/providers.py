@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from asher.core.requests import cancellable_call, check_request, close_on_cancel, current_request
+from asher.core.cancellation import CancelledError
+
 import json
 import os
 import urllib.error
@@ -84,13 +87,41 @@ class OpenAIResponsesProvider:
         # GPT-5.6 supports intentional effort levels; low keeps routine voice
         # requests responsive while Terra receives medium effort for complex goals.
         kwargs["reasoning"] = {"effort": "medium" if complexity else "low"}
+        if current_request():
+            kwargs["stream"] = True
         try:
+            check_request()
             response = self.client.responses.create(**kwargs)
-            raw = getattr(response, "output_text", "") or ""
+            check_request()
+            unlink = close_on_cancel(response)
+            try:
+                raw = getattr(response, "output_text", "") or ""
+                if not raw and kwargs.get("stream") and hasattr(response, '__iter__'):
+                    chunks = []
+                    completed = False
+                    for event in response:
+                        check_request()
+                        kind = getattr(event, 'type', '')
+                        if kind == 'response.output_text.delta':
+                            chunks.append(event.delta)
+                        elif kind == 'response.completed':
+                            completed = True
+                            raw = getattr(event.response, 'output_text', '') or ''.join(chunks)
+                        elif kind in {'error', 'response.failed', 'response.incomplete'}:
+                            raise ProviderError('OpenAI stream did not complete')
+                    if not completed:
+                        raise ProviderError('OpenAI stream ended before completion')
+            finally:
+                unlink()
+                close = getattr(response, 'close', None)
+                if callable(close):
+                    close()
             if not raw and hasattr(response, "model_dump"):
                 raw = _extract_output_text(response.model_dump())
             payload = json.loads(raw)
             return validate_plan_payload(payload, registry, provider=self.name, offline=False)
+        except CancelledError:
+            raise
         except Exception as error:
             if isinstance(error, ProviderError):
                 raise
@@ -179,7 +210,7 @@ class OllamaProvider:
                 {"role": "user", "content": f"Minimal context: {json.dumps({key: value for key, value in context.items() if key != 'session' and (key != 'local_conversation' or self.offline)}, ensure_ascii=False, default=str)}\nUser request: {redact_text(command)}"},
             ],
             "format": PLAN_JSON_SCHEMA,
-            "stream": False,
+            "stream": current_request() is not None,
             # Qwen3.5 supports a thinking channel. Planning here already uses a
             # strict local schema, so disable long hidden reasoning for the
             # routine planner path to keep voice/text latency predictable.
@@ -193,24 +224,48 @@ class OllamaProvider:
             method="POST",
         )
         for attempt in range(2):
+            check_request()
             try:
                 with urllib.request.urlopen(request, timeout=self.timeout) as response:
-                    payload = json.loads(response.read().decode("utf-8"))
+                    unlink = close_on_cancel(response)
+                    try:
+                        check_request()
+                        if body['stream'] and hasattr(response, '__iter__'):
+                            chunks = []
+                            completed = False
+                            for line in response:
+                                check_request()
+                                if not line.strip():
+                                    continue
+                                part = json.loads(line)
+                                if part.get('error'):
+                                    raise ProviderError('Ollama stream failed')
+                                chunks.append(part.get('message', {}).get('content', ''))
+                                completed = completed or bool(part.get('done'))
+                            if not completed:
+                                raise ProviderError('Ollama stream ended before completion')
+                            payload = {'message': {'content': ''.join(chunks)}}
+                        else:
+                            payload = json.loads(response.read().decode('utf-8'))
+                    finally:
+                        unlink()
                 content = payload.get("message", {}).get("content", "")
                 if not content:
                     raise ProviderError("Ollama returned no message content")
                 parsed = _normalize_local_no_tool_response(json.loads(content))
                 return validate_plan_payload(parsed, registry, provider=self.name, offline=True)
-            except ProviderError:
+            except (ProviderError, CancelledError):
                 raise
             except urllib.error.HTTPError as error:
                 if error.code == 404:
                     raise ProviderError(f"Ollama model '{self.model}' or endpoint not found; run SETUP_BRAIN.cmd") from error
                 raise ProviderError(f"Ollama HTTP {error.code}; run SETUP_BRAIN.cmd to test model compatibility") from error
             except (urllib.error.URLError, ConnectionError, TimeoutError, OSError) as error:
+                check_request()
                 if attempt == 0 and self.offline and _ensure_local_ollama_started(self.base_url):
                     import time
                     for _ in range(10):
+                        check_request()
                         time.sleep(0.3)
                         try:
                             with urllib.request.urlopen(f"{self.base_url}/api/tags", timeout=1):
@@ -261,7 +316,9 @@ class HybridPlanner:
             providers.append(self.ollama)
         for provider in providers:
             try:
-                result = provider.plan(command, context=context, tool_schemas=schemas, registry=self.registry)
+                check_request()
+                result = cancellable_call(lambda: provider.plan(command, context=context, tool_schemas=schemas, registry=self.registry))
+                check_request()
                 self.last_provider = provider.name
                 self.offline = provider.offline
                 return result

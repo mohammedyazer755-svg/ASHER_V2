@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import threading
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
+from uuid import uuid4
 
 from asher.core.cancellation import CancelledError, CancellationToken, EmergencyStop
+from asher.core.requests import current_request, current_request_id, RequestContext, request_scope
 from asher.core.state import AssistantState, StateStore
 from asher.security.audit import AuditLog
 from asher.security.confirmations import ConfirmationStore
@@ -23,6 +25,7 @@ class ExecutionUpdate:
     total_steps: int = 0
     result: ToolResult | None = None
     confirmation_id: str | None = None
+    request_id: str = field(default_factory=current_request_id)
 
 
 @dataclass
@@ -35,6 +38,7 @@ class ActiveExecution:
     results: list[ToolResult] = field(default_factory=list)
     attempts: dict[int, int] = field(default_factory=dict)
     waiting_confirmation_id: str | None = None
+    unlink_request: Any = field(default=lambda: None, repr=False)
 
 
 class AgentLoop:
@@ -69,18 +73,28 @@ class AgentLoop:
             if self._active is not None:
                 return [ExecutionUpdate("busy", "Another plan is already running.", plan.plan_id)]
             token = CancellationToken()
+            root = current_request()
+            unlink = root.cancellation.add_callback(token.cancel) if root else lambda: None
+            plan = replace(plan, request_id=root.request_id if root else plan.request_id or str(uuid4()))
             self.emergency_stop.register(token)
-            self._active = ActiveExecution(plan=plan, session=session, token=token, dry_run=dry_run)
-        self.audit.append("plan_started", actor_id=session.actor.user_id, session_id=session.session_id, details={"plan_id": plan.plan_id, "steps": len(plan.steps)})
+            self._active = ActiveExecution(plan=plan, session=session, token=token, dry_run=dry_run, unlink_request=unlink)
+            active = self._active
+        self.audit.append("plan_started", request_id=plan.request_id, actor_id=session.actor.user_id, session_id=session.session_id, details={"plan_id": plan.plan_id, "steps": len(plan.steps)})
         self.states.transition(AssistantState.EXECUTING, "Executing the approved plan", plan_id=plan.plan_id)
-        return self._run_until_pause()
+        return self._run_until_pause(active)
 
-    def _run_until_pause(self) -> list[ExecutionUpdate]:
+    def _run_until_pause(self, active: ActiveExecution) -> list[ExecutionUpdate]:
+        if self.active is not active:
+            return []
+        with request_scope(RequestContext(active.plan.request_id or active.plan.plan_id, active.token)):
+            return self._run_active(active)
+
+    def _run_active(self, expected: ActiveExecution) -> list[ExecutionUpdate]:
         updates: list[ExecutionUpdate] = []
         while True:
             with self._lock:
                 active = self._active
-                if active is None:
+                if active is not expected:
                     return updates
                 if active.token.cancelled:
                     updates.append(self._finish_cancelled(active))
@@ -112,6 +126,7 @@ class AgentLoop:
                 cancellation=active.token,
                 dry_run=active.dry_run,
                 metadata={"plan_id": active.plan.plan_id, "step_index": index},
+                request_id=active.plan.request_id,
             )
             try:
                 self.states.transition(
@@ -213,13 +228,14 @@ class AgentLoop:
             + active.plan.steps[index + 1:],
             plan_id=active.plan.plan_id,
             created_at=active.plan.created_at,
+            request_id=active.plan.request_id,
         )
         self.states.transition(
             AssistantState.EXECUTING,
             "Confirmation approved; resuming the plan",
             plan_id=active.plan.plan_id,
         )
-        return self._run_until_pause()
+        return self._run_until_pause(active)
 
     def reject(self, confirmation_id: str, session: SessionContext) -> list[ExecutionUpdate]:
         with self._lock:
@@ -264,43 +280,51 @@ class AgentLoop:
         return [self._finish_cancelled(active, "Emergency stop activated")]
 
     def _finish_success(self, active: ActiveExecution) -> ExecutionUpdate:
-        self._clear_active(active)
+        if not self._clear_active(active):
+            return ExecutionUpdate("cancelled", "Cancelled by user", active.plan.plan_id, request_id=active.plan.request_id)
         self.states.transition(AssistantState.SUCCESS, "Plan completed with verification", plan_id=active.plan.plan_id)
-        self.audit.append("plan_completed", actor_id=active.session.actor.user_id, session_id=active.session.session_id, details={"plan_id": active.plan.plan_id})
-        return ExecutionUpdate("complete", "Plan completed with verified results.", active.plan.plan_id, len(active.plan.steps), len(active.plan.steps))
+        self.audit.append("plan_completed", request_id=active.plan.request_id, actor_id=active.session.actor.user_id, session_id=active.session.session_id, details={"plan_id": active.plan.plan_id})
+        return ExecutionUpdate("complete", "Plan completed with verified results.", active.plan.plan_id, len(active.plan.steps), len(active.plan.steps), request_id=active.plan.request_id)
 
     def _finish_failure(self, active: ActiveExecution, message: str) -> ExecutionUpdate:
-        self._clear_active(active)
+        if not self._clear_active(active):
+            return ExecutionUpdate("cancelled", "Cancelled by user", active.plan.plan_id, request_id=active.plan.request_id)
         self.states.transition(AssistantState.ERROR, message, plan_id=active.plan.plan_id)
         # The user-facing message can contain a contact name, path, or provider
         # detail.  Keep that text in the in-memory/UI state, but record only a
         # stable status in the durable audit stream.
         self.audit.append(
             "plan_failed",
+            request_id=active.plan.request_id,
             actor_id=active.session.actor.user_id,
             session_id=active.session.session_id,
             outcome="failed",
             details={"plan_id": active.plan.plan_id},
         )
-        return ExecutionUpdate("failed", message, active.plan.plan_id, active.next_index + 1, len(active.plan.steps))
+        return ExecutionUpdate("failed", message, active.plan.plan_id, active.next_index + 1, len(active.plan.steps), request_id=active.plan.request_id)
 
     def _finish_cancelled(self, active: ActiveExecution, reason: str = "Plan cancelled") -> ExecutionUpdate:
-        self._clear_active(active)
+        if not self._clear_active(active):
+            return ExecutionUpdate("cancelled", "Cancelled by user", active.plan.plan_id, request_id=active.plan.request_id)
         self.states.transition(AssistantState.STOPPED, reason, plan_id=active.plan.plan_id)
         self.audit.append(
             "plan_cancelled",
+            request_id=active.plan.request_id,
             actor_id=active.session.actor.user_id,
             session_id=active.session.session_id,
             outcome="cancelled",
             details={"plan_id": active.plan.plan_id},
         )
-        return ExecutionUpdate("cancelled", reason, active.plan.plan_id, active.next_index, len(active.plan.steps))
+        return ExecutionUpdate("cancelled", reason, active.plan.plan_id, active.next_index, len(active.plan.steps), request_id=active.plan.request_id)
 
-    def _clear_active(self, active: ActiveExecution) -> None:
+    def _clear_active(self, active: ActiveExecution) -> bool:
         with self._lock:
             if self._active is active:
                 self._active = None
                 self.emergency_stop.unregister(active.token)
+                active.unlink_request()
+                return True
+            return False
 
 
 def _confirmation_id(result: ToolResult) -> str | None:

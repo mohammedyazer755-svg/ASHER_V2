@@ -103,3 +103,6 @@ code, pre { font-family: var(--font-mono); }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 @media (max-width: 900px) { .suggestions { grid-template-columns: repeat(2,minmax(0,1fr)); } .chat-stage { padding: var(--space-16); } }
 @media (max-width: 640px) { .app { grid-template-columns: 1fr; } .sidebar { display: none; } .topbar { padding: var(--space-8); } .voice-action-bar { flex-wrap: wrap; } .voice-button { width: 100%; justify-content: center; } .mic-readout { flex-basis: 100%; } }
+
+.tool-outcome .answer { background:var(--elevated); border:1px solid var(--accent); border-radius:var(--radius-card); padding:var(--space-12); }
+.tool-outcome small { color:var(--accent); }
