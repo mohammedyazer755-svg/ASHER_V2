@@ -7,7 +7,9 @@ from __future__ import annotations
 import json
 import os
 import math
+import inspect
 from asher.core.cancellation import CancelledError
+from asher.core.requests import current_request_id
 from .privacy import privacy_snapshot
 from .theme_tokens import PALETTE, web_tokens
 from pathlib import Path
@@ -55,6 +57,7 @@ if WEBENGINE_AVAILABLE:
 
     class ChatBridge(QObject):
         snapshot = Signal(str)
+        tokens = Signal(str, str)
 
         def __init__(self, host):
             super().__init__(host)
@@ -178,10 +181,20 @@ if WEBENGINE_AVAILABLE:
             self.busy = True
             self.error = ''
             epoch = getattr(self.window, "_request_epoch", 0)
+            def emit_token(chunk):
+                if epoch == getattr(self.window, "_request_epoch", 0):
+                    request_id = current_request_id()
+                    if request_id:
+                        self.bridge.tokens.emit(request_id, str(chunk))
             def invoke():
                 if epoch != getattr(self.window, "_request_epoch", 0):
                     raise CancelledError("Cancelled by user")
-                return self.window.controller.submit_text(text)
+                submit_text = self.window.controller.submit_text
+                try:
+                    supports_tokens = "on_token" in inspect.signature(submit_text).parameters
+                except (TypeError, ValueError):
+                    supports_tokens = False
+                return submit_text(text, on_token=emit_token) if supports_tokens else submit_text(text)
             worker = FunctionWorker(invoke)
             worker.request_epoch = epoch
             self.window._workers.add(worker)
@@ -208,6 +221,7 @@ if WEBENGINE_AVAILABLE:
                 data = {
                     'privacy': privacy_snapshot(status), 'designTokens': web_tokens(), 'microphoneLevel': level,
                     'state': status.state.value, 'message': status.message,
+                    'requestId': getattr(status, 'request_id', ''),
                     'stopped': bool(status.emergency_stopped), 'microphone': bool(status.microphone_active),
                     'offline': bool(status.offline), 'apiConfigured': bool(status.api_configured),
                     'sessionActive': bool(status.owner_session_active), 'busy': self.busy or getattr(status, 'busy', False), 'error': self.error,

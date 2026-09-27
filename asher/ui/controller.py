@@ -172,7 +172,7 @@ class DesktopControllerProtocol(Protocol):
 
     def toggle_listening(self) -> DesktopStatus: ...
 
-    def submit_text(self, text: str, *, request_id: str | None = None) -> ConversationTurn: ...
+    def submit_text(self, text: str, *, request_id: str | None = None, on_token=None) -> ConversationTurn: ...
 
     def stop_current_task(self) -> DesktopStatus: ...
 
@@ -342,7 +342,7 @@ class DesktopController:
             return self.status()
 
     @traced_request
-    def submit_text(self, text: str, *, request_id: str | None = None) -> ConversationTurn:
+    def submit_text(self, text: str, *, request_id: str | None = None, on_token=None) -> ConversationTurn:
         clean = str(text).strip()
         if not clean:
             raise ValueError("Enter a message first")
@@ -363,6 +363,8 @@ class DesktopController:
                 # model/tool handler; local rendering still keeps the request
                 # understandable through the redaction marker.
                 reply = str(cancellable_call(lambda: self._handler(redact_text(clean)))).strip() or "Request completed."
+            if on_token is not None and reply:
+                on_token(reply)
             response = ConversationTurn("Asher", redact_text(reply), request_id=current_request_id())
             with self._requests.guard(), self._lock:
                 self._conversation.append(response)

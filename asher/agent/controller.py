@@ -398,7 +398,7 @@ class CompanionController:
         )
 
     @traced_request
-    def handle_text(self, text: str, session: SessionContext) -> CompanionReply:
+    def handle_text(self, text: str, session: SessionContext, *, on_token=None) -> CompanionReply:
         check_request()
         if self.loop.active is not None and self.loop.active.token.cancelled:
             self.loop.cancel("Superseded by a new request")
@@ -466,7 +466,7 @@ class CompanionController:
             "Understanding and planning the request",
             actor_id=session.actor.user_id,
         )
-        plan = cancellable_call(lambda: self.planner.plan(text, context=context))
+        plan = cancellable_call(lambda: self.planner.plan(text, context=context, on_token=on_token) if on_token is not None else self.planner.plan(text, context=context))
         check_request()
         if (
             not self.memory_store.enabled

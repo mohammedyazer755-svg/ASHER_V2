@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from asher.brain.deterministic import DeterministicPlanner
 from asher.brain.plans import PlanValidationError, validate_plan_payload
-from asher.brain.providers import HybridPlanner, OllamaProvider, OpenAIResponsesProvider, ProviderError
+from asher.brain.providers import HybridPlanner, OllamaProvider, OpenAIResponsesProvider, ProviderError, _PlanResponseTokenStream
 from asher.config import AsherConfig
 from asher.storage import Database
 from asher.tools.catalog import build_registry
@@ -49,6 +49,40 @@ class _HTTPResponse:
 
 
 class ProviderTests(unittest.TestCase):
+    def test_plan_response_stream_emits_only_response_field_incrementally(self):
+        received = []
+        stream = _PlanResponseTokenStream(received.append)
+        stream.feed('{"goal":"private plan","steps":[{"tool":"system.volume"}],"response":"First ')
+        self.assertEqual(received, ['First '])
+        stream.feed('line\\nsecond \\"quoted\\""}')
+        self.assertEqual(''.join(received), 'First line\nsecond "quoted"')
+        self.assertNotIn('private plan', ''.join(received))
+        self.assertNotIn('system.volume', ''.join(received))
+
+    def test_ollama_streams_response_chunks_then_validates_complete_plan(self):
+        payload_chunks = [
+            {"message": {"content": '{"goal":"g","steps":[],"response":"Hel'}, "done": False},
+            {"message": {"content": 'lo"}'}, "done": True},
+        ]
+
+        class StreamResponse:
+            def __enter__(self): return self
+            def __exit__(self, *_args): return None
+            def __iter__(self):
+                return iter((json.dumps(item).encode("utf-8") + b"\n" for item in payload_chunks))
+
+        received = []
+        with tempfile.TemporaryDirectory() as directory:
+            config = AsherConfig.load(directory)
+            registry = build_registry(config, Database(Path(directory) / "db.sqlite"))
+            with patch("urllib.request.urlopen", return_value=StreamResponse()):
+                result = OllamaProvider().plan(
+                    "hello", context={}, tool_schemas=[], registry=registry, on_token=received.append
+                )
+        self.assertEqual(result.response, "Hello")
+        self.assertEqual("".join(received), "Hello")
+        self.assertEqual(result.steps, ())
+
     def test_openai_responses_uses_strict_schema_without_session_payload(self) -> None:
         payload = {"goal": "say hello", "response": "Ready", "steps": []}
         client = _OpenAIClient(json.dumps(payload))

@@ -526,7 +526,7 @@ class CompanionDesktopController:
             return self.status()
 
     @traced_request
-    def submit_text(self, text: str) -> ConversationTurn:
+    def submit_text(self, text: str, *, on_token=None) -> ConversationTurn:
         clean = str(text).strip()
         if not clean:
             raise ValueError("Enter a message first")
@@ -539,7 +539,7 @@ class CompanionDesktopController:
             self._conversation.append(ConversationTurn("You", redact_text(clean), request_id=current_request_id()))
         try:
             session = self._active_owner_session()
-            reply = self.companion.handle_text(clean, session)
+            reply = self.companion.handle_text(clean, session, on_token=on_token) if on_token is not None else self.companion.handle_text(clean, session)
             response = ConversationTurn("Asher", redact_text(reply.text), request_id=current_request_id())
             with self._requests.guard(), self._lock:
                 self._append_tool_outcomes(reply)

@@ -97,6 +97,22 @@ textarea::placeholder { color: var(--secondary); }
 .bubble { max-width: 85%; background: var(--elevated); }
 .assistant-name { color: var(--accent); font-size: var(--font-metadata); font-weight: 600; margin-bottom: var(--space-8); }
 .message-body { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; user-select: text; }
+.message-body p { margin: 0 0 var(--space-12); }
+.message-body p:last-child { margin-bottom: 0; }
+.message-body ul { padding-left: 1.5rem; margin: var(--space-8) 0 var(--space-12); }
+.message-body li { padding-left: var(--space-4); margin: var(--space-4) 0; }
+.message-body blockquote { border-left: 3px solid var(--accent); padding-left: var(--space-12); color: var(--secondary); margin: var(--space-12) 0; }
+.inline-code { background: var(--canvas); color: var(--accent); padding: 2px 5px; border-radius: 5px; }
+.code-card { margin: var(--space-12) 0; border: 1px solid var(--elevated); border-radius: var(--radius-control); overflow: hidden; background: #080b12; }
+.code-header { display:flex; align-items:center; justify-content:space-between; padding:var(--space-8) var(--space-12); background:var(--surface); border-bottom:1px solid var(--elevated); }
+.language-pill { color:var(--accent); font-size:var(--font-metadata); text-transform:uppercase; letter-spacing:.04em; }
+.copy-code { color:var(--primary); font-size:var(--font-metadata); padding:var(--space-4) var(--space-8); }
+.code-card pre { overflow:auto; padding:var(--space-16); white-space:pre; tab-size:4; }
+.code-card code { color:#dbeafe; font-size:var(--font-body); }
+.syntax-keyword { color:#c4b5fd; }
+.syntax-string { color:#86efac; }
+.syntax-comment { color:#94a3b8; font-style:italic; }
+.syntax-number { color:#fda4af; }
 code, pre { font-family: var(--font-mono); }
 .notice { display: flex; justify-content: space-between; align-items: center; gap: var(--space-12); padding: var(--space-12); margin-bottom: var(--space-12); border: 1px solid var(--accent); border-radius: var(--radius-control); background: var(--surface); }
 .notice.error { border-color: var(--danger); }

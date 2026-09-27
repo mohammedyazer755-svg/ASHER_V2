@@ -7,6 +7,7 @@ from asher.core.cancellation import CancelledError
 
 import json
 import os
+import re
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -27,7 +28,76 @@ class PlannerProvider(Protocol):
     name: str
     offline: bool
 
-    def plan(self, command: str, *, context: dict[str, Any], tool_schemas: list[dict[str, Any]], registry: ToolRegistry) -> ProposedPlan: ...
+    def plan(self, command: str, *, context: dict[str, Any], tool_schemas: list[dict[str, Any]], registry: ToolRegistry, on_token=None) -> ProposedPlan: ...
+
+
+class _PlanResponseTokenStream:
+    """Extract only the JSON response string; never stream planner/tool fields."""
+
+    _marker = re.compile(r'(?<!\\)"response"\s*:\s*"')
+    _escapes = {'"': '"', '\\': '\\', '/': '/', 'b': '\b', 'f': '\f', 'n': '\n', 'r': '\r', 't': '\t'}
+
+    def __init__(self, callback):
+        self.callback = callback
+        self.buffer = ''
+        self.position = None
+        self.closed = False
+        self.high_surrogate = None
+
+    def feed(self, fragment):
+        if not self.callback or self.closed:
+            return
+        self.buffer += str(fragment)
+        if self.position is None:
+            marker = self._marker.search(self.buffer)
+            if not marker:
+                return
+            self.position = marker.end()
+        emitted = []
+        while self.position < len(self.buffer):
+            char = self.buffer[self.position]
+            if char == '"':
+                self.closed = True
+                break
+            if char == '\\':
+                if self.position + 1 >= len(self.buffer):
+                    break
+                escape = self.buffer[self.position + 1]
+                if escape == 'u':
+                    if self.position + 6 > len(self.buffer):
+                        break
+                    try:
+                        codepoint = int(self.buffer[self.position + 2:self.position + 6], 16)
+                    except ValueError:
+                        self.position += 2
+                        continue
+                    self.position += 6
+                    if 0xD800 <= codepoint <= 0xDBFF:
+                        self.high_surrogate = codepoint
+                        continue
+                    if 0xDC00 <= codepoint <= 0xDFFF and self.high_surrogate is not None:
+                        emitted.append(chr(0x10000 + ((self.high_surrogate - 0xD800) << 10) + codepoint - 0xDC00))
+                        self.high_surrogate = None
+                    else:
+                        if self.high_surrogate is not None:
+                            emitted.append('\ufffd')
+                            self.high_surrogate = None
+                        emitted.append(chr(codepoint))
+                    continue
+                emitted.append(self._escapes.get(escape, escape))
+                self.position += 2
+                continue
+            if self.high_surrogate is not None:
+                emitted.append('\ufffd')
+                self.high_surrogate = None
+            emitted.append(char)
+            self.position += 1
+        if emitted:
+            try:
+                self.callback(''.join(emitted))
+            except Exception:
+                # A disconnected view must not fail a request or its validation.
+                pass
 
 
 SYSTEM_INSTRUCTIONS = """
@@ -72,7 +142,7 @@ class OpenAIResponsesProvider:
             self._client = OpenAI(api_key=os.environ["OPENAI_API_KEY"], timeout=self.timeout, max_retries=0)
         return self._client
 
-    def plan(self, command: str, *, context: dict[str, Any], tool_schemas: list[dict[str, Any]], registry: ToolRegistry) -> ProposedPlan:
+    def plan(self, command: str, *, context: dict[str, Any], tool_schemas: list[dict[str, Any]], registry: ToolRegistry, on_token=None) -> ProposedPlan:
         complexity = len(command.split()) > 14 or any(word in command.casefold() for word in ("why", "emotion", "frustrated", "several", "plan"))
         model = self.reasoning_model if complexity else self.model
         prompt_context = {key: value for key, value in context.items() if key not in {"session", "local_conversation"}}
@@ -87,7 +157,7 @@ class OpenAIResponsesProvider:
         # GPT-5.6 supports intentional effort levels; low keeps routine voice
         # requests responsive while Terra receives medium effort for complex goals.
         kwargs["reasoning"] = {"effort": "medium" if complexity else "low"}
-        if current_request():
+        if current_request() or on_token is not None:
             kwargs["stream"] = True
         try:
             check_request()
@@ -99,11 +169,13 @@ class OpenAIResponsesProvider:
                 if not raw and kwargs.get("stream") and hasattr(response, '__iter__'):
                     chunks = []
                     completed = False
+                    token_stream = _PlanResponseTokenStream(on_token)
                     for event in response:
                         check_request()
                         kind = getattr(event, 'type', '')
                         if kind == 'response.output_text.delta':
                             chunks.append(event.delta)
+                            token_stream.feed(event.delta)
                         elif kind == 'response.completed':
                             completed = True
                             raw = getattr(event.response, 'output_text', '') or ''.join(chunks)
@@ -202,7 +274,7 @@ class OllamaProvider:
         host = (urlparse(self.base_url).hostname or "").casefold().strip("[]")
         self.offline = host in {"localhost", "127.0.0.1", "::1"} if offline is None else bool(offline)
 
-    def plan(self, command: str, *, context: dict[str, Any], tool_schemas: list[dict[str, Any]], registry: ToolRegistry) -> ProposedPlan:
+    def plan(self, command: str, *, context: dict[str, Any], tool_schemas: list[dict[str, Any]], registry: ToolRegistry, on_token=None) -> ProposedPlan:
         body = {
             "model": self.model,
             "messages": [
@@ -210,7 +282,7 @@ class OllamaProvider:
                 {"role": "user", "content": f"Minimal context: {json.dumps({key: value for key, value in context.items() if key != 'session' and (key != 'local_conversation' or self.offline)}, ensure_ascii=False, default=str)}\nUser request: {redact_text(command)}"},
             ],
             "format": PLAN_JSON_SCHEMA,
-            "stream": current_request() is not None,
+            "stream": current_request() is not None or on_token is not None,
             # Qwen3.5 supports a thinking channel. Planning here already uses a
             # strict local schema, so disable long hidden reasoning for the
             # routine planner path to keep voice/text latency predictable.
@@ -233,6 +305,7 @@ class OllamaProvider:
                         if body['stream'] and hasattr(response, '__iter__'):
                             chunks = []
                             completed = False
+                            token_stream = _PlanResponseTokenStream(on_token)
                             for line in response:
                                 check_request()
                                 if not line.strip():
@@ -240,7 +313,9 @@ class OllamaProvider:
                                 part = json.loads(line)
                                 if part.get('error'):
                                     raise ProviderError('Ollama stream failed')
-                                chunks.append(part.get('message', {}).get('content', ''))
+                                content_chunk = part.get('message', {}).get('content', '')
+                                chunks.append(content_chunk)
+                                token_stream.feed(content_chunk)
                                 completed = completed or bool(part.get('done'))
                             if not completed:
                                 raise ProviderError('Ollama stream ended before completion')
@@ -292,7 +367,7 @@ class HybridPlanner:
     offline: bool = True
     last_error: str = ""
 
-    def plan(self, command: str, *, context: dict[str, Any] | None = None) -> ProposedPlan:
+    def plan(self, command: str, *, context: dict[str, Any] | None = None, on_token=None) -> ProposedPlan:
         self.last_error = ""
         context = context or {}
         deterministic = self.deterministic.plan(
@@ -317,7 +392,12 @@ class HybridPlanner:
         for provider in providers:
             try:
                 check_request()
-                result = cancellable_call(lambda: provider.plan(command, context=context, tool_schemas=schemas, registry=self.registry))
+                def invoke_provider():
+                    kwargs = {"context": context, "tool_schemas": schemas, "registry": self.registry}
+                    if on_token is not None:
+                        kwargs["on_token"] = on_token
+                    return provider.plan(command, **kwargs)
+                result = cancellable_call(invoke_provider)
                 check_request()
                 self.last_provider = provider.name
                 self.offline = provider.offline

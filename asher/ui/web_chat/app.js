@@ -1,8 +1,10 @@
 'use strict';
 (() => {
  const $ = id => document.getElementById(id);
- let bridge = null, snapshot = null, connected = false, submitting = false, signature = '', voiceMode = 'hands_free', pttHeld = false;
+ let bridge = null, snapshot = null, connected = false, submitting = false, signature = '', voiceMode = 'hands_free', pttHeld = false, streamedTurn = null;
  const input = $('message'), messages = $('messages');
+ const escapeHtml = value => window.AsherMarkdown.escapeHtml(value);
+ const renderMarkdown = value => window.AsherMarkdown.render(value);
  document.querySelectorAll('button,textarea,input,select,[role="meter"]').forEach(control => {
   const name=control.getAttribute('aria-label') || control.title || control.textContent.trim() || 'Message Asher';
   control.setAttribute('aria-label',name);
@@ -68,18 +70,20 @@
   $('notice').classList.toggle('error', error); $('notice-action').hidden = !review;
  }
  function renderTurns(turns) {
-  const next = JSON.stringify(turns); if(signature===next)return;
+  if (streamedTurn && turns.some(turn => turn.requestId === streamedTurn.requestId)) streamedTurn = null;
+  const visibleTurns = [...turns, ...(streamedTurn ? [streamedTurn] : [])];
+  const next = JSON.stringify(visibleTurns); if(signature===next)return;
   const bottom = messages.scrollHeight-messages.scrollTop-messages.clientHeight < 100;
   const previous = messages.scrollTop, previousSignature=signature; signature=next;
-  document.body.classList.toggle('has-messages', turns.length>0);
-  // Create text nodes only: model output and user text are never interpreted as HTML.
+  document.body.classList.toggle('has-messages', visibleTurns.length>0);
+  // User and model text pass through the escaped Markdown renderer.
   const fragment=document.createDocumentFragment();
-  turns.forEach(turn => {
+  visibleTurns.forEach(turn => {
    const user=['you','user'].includes(turn.sender.toLowerCase());
    const article=document.createElement('article');article.className='turn '+(user?'user':'assistant');
    const content=document.createElement('div');content.className=user?'bubble':'answer';
    if(!user){const name=document.createElement('div');name.className='assistant-name';name.textContent=turn.sender;content.append(name);}
-   const body=document.createElement('div');body.className='message-body';body.textContent=turn.kind==='tool' ? turn.outcome : turn.message;content.append(body);
+   const body=document.createElement('div');body.className='message-body';body.innerHTML=turn.kind==='tool' ? escapeHtml(turn.outcome) : renderMarkdown(turn.message);content.append(body);
    if(turn.kind==='tool'){article.classList.add('tool-outcome');const tool=document.createElement('small');tool.textContent=turn.toolName+' \u00b7 '+turn.status;content.prepend(tool);}
    article.append(content);fragment.append(article);
   });
@@ -88,6 +92,17 @@
   $('session-nav').hidden = !turns.length;
   $('session-link').textContent=turns.find(t=>['user','you'].includes(t.sender.toLowerCase()))?.message || 'Current conversation';
  }
+ messages.addEventListener('click', event => {
+  const button = event.target.closest('.copy-code'); if (!button) return;
+  const value = button.getAttribute('data-code') || '';
+  const legacyCopy = () => {
+   const area = document.createElement('textarea'); area.value = value; area.setAttribute('readonly', '');
+   area.style.position = 'fixed'; area.style.opacity = '0'; document.body.append(area); area.select();
+   const copied = document.execCommand('copy'); area.remove(); return copied ? Promise.resolve() : Promise.reject();
+  };
+  const copied = navigator.clipboard?.writeText ? navigator.clipboard.writeText(value).catch(legacyCopy) : legacyCopy();
+  copied.then(() => { button.textContent = 'Copied'; setTimeout(() => { if (button.isConnected) button.textContent = 'Copy Code'; }, 1200); }).catch(() => { button.textContent = 'Copy failed'; });
+ });
  function update(raw) {
   try { snapshot=JSON.parse(raw); } catch (_) { notice('Could not read assistant status.',true);return; }
   const privacy=snapshot.privacy;
@@ -122,12 +137,19 @@
   else if(snapshot.busy) notice('Asher is working on your request…');
   else if(snapshot.state==='error') notice(snapshot.message,true);
   else notice('');
+  if (!snapshot.busy && streamedTurn && !snapshot.turns.some(turn => turn.requestId === streamedTurn.requestId)) streamedTurn = null;
   renderTurns(snapshot.turns); controls();
  }
  if (typeof qt!=='undefined' && typeof QWebChannel!=='undefined') {
   new QWebChannel(qt.webChannelTransport, channel => {
    bridge=channel.objects.asher;
    bridge.snapshot.connect(update);
+   bridge.tokens.connect((requestId, chunk) => {
+   if (!snapshot || !snapshot.busy || !requestId || !chunk) return;
+   snapshot.requestId = requestId;
+   if (!streamedTurn || streamedTurn.requestId !== requestId) streamedTurn = {sender:'Asher',message:'',kind:'conversation',requestId,streaming:true};
+   streamedTurn.message += chunk; renderTurns(snapshot.turns || []);
+  });
    connected=true;
    bridge.ready();
    document.body.tabIndex=-1; setTimeout(() => document.body.focus(), 200);
