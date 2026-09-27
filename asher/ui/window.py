@@ -3152,14 +3152,46 @@ else:
             self._fit_orb_to_viewport()
 
 
+    class _RichTimelineBrowser(QTextBrowser):
+        def __init__(self, parent: QWidget | None = None) -> None:
+            super().__init__(parent)
+            self.setOpenExternalLinks(False)
+            self.setOpenLinks(False)
+            self.setMinimumHeight(240)
+            self.setObjectName("timelineBrowser")
+
+        def addItem(self, text: str) -> None:
+            self.append(str(text))
+
+        def scrollToBottom(self) -> None:
+            bar = self.verticalScrollBar()
+            bar.setValue(bar.maximum())
+
+
     class ConversationPage(_Page):
         def __init__(self, window: "AsherMainWindow") -> None:
             super().__init__("Conversation", "A chronological view of the current session and its observable task steps.")
             self.window = window
             card, layout = self.add_card("Timeline")
-            self.timeline = QListWidget()
-            self.timeline.setAlternatingRowColors(True)
+            self.timeline = _RichTimelineBrowser()
             layout.addWidget(self.timeline, 1)
+
+            quick_composer = QFrame()
+            quick_composer.setObjectName("composer")
+            quick_layout = QHBoxLayout(quick_composer)
+            quick_layout.setContentsMargins(10, 6, 8, 6)
+            quick_layout.setSpacing(8)
+            self.quick_input = QLineEdit()
+            self.quick_input.setObjectName("heroInput")
+            self.quick_input.setPlaceholderText("Send a message or command…")
+            self.quick_input.returnPressed.connect(lambda: (window.submit_text_from(self.quick_input.text()), self.quick_input.clear()) if hasattr(window, "submit_text_from") else (setattr(window.home.input, "text", lambda: self.quick_input.text()), window.submit_text(), self.quick_input.clear()))
+            quick_send = QPushButton("Send")
+            quick_send.setObjectName("sendButton")
+            quick_send.clicked.connect(self.quick_input.returnPressed.emit)
+            quick_layout.addWidget(self.quick_input, 1)
+            quick_layout.addWidget(quick_send)
+            layout.addWidget(quick_composer)
+
             steps_card, steps_layout = self.add_card("Live task steps")
             self.steps = QTreeWidget()
             self.steps.setHeaderLabels(["Step", "Status", "Evidence"])
@@ -3169,14 +3201,37 @@ else:
             steps_layout.addWidget(self.steps)
 
         def refresh(self, turns: tuple[ConversationTurn, ...], steps: tuple[LiveStep, ...]) -> None:
-            self.timeline.clear()
+            import html
+            import re
+            parts = []
             for turn in turns:
                 timestamp = turn.timestamp.strftime("%H:%M:%S")
-                self.timeline.addItem(f"{timestamp}  {turn.sender}: {turn.message}")
+                who = html.escape(turn.sender)
+                body = html.escape(turn.message).replace("\n", "<br>")
+                body = re.sub(r'\*\*([^*]+)\*\*', r'<strong style="color:#ffffff;">\1</strong>', body)
+                body = re.sub(r'`([^`]+)`', r'<code style="background:#111827; border:1px solid rgba(255,255,255,0.1); border-radius:4px; padding:1px 5px; font-family:Consolas,monospace; color:#38bdf8;">\1</code>', body)
+                is_user = who.casefold() in {"you", "user"}
+                badge_color = "#94a3b8" if is_user else "#38bdf8"
+                bg_color = "rgba(255, 255, 255, 0.04)" if is_user else "rgba(56, 189, 248, 0.07)"
+                border_color = "rgba(255, 255, 255, 0.08)" if is_user else "rgba(56, 189, 248, 0.22)"
+                parts.append(
+                    f'<div style="margin:8px 0; padding:12px 16px; background:{bg_color}; border:1px solid {border_color}; border-radius:12px;">'
+                    f'<div style="display:flex; justify-content:space-between; margin-bottom:5px;">'
+                    f'<span style="font-size:11px; font-weight:700; color:{badge_color}; letter-spacing:1px; text-transform:uppercase;">{who}</span>'
+                    f'<span style="font-size:10px; color:#64748b; font-family:Consolas,monospace;">{timestamp}</span>'
+                    f'</div>'
+                    f'<div style="font-size:13.5px; color:#f1f5f9; line-height:1.5;">{body}</div>'
+                    f'</div>'
+                )
+            bar = self.timeline.verticalScrollBar()
+            at_bottom = bar.value() >= bar.maximum() - 30
+            previous = bar.value()
+            self.timeline.setHtml("".join(parts) if parts else '<p style="color:#64748b; font-style:italic; padding:8px;">No messages in this session yet.</p>')
+            bar.setValue(bar.maximum() if at_bottom else previous)
+
             self.steps.clear()
             for step in steps:
                 QTreeWidgetItem(self.steps, [step.description, step.status, step.detail])
-            self.timeline.scrollToBottom()
 
 
     class ConfirmationPage(_Page):

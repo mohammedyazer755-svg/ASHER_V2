@@ -1,8 +1,38 @@
 """Conversation-first Home view; presentation only, using the existing controller."""
 from __future__ import annotations
 import html
+import re
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QTextBrowser
+
+
+def format_message_html(text: str) -> str:
+    """Format markdown message with bold, inline code, blocks, and clean line-height."""
+    escaped = html.escape(text)
+    # Code blocks ``` ... ```
+    def code_block_sub(m):
+        code = m.group(1).strip()
+        return f'<pre style="background:#0a0e1a; border:1px solid rgba(255,255,255,0.1); border-radius:8px; padding:10px 14px; font-family:Consolas,monospace; font-size:12.5px; color:#38bdf8; overflow-x:auto; margin:8px 0;"><code>{code}</code></pre>'
+    escaped = re.sub(r'```(?:[a-zA-Z0-9_-]+)?\n?(.*?)```', code_block_sub, escaped, flags=re.DOTALL)
+    # Inline code `code`
+    escaped = re.sub(r'`([^`]+)`', r'<code style="background:#111827; border:1px solid rgba(255,255,255,0.12); border-radius:4px; padding:1px 5px; font-family:Consolas,monospace; font-size:12px; color:#38bdf8;">\1</code>', escaped)
+    # Bold **text**
+    escaped = re.sub(r'\*\*([^*]+)\*\*', r'<strong style="color:#ffffff; font-weight:700;">\1</strong>', escaped)
+    # Italic *text*
+    escaped = re.sub(r'\*([^*]+)\*', r'<em style="color:#cbd5e1;">\1</em>', escaped)
+    
+    # Bullet lists vs paragraphs
+    lines = []
+    for line in escaped.splitlines():
+        trimmed = line.strip()
+        if trimmed.startswith('- ') or trimmed.startswith('* '):
+            item = trimmed[2:]
+            lines.append(f'<li style="margin-left:16px; margin-bottom:3px; color:#f1f5f9;">{item}</li>')
+        elif trimmed:
+            lines.append(f'<p style="margin:0 0 6px 0; line-height:1.55;">{trimmed}</p>')
+        else:
+            lines.append('<div style="height:6px;"></div>')
+    return ''.join(lines)
 
 
 def install(home) -> None:
@@ -17,7 +47,7 @@ def install(home) -> None:
 
     top = QHBoxLayout()
     top.setContentsMargins(22, 10, 22, 0)
-    section = QLabel('Asher')
+    section = QLabel('ASHER')
     section.setObjectName('homeSection')
     top.addWidget(section)
     top.addStretch()
@@ -36,9 +66,10 @@ def install(home) -> None:
     home.chat_panel = QWidget()
     box = QVBoxLayout(home.chat_panel)
     box.setContentsMargins(28, 8, 28, 24)
-    box.setSpacing(18)
+    box.setSpacing(16)
     home._chat_top_space = box.addStretch(3)
-    home.welcome_title = QLabel('What can I help you with?')
+    
+    home.welcome_title = QLabel('How can I help you today?')
     home.welcome_title.setObjectName('welcomeTitle')
     home.welcome_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
     box.addWidget(home.welcome_title)
@@ -48,13 +79,13 @@ def install(home) -> None:
     home.chat_history.setOpenExternalLinks(False)
     home.chat_history.setOpenLinks(False)
     home.chat_history.setAccessibleName('Conversation with Asher')
-    home.chat_history.setMaximumWidth(820)
+    home.chat_history.setMaximumWidth(840)
     home.chat_history.hide()
     box.addWidget(home.chat_history, 5, Qt.AlignmentFlag.AlignHCenter)
 
-    home.composer.setMaximumWidth(820)
+    home.composer.setMaximumWidth(840)
     home.composer.setMinimumWidth(420)
-    home.input.setPlaceholderText('Message Asher')
+    home.input.setPlaceholderText('Ask Asher anything or type a command…')
     home.send_button.setText('↑')
     home.send_button.setAccessibleName('Send message')
     home.send_button.setToolTip('Send message (Enter)')
@@ -66,19 +97,24 @@ def install(home) -> None:
     home.suggestions = QWidget()
     suggestions = QHBoxLayout(home.suggestions)
     suggestions.setContentsMargins(0, 0, 0, 0)
-    for label, text in [('Ask a question', 'Explain machine learning in simple terms'),
-                        ('Open an app', 'Open calculator'), ('Search the web', 'Search Google for ')]:
+    suggestions.setSpacing(10)
+    for label, text in [('Explain a concept', 'Explain quantum computing in simple terms'),
+                        ('Open an app', 'Open calculator'),
+                        ('Search the web', 'Search Google for latest AI advancements'),
+                        ('Local memory', 'Remember that project review is on Friday')]:
         button = QPushButton(label)
         button.setObjectName('suggestion')
         button.clicked.connect(lambda checked=False, text=text: (home.input.setText(text), home.input.setFocus()))
         suggestions.addWidget(button)
     box.addWidget(home.suggestions, 0, Qt.AlignmentFlag.AlignHCenter)
+    
     actions = QHBoxLayout()
     actions.addStretch()
     home.listen_button.setObjectName('voiceStart')
     actions.addWidget(home.listen_button)
     actions.addStretch()
     box.addLayout(actions)
+    
     home.home_status = QLabel('')
     home.home_status.setObjectName('homeStatus')
     home.home_status.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -116,16 +152,17 @@ def refresh_chat(home, turns) -> None:
     layout.setStretch(layout.count()-1, 0 if active else 4)
     parts = []
     for sender, message in signature:
-        who = html.escape(sender)
-        body = html.escape(message).replace('\n', '<br>')
+        who = sender
+        formatted_body = format_message_html(message)
         is_user = who.casefold() in {'you', 'user'}
         badge_color = '#94a3b8' if is_user else '#38bdf8'
         bg_color = 'rgba(255, 255, 255, 0.04)' if is_user else 'rgba(56, 189, 248, 0.07)'
         border_color = 'rgba(255, 255, 255, 0.08)' if is_user else 'rgba(56, 189, 248, 0.22)'
         parts.append(
-            f'<div style="margin:10px 0; padding:12px 16px; background:{bg_color}; border:1px solid {border_color}; border-radius:12px;">'
-            f'<p style="font-size:10px; font-weight:700; color:{badge_color}; margin:0 0 6px 0; letter-spacing:1px; text-transform:uppercase;">{who}</p>'
-            f'<p style="font-size:14px; color:#f8fafc; line-height:1.5; margin:0;">{body}</p></div>'
+            f'<div style="margin:12px 0; padding:14px 18px; background:{bg_color}; border:1px solid {border_color}; border-radius:14px;">'
+            f'<p style="font-size:10px; font-weight:700; color:{badge_color}; margin:0 0 6px 0; letter-spacing:1px; text-transform:uppercase;">{html.escape(who)}</p>'
+            f'<div style="font-size:14px; color:#f8fafc; line-height:1.55;">{formatted_body}</div>'
+            f'</div>'
         )
     bar = home.chat_history.verticalScrollBar()
     at_bottom = bar.value() >= bar.maximum()-30
@@ -135,6 +172,6 @@ def refresh_chat(home, turns) -> None:
 
 
 def resize_columns(home) -> None:
-    width = max(320, min(760, home.width() - 96))
+    width = max(320, min(840, home.width() - 96))
     home.composer.setFixedWidth(width)
     home.chat_history.setFixedWidth(width)

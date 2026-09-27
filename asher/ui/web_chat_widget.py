@@ -116,7 +116,7 @@ if WEBENGINE_AVAILABLE:
             self.interceptor = AssetInterceptor(self.profile)
             self.profile.setUrlRequestInterceptor(self.interceptor)
             self.page = LocalPage(self.profile, self.view)
-            self.page.setBackgroundColor(QColor('#fcfcfa'))
+            self.page.setBackgroundColor(QColor('#080b11'))
             self.view.setPage(self.page)
             settings = self.page.settings()
             settings.setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessRemoteUrls, False)
