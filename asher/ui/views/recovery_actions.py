@@ -5,6 +5,7 @@ import json
 import os
 import tempfile
 from pathlib import Path
+from asher.paths import application_catalog_path
 
 from PySide6.QtCore import QUrlQuery
 from PySide6.QtCore import Qt
@@ -50,7 +51,8 @@ class RecoveryActions:
         if executable.suffix.casefold() != ".exe" or not executable.is_file():
             self._show_error("Choose an existing Windows .exe file. No app path was saved.")
             return
-        manifest = Path(__file__).resolve().parents[3] / "data" / "apps.json"
+        runtime_root = getattr(getattr(getattr(self.controller, "companion", None), "config", None), "runtime", None)
+        manifest = application_catalog_path(runtime_root.root) if runtime_root is not None else Path(__file__).resolve().parents[3] / "data" / "apps.json"
         try:
             values = json.loads(manifest.read_text(encoding="utf-8")) if manifest.is_file() else {}
             if not isinstance(values, dict):

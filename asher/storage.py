@@ -7,6 +7,7 @@ import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Literal
 
 
 SCHEMA_VERSION = 2
@@ -27,11 +28,12 @@ class _ManagedConnection(sqlite3.Connection):
         super().__enter__()
         return self
 
-    def __exit__(self, exc_type, exc_value, traceback) -> None:
+    def __exit__(self, exc_type, exc_value, traceback) -> Literal[False]:
         try:
-            super().__exit__(exc_type, exc_value, traceback)
+            result = super().__exit__(exc_type, exc_value, traceback)
         finally:
             self.close()
+        return result
 
 
 class Database:

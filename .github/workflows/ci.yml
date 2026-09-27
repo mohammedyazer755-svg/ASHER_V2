@@ -1,0 +1,63 @@
+name: Windows CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      QT_QPA_PLATFORM: offscreen
+      QT_OPENGL: software
+      QTWEBENGINE_DISABLE_SANDBOX: "1"
+      QTWEBENGINE_CHROMIUM_FLAGS: --disable-gpu --disable-gpu-compositing --disable-features=VizDisplayCompositor --use-gl=angle --use-angle=swiftshader
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Create the project virtual environment
+        shell: pwsh
+        run: python -m venv .venv
+      - name: Install pinned application and CI dependencies
+        shell: pwsh
+        run: |
+          .\.venv\Scripts\python.exe -m pip install --disable-pip-version-check -r requirements.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Application dependency installation failed.' }
+          .\.venv\Scripts\python.exe -m pip install --disable-pip-version-check mypy==1.18.2 flake8==7.3.0 PyInstaller==6.22.3
+          if ($LASTEXITCODE -ne 0) { throw 'CI tooling installation failed.' }
+          .\.venv\Scripts\python.exe -m pip check
+          if ($LASTEXITCODE -ne 0) { throw 'Dependency consistency check failed.' }
+      - name: Validate types with mypy
+        shell: pwsh
+        run: .\.venv\Scripts\python.exe -m mypy --config-file mypy.ini
+      - name: Lint critical Python errors with flake8
+        shell: pwsh
+        run: .\.venv\Scripts\python.exe -m flake8 --select=E9,F63,F7,F82 asher tests main.py
+      - name: Run complete Windows test and voice smoke suites
+        shell: pwsh
+        run: .\run_tests.ps1
+      - name: Smoke test offscreen Qt and WebEngine renderer paths
+        shell: pwsh
+        run: .\.venv\Scripts\python.exe -B -m unittest tests.test_web_chat_renderer tests.test_web_chat tests.test_release_quality tests.test_orb_widget
+      - name: Build portable Windows release
+        shell: pwsh
+        run: .\scripts\build_windows_release.ps1 -UseProjectVenv -SkipDependencyInstall -SkipInstaller
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asher-windows-portable
+          path: artifacts/release/ASHER-windows-x64.zip
+          if-no-files-found: error
+          retention-days: 14

@@ -1,6 +1,8 @@
 """Thin ASHER desktop coordinator with import-safe optional Qt support."""
 from __future__ import annotations
 from collections.abc import Callable
+from pathlib import Path
+import sys
 from typing import Any
 from asher.core.cancellation import CancelledError
 from asher.core.state import AssistantState
@@ -11,7 +13,7 @@ from asher.ui.companion_state import should_use_companion_mode
 
 try:
     from PySide6.QtCore import QObject, QThreadPool, QTimer, Qt, Signal, QEvent
-    from PySide6.QtGui import QKeySequence, QShortcut, QAction
+    from PySide6.QtGui import QIcon, QKeySequence, QShortcut, QAction
     # QFileDialog remains exported for existing callers that patch its UI boundary.
     from PySide6.QtWidgets import QMainWindow, QWidget, QFileDialog, QPushButton, QSystemTrayIcon, QMenu, QStyle, QLineEdit
     QT_AVAILABLE = QT_WORKERS_AVAILABLE
@@ -77,6 +79,10 @@ else:
                 except Exception:
                     pass
             self.setWindowTitle("ASHER — Private Windows voice assistant")
+            resource_root = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[2]))
+            icon_path = resource_root / "assets" / "asher.ico"
+            if icon_path.is_file():
+                self.setWindowIcon(QIcon(str(icon_path)))
             self.setMinimumSize(1120, 720)
             self.resize(1500, 900)
             self.setStyleSheet(RELEASE_STYLE)

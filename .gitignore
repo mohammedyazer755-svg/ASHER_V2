@@ -78,3 +78,6 @@ ui5c*.txt
 # Abandoned placeholder 3D avatar assets
 asher/ui/home_companion/assets/male_asher.glb
 asher/ui/home_companion/assets/female_asher.glb
+
+.venv-release/
+artifacts/

@@ -6,6 +6,16 @@ Speech recognition uses Faster-Whisper, reasoning uses Ollama, and the desktop u
 
 ## Install
 
+### Windows desktop package
+
+On a clean Windows 11 PC, install Ollama, download `qwen3.5:9b`, then double-click `ASHER-Setup.exe` for a per-user installation. The installer places the app under `%LOCALAPPDATA%\Programs\ASHER`, adds Start Menu (and optional Desktop) shortcuts, and does not need administrator access. For a portable copy, extract `ASHER-windows-x64.zip` and run `ASHER.exe`. Ollama and its model remain separate prerequisites; Whisper weights download on first speech use.
+
+To build these artifacts from a checkout, use `scripts\build_windows_release.ps1`. It produces `artifacts\release\ASHER-windows-x64.zip` and compiles the optional Inno Setup installer when `ISCC.exe` is installed. GitHub Actions runs the same portable build and uploads it as the `asher-windows-portable` workflow artifact.
+
+ASHER stores a new profile in `%APPDATA%\ASHER`. An existing profile in `%LOCALAPPDATA%\Asher` stays at its current location during upgrades, so existing memory and preferences remain available. Uninstall removes the application files and shortcuts while preserving the user profile; use the Memory page or delete the profile folder yourself if you want to remove private data.
+
+The source-checkout path below is intended for contributors and users who want to edit the project:
+
 Install [Python 3.12+](https://www.python.org/downloads/windows/) and [Ollama for Windows](https://ollama.com/download/windows), start Ollama, then open PowerShell in the project folder:
 
 ```powershell
@@ -60,12 +70,12 @@ Use these exact commands in voice mode. Omit “Hey Asher” in text/chat mode. 
 | Workflow | Sample voice command | Observable result |
 | --- | --- | --- |
 | App launch | **“Hey Asher, open calculator”** | A matching application window must appear before success is reported; verified tool cards include the process ID |
-| Volume and system control | **“Hey Asher, volume up”**, **“Hey Asher, volume down”**, **“Hey Asher, mute”**, **“Hey Asher, what time is it”** | Media-key dispatch in live mode; local-clock evidence for time queries |
+| Volume and system control | **“Hey Asher, volume up”**, **“Hey Asher, volume down”**, **“Hey Asher, mute”**, **“Hey Asher, what time is it”** | Windows Core Audio reads endpoint state before and after changes and reports the observed volume or mute state |
 | Web search | **“Hey Asher, search Google for binary search in Python”** | An encoded search URL and observed browser window after dispatch |
 | Reasoning and code | **“Hey Asher, explain why binary search is faster and show Python code”** | A conversational Ollama answer, formatted fenced code, and escaped user/model HTML |
 | Local memory | **“Hey Asher, remember that project language is Python”**, then **“Hey Asher, recall project language”** | Approve the exact write, including required device authentication, then retrieve the stored value |
 
-Volume dispatch currently has no Core Audio state reader. ASHER reports an **unverified** outcome after sending the key instead of claiming an observed volume. Browser-window evidence confirms dispatch, not search-result quality. Generated code is displayed and is not automatically executed.
+The Settings audio wizard lists readable microphone names, displays a live input meter, plays a speaker test chime, checks Ollama and Faster-Whisper readiness, and guides a first spoken command. Core Audio outcomes are verified by reading the Windows endpoint before and after changes. Browser-window evidence confirms dispatch, not search-result quality. Generated code is displayed and is not automatically executed.
 
 ### Cancellation and memory
 
@@ -103,6 +113,14 @@ Run flagship integration tests alone:
 
 ```powershell
 .\.venv\Scripts\python.exe -B -m unittest tests.test_flagship_workflows -v
+```
+
+The GitHub Actions workflow runs on Windows with Python 3.12. It performs mypy checks on configuration, runtime paths, and SQLite lifecycle code; runs flake8's fatal syntax and undefined-name checks across the source and tests; executes `run_tests.ps1`; runs Qt/WebEngine offscreen smoke tests; and builds the portable release artifact.
+
+Distribution lifecycle tests can be run independently:
+
+```powershell
+.\.venv\Scripts\python.exe -B -m unittest tests/test_distribution.py
 ```
 
 They exercise wake-phrase parsing, the desktop adapter, planner/provider validation, policy, real tool handlers, audit/request tracing, formatting, persistent memory, and mid-execution cancellation. OS launch/media/browser boundaries, speech output, device authentication, and LLM transport are fixtures. They do not measure live speech accuracy or hardware throughput. Offscreen UI checks do not replace screen-reader and hardware WebGL testing.

@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 
 from asher.config import AsherConfig
+from asher.paths import application_catalog_path
 from asher.memory.retrieval import MemoryRetriever
 from asher.memory.store import MemoryStore
 from asher.agent.routines import RoutineApprovalTool
@@ -29,8 +30,7 @@ def build_registry(config: AsherConfig, database: Database | None = None, *, con
     confirmations = ConfirmationStore(config.confirmation_seconds)
     registry = ToolRegistry(policy=PolicyEngine(), confirmations=confirmations, audit=audit)
 
-    project_root = Path(__file__).resolve().parents[2]
-    catalog = AppCatalog(project_root / "data" / "apps.json")
+    catalog = AppCatalog(application_catalog_path(config.runtime.root))
     for definition in WindowsAppTools(catalog).definitions():
         registry.register(definition)
     for definition in BrowserTools().definitions():
