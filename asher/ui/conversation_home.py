@@ -2,37 +2,36 @@
 from __future__ import annotations
 import html
 import re
+import math
+from .theme_tokens import PALETTE, TYPE_SIZES, RADII, MONOSPACE_FAMILY
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QTextBrowser
+from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QTextBrowser, QProgressBar
 
 
 def format_message_html(text: str) -> str:
-    """Format markdown message with bold, inline code, blocks, and clean line-height."""
+    """Render escaped message content using shared colors and type sizes."""
+    c = PALETTE
+    mono = html.escape(MONOSPACE_FAMILY, quote=True)
     escaped = html.escape(text)
-    # Code blocks ``` ... ```
-    def code_block_sub(m):
-        code = m.group(1).strip()
-        return f'<pre style="background:#0a0e1a; border:1px solid rgba(255,255,255,0.1); border-radius:8px; padding:10px 14px; font-family:Consolas,monospace; font-size:12.5px; color:#38bdf8; overflow-x:auto; margin:8px 0;"><code>{code}</code></pre>'
-    escaped = re.sub(r'```(?:[a-zA-Z0-9_-]+)?\n?(.*?)```', code_block_sub, escaped, flags=re.DOTALL)
-    # Inline code `code`
-    escaped = re.sub(r'`([^`]+)`', r'<code style="background:#111827; border:1px solid rgba(255,255,255,0.12); border-radius:4px; padding:1px 5px; font-family:Consolas,monospace; font-size:12px; color:#38bdf8;">\1</code>', escaped)
-    # Bold **text**
-    escaped = re.sub(r'\*\*([^*]+)\*\*', r'<strong style="color:#ffffff; font-weight:700;">\1</strong>', escaped)
-    # Italic *text*
-    escaped = re.sub(r'\*([^*]+)\*', r'<em style="color:#cbd5e1;">\1</em>', escaped)
-    
-    # Bullet lists vs paragraphs
-    lines = []
+    blocks = []
+    def block(match):
+        code = match.group(1).strip()
+        blocks.append(f'<pre style="background:{c["surface"]}; padding:12px; font-family:{mono}; font-size:{TYPE_SIZES["body"]}px; color:{c["accent"]};"><code>{code}</code></pre>')
+        return f'\x00{len(blocks)-1}\x00'
+    escaped = re.sub(r'```(?:[a-zA-Z0-9_-]+)?\n?(.*?)```', block, escaped, flags=re.DOTALL)
+    escaped = re.sub(r'`([^`]+)`', lambda m: f'<code style="background:{c["surface"]}; font-family:{mono}; color:{c["accent"]};">{m.group(1)}</code>', escaped)
+    escaped = re.sub(r'\*\*([^*]+)\*\*', lambda m: f'<strong>{m.group(1)}</strong>', escaped)
+    escaped = re.sub(r'\*([^*]+)\*', lambda m: f'<em>{m.group(1)}</em>', escaped)
+    parts = []
     for line in escaped.splitlines():
-        trimmed = line.strip()
-        if trimmed.startswith('- ') or trimmed.startswith('* '):
-            item = trimmed[2:]
-            lines.append(f'<li style="margin-left:16px; margin-bottom:3px; color:#f1f5f9;">{item}</li>')
-        elif trimmed:
-            lines.append(f'<p style="margin:0 0 6px 0; line-height:1.55;">{trimmed}</p>')
+        if re.fullmatch(r'\x00\d+\x00', line):
+            parts.append(blocks[int(line[1:-1])])
+        elif line.startswith(('- ', '* ')):
+            parts.append(f'<p style="margin:0 0 4px 16px;">\u2022 {line[2:]}</p>')
         else:
-            lines.append('<div style="height:6px;"></div>')
-    return ''.join(lines)
+            parts.append(f'<p style="margin:0 0 8px 0; line-height:1.55;">{line}</p>')
+    result = ''.join(parts)
+    return re.sub(r'\x00(\d+)\x00', lambda m: blocks[int(m.group(1))], result)
 
 
 def install(home) -> None:
@@ -46,8 +45,9 @@ def install(home) -> None:
     home._companion_view = False
 
     top = QHBoxLayout()
-    top.setContentsMargins(22, 10, 22, 0)
-    section = QLabel('ASHER')
+    top.setContentsMargins(24, 12, 24, 0)
+    section = QLabel('ASHER \u2022 Ready to help')
+    home.status_header = section
     section.setObjectName('homeSection')
     top.addWidget(section)
     top.addStretch()
@@ -65,11 +65,11 @@ def install(home) -> None:
 
     home.chat_panel = QWidget()
     box = QVBoxLayout(home.chat_panel)
-    box.setContentsMargins(28, 8, 28, 24)
+    box.setContentsMargins(24, 8, 24, 24)
     box.setSpacing(16)
-    home._chat_top_space = box.addStretch(3)
+    home._chat_top_space = box.addStretch(0)
     
-    home.welcome_title = QLabel('How can I help you today?')
+    home.welcome_title = QLabel('Speak a command or type below.')
     home.welcome_title.setObjectName('welcomeTitle')
     home.welcome_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
     box.addWidget(home.welcome_title)
@@ -84,7 +84,8 @@ def install(home) -> None:
     box.addWidget(home.chat_history, 5, Qt.AlignmentFlag.AlignHCenter)
 
     home.composer.setMaximumWidth(840)
-    home.composer.setMinimumWidth(420)
+    home.composer.setMinimumWidth(0)
+    home.input.setToolTip('Type a message and press Enter to send')
     home.input.setPlaceholderText('Ask Asher anything or type a command…')
     home.send_button.setText('↑')
     home.send_button.setAccessibleName('Send message')
@@ -92,15 +93,36 @@ def install(home) -> None:
     # The editor and its original returnPressed/clicked connections are reused.
     for label in home.composer.findChildren(QLabel):
         label.hide()
+    home.voice_bar = QWidget()
+    home.voice_bar.setObjectName('voiceActionBar')
+    voice_layout = QHBoxLayout(home.voice_bar)
+    voice_layout.setContentsMargins(16, 12, 16, 12)
+    voice_layout.setSpacing(16)
+    home.listen_button.setObjectName('voiceStart')
+    home.listen_button.setText('Talk to Asher')
+    voice_layout.addWidget(home.listen_button)
+    mic_column = QVBoxLayout()
+    home.mic_status = QLabel('Microphone off')
+    home.mic_status.setObjectName('micStatus')
+    home.mic_meter = QProgressBar()
+    home.mic_meter.setObjectName('micMeter')
+    home.mic_meter.setRange(0, 100)
+    home.mic_meter.setValue(0)
+    home.mic_meter.setTextVisible(False)
+    home.mic_meter.setAccessibleName('Microphone input level')
+    mic_column.addWidget(home.mic_status)
+    mic_column.addWidget(home.mic_meter)
+    voice_layout.addLayout(mic_column, 1)
+    box.addWidget(home.voice_bar, 0, Qt.AlignmentFlag.AlignHCenter)
     box.addWidget(home.composer, 0, Qt.AlignmentFlag.AlignHCenter)
 
     home.suggestions = QWidget()
     suggestions = QHBoxLayout(home.suggestions)
     suggestions.setContentsMargins(0, 0, 0, 0)
-    suggestions.setSpacing(10)
+    suggestions.setSpacing(8)
     for label, text in [('Explain a concept', 'Explain quantum computing in simple terms'),
                         ('Open an app', 'Open calculator'),
-                        ('Search the web', 'Search Google for latest AI advancements'),
+                        ('Search the web', 'Search Google for '),
                         ('Local memory', 'Remember that project review is on Friday')]:
         button = QPushButton(label)
         button.setObjectName('suggestion')
@@ -108,19 +130,12 @@ def install(home) -> None:
         suggestions.addWidget(button)
     box.addWidget(home.suggestions, 0, Qt.AlignmentFlag.AlignHCenter)
     
-    actions = QHBoxLayout()
-    actions.addStretch()
-    home.listen_button.setObjectName('voiceStart')
-    actions.addWidget(home.listen_button)
-    actions.addStretch()
-    box.addLayout(actions)
-    
     home.home_status = QLabel('')
     home.home_status.setObjectName('homeStatus')
     home.home_status.setAlignment(Qt.AlignmentFlag.AlignCenter)
     home.home_status.setWordWrap(True)
     box.addWidget(home.home_status)
-    box.addStretch(4)
+    box.addStretch(1)
     root.addWidget(home.chat_panel, 1)
     root.addWidget(home.scroll, 1)
 
@@ -148,20 +163,20 @@ def refresh_chat(home, turns) -> None:
     home.suggestions.setVisible(not active)
     home.chat_history.setVisible(active)
     layout = home.chat_panel.layout()
-    layout.setStretch(0, 0 if active else 3)
-    layout.setStretch(layout.count()-1, 0 if active else 4)
+    layout.setStretch(0, 0)
+    layout.setStretch(layout.count()-1, 0 if active else 1)
     parts = []
     for sender, message in signature:
         who = sender
         formatted_body = format_message_html(message)
         is_user = who.casefold() in {'you', 'user'}
-        badge_color = '#94a3b8' if is_user else '#38bdf8'
-        bg_color = 'rgba(255, 255, 255, 0.04)' if is_user else 'rgba(56, 189, 248, 0.07)'
-        border_color = 'rgba(255, 255, 255, 0.08)' if is_user else 'rgba(56, 189, 248, 0.22)'
+        badge_color = PALETTE['secondary'] if is_user else PALETTE['accent']
+        bg_color = PALETTE['elevated'] if is_user else PALETTE['surface']
+        border_color = PALETTE['elevated']
         parts.append(
-            f'<div style="margin:12px 0; padding:14px 18px; background:{bg_color}; border:1px solid {border_color}; border-radius:14px;">'
-            f'<p style="font-size:10px; font-weight:700; color:{badge_color}; margin:0 0 6px 0; letter-spacing:1px; text-transform:uppercase;">{html.escape(who)}</p>'
-            f'<div style="font-size:14px; color:#f8fafc; line-height:1.55;">{formatted_body}</div>'
+            f'<div style="margin:12px 0; padding:14px 18px; background:{bg_color}; border:1px solid {border_color}; border-radius:{RADII["card"]}px;">'
+            f'<p style="font-size:{TYPE_SIZES["metadata"]}px; font-weight:700; color:{badge_color}; margin:0 0 6px 0; letter-spacing:1px; text-transform:uppercase;">{html.escape(who)}</p>'
+            f'<div style="font-size:{TYPE_SIZES["body"]}px; color:{PALETTE["primary"]}; line-height:1.55;">{formatted_body}</div>'
             f'</div>'
         )
     bar = home.chat_history.verticalScrollBar()
@@ -175,3 +190,21 @@ def resize_columns(home) -> None:
     width = max(320, min(840, home.width() - 96))
     home.composer.setFixedWidth(width)
     home.chat_history.setFixedWidth(width)
+    home.voice_bar.setFixedWidth(width)
+
+
+def refresh_voice(home, status) -> None:
+    """Present real controller activity; never animate a fabricated input level."""
+    stopped = bool(status.emergency_stopped)
+    active = bool(status.microphone_active) and not stopped
+    state = status.state.value.replace('_', ' ')
+    label = 'Stopped' if stopped else ('Ready to help' if state in {'idle', 'standby', 'ready'} else state.capitalize())
+    home.status_header.setText(f'ASHER \u2022 {label}')
+    home.mic_status.setText('Microphone stopped' if stopped else 'Microphone active' if active else 'Microphone off')
+    try:
+        level = float(getattr(status, 'microphone_level', 0.0)) if active else 0.0
+    except (TypeError, ValueError):
+        level = 0.0
+    level = max(0.0, min(1.0, level)) if math.isfinite(level) else 0.0
+    home.mic_meter.setValue(round(level * 100))
+    home.mic_meter.setAccessibleDescription(f'Microphone input {round(level * 100)} percent')

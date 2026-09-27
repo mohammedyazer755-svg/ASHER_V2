@@ -47,34 +47,37 @@
 </aside>
 <main>
  <header class="topbar">
-  <div class="topbar-left"><button id="expand" class="icon-button" aria-label="Expand sidebar" hidden><svg><use href="#i-menu"/></svg></button><span class="page-label">Chat</span><span class="divider"></span><span class="status"><span class="status-dot"></span><span id="state-label">Connecting</span></span></div>
+  <div class="topbar-left"><button id="expand" class="icon-button" aria-label="Expand sidebar" hidden><svg><use href="#i-menu"/></svg></button><span class="page-label">ASHER</span><span class="divider"></span><span class="status"><span class="status-dot"></span><span id="state-label">Connecting</span></span></div>
   <div class="topbar-right"><button id="reset" class="text-button" hidden>Reset stop</button><button id="reauth" class="text-button" hidden>Verify session</button><button id="stop" class="stop-button" title="Stop voice and actions · Ctrl+Shift+Space"><svg><use href="#i-stop"/></svg><span>Emergency stop</span></button></div>
  </header>
  <section class="chat-stage" id="chat-stage" aria-label="Conversation">
   <div class="welcome" id="welcome">
-   <div class="welcome-mark"><svg><use href="#i-mark"/></svg></div>
-   <p class="eyebrow">A little room to think.</p>
-   <h1>What can we do today?</h1>
-   <p class="welcome-description">Ask a question, get something done, or just talk.</p>
+   <h1>ASHER &#8226; Ready to help</h1>
+   <p class="welcome-description">Speak a command or type below.</p>
   </div>
   <div id="messages" class="messages" role="log" aria-label="Messages" aria-live="polite" aria-relevant="additions"></div>
   <button id="jump" class="jump" hidden>Latest message ↓</button>
   <div class="compose-area">
    <div id="notice" class="notice" role="status" hidden><span id="notice-text"></span><button id="notice-action" hidden>Review</button></div>
+   <div class="voice-action-bar">
+    <button id="voice" class="voice-button" type="button" disabled><svg><use href="#i-mic"/></svg><span id="voice-label">Talk to Asher</span></button>
+    <div class="mic-readout"><span id="mic-state">Microphone off</span><div id="mic-meter" class="vu-meter" role="meter" aria-label="Microphone input level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="mic-level" class="vu-level"></span></div></div>
+   </div>
    <form id="composer" class="composer">
     <label class="sr-only" for="message">Message Asher</label>
     <textarea id="message" rows="2" maxlength="12000" placeholder="Ask Asher anything…" spellcheck="true" disabled></textarea>
-    <div class="compose-actions"><button id="voice" class="voice-button" type="button" disabled><svg><use href="#i-mic"/></svg><span id="voice-label">Start voice</span></button><div class="send-controls"><span class="enter-hint">Enter to send</span><button id="send" type="submit" class="send-button" aria-label="Send message" disabled><svg><use href="#i-arrow"/></svg></button></div></div>
+    <div class="compose-actions"><div class="send-controls"><span class="enter-hint">Enter to send &#183; Shift+Enter for a new line</span><button id="send" type="submit" class="send-button" aria-label="Send message" disabled><svg><use href="#i-arrow"/></svg></button></div></div>
    </form>
    <div class="suggestions" id="suggestions">
     <button data-prompt="Explain machine learning in simple terms"><svg><use href="#i-sun"/></svg><span>Explain a concept</span></button>
-    <button data-prompt="Open calculator"><svg><use href="#i-app"/></svg><span>Open calculator</span></button>
+    <button data-prompt="Open calculator"><svg><use href="#i-app"/></svg><span>Open an app</span></button>
     <button data-prompt="Search Google for "><svg><use href="#i-search"/></svg><span>Search the web</span></button>
+    <button data-prompt="Remember that project review is on Friday"><svg><use href="#i-memory"/></svg><span>Local memory</span></button>
    </div>
    <p class="composer-footnote" id="voice-hint">Connecting to your local assistant…</p>
   </div>
  </section>
- <footer class="footer"><span>Made for your everyday.</span><button data-page="Permissions">You’re in control <svg><use href="#i-chevron"/></svg></button></footer>
+ <footer class="footer"><span>Private Windows voice assistant</span><button data-page="Permissions">You’re in control <svg><use href="#i-chevron"/></svg></button></footer>
 </main>
 </div>
 </body></html>

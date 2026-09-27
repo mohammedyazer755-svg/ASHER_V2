@@ -6,6 +6,8 @@ The bridge exposes only the same user operations as the native desktop buttons.
 from __future__ import annotations
 import json
 import os
+import math
+from .theme_tokens import PALETTE, web_tokens
 from pathlib import Path
 
 from .web_orb_widget import WEBENGINE_AVAILABLE
@@ -116,7 +118,7 @@ if WEBENGINE_AVAILABLE:
             self.interceptor = AssetInterceptor(self.profile)
             self.profile.setUrlRequestInterceptor(self.interceptor)
             self.page = LocalPage(self.profile, self.view)
-            self.page.setBackgroundColor(QColor('#080b11'))
+            self.page.setBackgroundColor(QColor(PALETTE['canvas']))
             self.view.setPage(self.page)
             settings = self.page.settings()
             settings.setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessRemoteUrls, False)
@@ -176,7 +178,10 @@ if WEBENGINE_AVAILABLE:
                 return
             try:
                 status = status or self.window.controller.status()
+                level = float(getattr(status, 'microphone_level', 0.0)) if status.microphone_active and not status.emergency_stopped else 0.0
+                level = max(0.0, min(1.0, level)) if math.isfinite(level) else 0.0
                 data = {
+                    'designTokens': web_tokens(), 'microphoneLevel': level,
                     'state': status.state.value, 'message': status.message,
                     'stopped': bool(status.emergency_stopped), 'microphone': bool(status.microphone_active),
                     'offline': bool(status.offline), 'apiConfigured': bool(status.api_configured),

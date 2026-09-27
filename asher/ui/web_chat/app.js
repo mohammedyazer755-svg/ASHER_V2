@@ -62,13 +62,18 @@
  }
  function update(raw) {
   try { snapshot=JSON.parse(raw); } catch (_) { notice('Could not read assistant status.',true);return; }
+  Object.entries(snapshot.designTokens || {}).forEach(([key,value]) => document.documentElement.style.setProperty(key,value));
+  const level = snapshot.microphone && !snapshot.stopped && Number.isFinite(snapshot.microphoneLevel) ? Math.max(0,Math.min(1,snapshot.microphoneLevel)) : 0;
+  $('mic-level').style.transform = `scaleX(${level})`;
+  $('mic-meter').setAttribute('aria-valuenow',String(Math.round(level*100)));
+  $('mic-state').textContent = snapshot.stopped ? 'Microphone stopped' : snapshot.microphone ? 'Microphone active' : 'Microphone off';
   document.body.classList.toggle('stopped',snapshot.stopped);
   document.body.classList.toggle('mic-active',snapshot.microphone);
-  $('state-label').textContent=snapshot.stopped?'Stopped':snapshot.state.replaceAll('_',' ').replace(/^./,c=>c.toUpperCase());
+  $('state-label').textContent=snapshot.stopped?'Stopped':(['idle','standby','ready'].includes(snapshot.state)?'Ready to help':snapshot.state.replaceAll('_',' ').replace(/^./,c=>c.toUpperCase()));
   $('state-label').title=snapshot.message;
   $('mode-name').textContent=snapshot.apiConfigured?'API configured':snapshot.offline?'Offline voice mode':'Local first';
   $('mode-detail').textContent=snapshot.apiConfigured?'Configured API requests are enabled':snapshot.offline?'Speech provider is offline-only':'Voice and memory stay on this device';
-  $('voice-label').textContent=snapshot.microphone?'Stop voice':'Start voice';
+  $('voice-label').textContent=snapshot.microphone?'Stop listening':'Talk to Asher';
   $('voice').setAttribute('aria-pressed',String(snapshot.microphone));
   $('voice-hint').textContent=snapshot.stopped?'Emergency stop is active. Reset it to continue.':snapshot.microphone?'Listening. Say “Hey Asher” to begin.':'Turn on voice when you’re ready to talk.';
   $('reset').hidden=!snapshot.stopped; $('reauth').hidden=snapshot.sessionActive;
