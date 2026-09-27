@@ -133,6 +133,27 @@ def _normalize_local_no_tool_response(payload: Any) -> Any:
     return normalized
 
 
+def _ensure_local_ollama_started(base_url: str) -> bool:
+    import shutil
+    import subprocess
+    from pathlib import Path
+    host = (urlparse(base_url).hostname or "").casefold().strip("[]")
+    if host not in {"localhost", "127.0.0.1", "::1"}:
+        return False
+    binary = shutil.which("ollama")
+    installed = Path(os.getenv("LOCALAPPDATA", ".")) / "Programs/Ollama/ollama.exe"
+    if binary is None and installed.is_file():
+        binary = str(installed)
+    if binary is None:
+        return False
+    try:
+        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        subprocess.Popen([binary, "serve"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=flags)
+        return True
+    except Exception:
+        return False
+
+
 class OllamaProvider:
     name = "ollama"
 
@@ -171,24 +192,38 @@ class OllamaProvider:
             headers={"Content-Type": "application/json"},
             method="POST",
         )
-        try:
-            with urllib.request.urlopen(request, timeout=self.timeout) as response:
-                payload = json.loads(response.read().decode("utf-8"))
-            content = payload.get("message", {}).get("content", "")
-            if not content:
-                raise ProviderError("Ollama returned no message content")
-            parsed = _normalize_local_no_tool_response(json.loads(content))
-            return validate_plan_payload(parsed, registry, provider=self.name, offline=True)
-        except ProviderError:
-            raise
-        except urllib.error.HTTPError as error:
-            if error.code == 404:
-                raise ProviderError(f"Ollama model '{self.model}' or endpoint not found; run SETUP_BRAIN.cmd") from error
-            raise ProviderError(f"Ollama HTTP {error.code}; run SETUP_BRAIN.cmd to test model compatibility") from error
-        except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError, KeyError, TypeError, ValueError) as error:
-            raise ProviderError(f"Ollama planner unavailable: {type(error).__name__}") from error
-        except Exception as error:
-            raise ProviderError(f"Ollama planner failed: {type(error).__name__}") from error
+        for attempt in range(2):
+            try:
+                with urllib.request.urlopen(request, timeout=self.timeout) as response:
+                    payload = json.loads(response.read().decode("utf-8"))
+                content = payload.get("message", {}).get("content", "")
+                if not content:
+                    raise ProviderError("Ollama returned no message content")
+                parsed = _normalize_local_no_tool_response(json.loads(content))
+                return validate_plan_payload(parsed, registry, provider=self.name, offline=True)
+            except ProviderError:
+                raise
+            except urllib.error.HTTPError as error:
+                if error.code == 404:
+                    raise ProviderError(f"Ollama model '{self.model}' or endpoint not found; run SETUP_BRAIN.cmd") from error
+                raise ProviderError(f"Ollama HTTP {error.code}; run SETUP_BRAIN.cmd to test model compatibility") from error
+            except (urllib.error.URLError, ConnectionError, TimeoutError, OSError) as error:
+                if attempt == 0 and self.offline and _ensure_local_ollama_started(self.base_url):
+                    import time
+                    for _ in range(10):
+                        time.sleep(0.3)
+                        try:
+                            with urllib.request.urlopen(f"{self.base_url}/api/tags", timeout=1):
+                                break
+                        except Exception:
+                            continue
+                    continue
+                raise ProviderError(f"Ollama planner unavailable: {type(error).__name__}") from error
+            except (json.JSONDecodeError, KeyError, TypeError, ValueError) as error:
+                raise ProviderError(f"Ollama planner unavailable: {type(error).__name__}") from error
+            except Exception as error:
+                raise ProviderError(f"Ollama planner failed: {type(error).__name__}") from error
+        raise ProviderError("Ollama planner unavailable after retry")
 
 
 @dataclass

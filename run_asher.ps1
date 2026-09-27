@@ -20,3 +20,5 @@ if ($RuntimeDir) { $arguments += @('--runtime-dir', $RuntimeDir) }
 Write-Host ("Launching ASHER in {0} mode (live={1}). Use the local emergency stop for active sessions." -f $Mode, $Live) -ForegroundColor Cyan
 & $VenvPython @arguments
 exit $LASTEXITCODE
+
+
