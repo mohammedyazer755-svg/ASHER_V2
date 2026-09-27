@@ -131,6 +131,7 @@ class HomeCompanionTests(unittest.TestCase):
             self.assertFalse(host._timer.isActive())
 
             window.show()
+            window.home.set_companion_view(True)
             if _APP:
                 _APP.processEvents()
             self.assertTrue(host._active)
@@ -158,6 +159,7 @@ class HomeCompanionTests(unittest.TestCase):
         try:
             host = window.home.companion_host
             window.show()
+            window.home.set_companion_view(True)
             if _APP:
                 _APP.processEvents()
             self.assertTrue(host._active)
@@ -244,8 +246,8 @@ class HomeCompanionTests(unittest.TestCase):
         finally:
             window.close()
 
-    def test_12_shelved_3d_scene_stays_local_transparent_and_dormant(self) -> None:
-        self.assertFalse(HOME_COMPANION_EXPERIMENTAL_3D_ENABLED)
+    def test_12_enabled_3d_scene_stays_local_and_transparent(self) -> None:
+        self.assertTrue(HOME_COMPANION_EXPERIMENTAL_3D_ENABLED)
         scene_js = Path(__file__).resolve().parent.parent / "asher" / "ui" / "home_companion" / "companion_scene.js"
         self.assertTrue(scene_js.is_file())
         text = scene_js.read_text(encoding="utf-8")
@@ -272,17 +274,18 @@ class HomeCompanionTests(unittest.TestCase):
         self.assertTrue(MaleCompanion.texture_path.is_file())
         self.assertTrue(FemaleCompanion.texture_path.is_file())
 
-    def test_14_production_diagnostics_keep_experimental_webengine_dormant(self) -> None:
+    def test_14_3d_starts_on_demand_with_truthful_diagnostics(self) -> None:
         host = HomeCompanionHost()
         try:
             diag = host.diagnostics()
             self.assertEqual(diag["status"], "STATIC FALLBACK ACTIVE")
             self.assertEqual(diag["mode"], "STATIC FALLBACK MODE")
-            self.assertFalse(diag["experimental_3d_enabled"])
-            self.assertFalse(host._web_supported)
-            self.assertFalse(host.prewarm())
-            self.assertIsNone(host._view)
-            self.assertIsNone(host._page)
+            self.assertTrue(diag["experimental_3d_enabled"])
+            self.assertIsNone(host._view)  # lazy until prewarm/show
+            host.prewarm()
+            if host._web_supported:
+                self.assertIsNotNone(host._view)
+                self.assertIsNotNone(host._page)
             self.assertIn("vrm_assets", diag)
             self.assertIn("male", diag["vrm_assets"])
             self.assertIn("female", diag["vrm_assets"])

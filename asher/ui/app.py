@@ -40,6 +40,10 @@ create_window = create_application
 def run(argv: Sequence[str] | None = None, *, controller: Any | None = None) -> int:
     app, window = create_application(argv, controller=controller)
     window.show()
+    from PySide6.QtCore import QTimer
+    prepare = getattr(controller, "prepare_voice_background", None)
+    if callable(prepare):
+        QTimer.singleShot(0, prepare)
     return int(app.exec())
 
 

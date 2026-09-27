@@ -7,6 +7,7 @@ loads the OpenAI SDK, contacts a network service, or starts a worker thread.
 from __future__ import annotations
 
 import os
+import re
 import tempfile
 import threading
 import time
@@ -263,6 +264,8 @@ class TTSManager:
         self._handles: set[SpeechHandle] = set()
         self._closed = False
         self._executor: ThreadPoolExecutor | None = None
+        from asher.voice.playback import PlaybackMeter
+        self.playback = PlaybackMeter()
 
     @property
     def selected_profile(self) -> VoiceProfile:
@@ -357,6 +360,7 @@ class TTSManager:
     def stop(self) -> int:
         """Cancel active and queued speech and interrupt the active provider."""
 
+        self.playback.reset()
         with self._lock:
             handles = tuple(self._handles)
             active = self._active
@@ -406,6 +410,8 @@ class TTSManager:
             if handle.stop_event.is_set():
                 return
             try:
+                if hasattr(provider, "set_playback_meter"):
+                    provider.set_playback_meter(self.playback)
                 provider.speak(text, profile, handle.stop_event)
             except Exception as caught:
                 fallback_name = self._fallback_profile
@@ -423,11 +429,15 @@ class TTSManager:
                     self._active = (handle, fallback_provider)
                 if handle.stop_event.is_set():
                     return
+                self.playback.reset()
+                if hasattr(fallback_provider, "set_playback_meter"):
+                    fallback_provider.set_playback_meter(self.playback)
                 fallback_provider.speak(text, fallback_profile, handle.stop_event)
                 effective_profile = fallback_profile
         except Exception as caught:
             error = redact_text(f"{type(caught).__name__}: {caught}")
         finally:
+            self.playback.reset()
             cancelled = handle.stop_event.is_set()
             result = SpeechResult(
                 utterance_id=handle.utterance_id,
@@ -452,6 +462,10 @@ class SapiSpeechProvider:
         self._engine_factory = engine_factory
         self._lock = threading.RLock()
         self._engine: Any | None = None
+        self._playback_meter = None
+
+    def set_playback_meter(self, meter: Any) -> None:
+        self._playback_meter = meter
 
     def _create_engine(self) -> Any:
         if self._engine_factory is not None:
@@ -482,7 +496,7 @@ class SapiSpeechProvider:
                 metadata = " ".join(
                     str(getattr(voice, field, "")) for field in ("gender", "name", "id")
                 ).lower()
-                if hint in metadata:
+                if re.search(r"\b" + re.escape(hint) + r"\b", metadata):
                     return str(getattr(voice, "id", None) or getattr(voice, "name", ""))
         fallback_index = 1 if profile.gender_hint == "female" and len(voices) > 1 else 0
         return str(
@@ -501,7 +515,14 @@ class SapiSpeechProvider:
         engine = self._create_engine()
         with self._lock:
             self._engine = engine
+        connections = []
         try:
+            if self._playback_meter is not None and callable(getattr(engine, "connect", None)):
+                def word_started(name, location, length):
+                    if not stop_event.is_set():
+                        self._playback_meter.word(text[location:location + length], profile.speed)
+                connections.append(engine.connect("started-word", word_started))
+                connections.append(engine.connect("finished-utterance", lambda *args: self._playback_meter.reset()))
             engine.setProperty("rate", round(180 * profile.speed))
             engine.setProperty("volume", profile.volume)
             voice_id = self._select_voice(engine, profile)
@@ -512,6 +533,13 @@ class SapiSpeechProvider:
             engine.say(text)
             engine.runAndWait()
         finally:
+            if self._playback_meter is not None:
+                self._playback_meter.reset()
+            for connection in connections:
+                try:
+                    engine.disconnect(connection)
+                except Exception:
+                    pass
             try:
                 engine.stop()
             finally:
@@ -565,6 +593,10 @@ class OpenAISpeechProvider:
         self._api_key = api_key
         self.model = model
         self._player = player or _WindowsWavePlayer()
+        self._playback_meter = None
+
+    def set_playback_meter(self, meter: Any) -> None:
+        self._playback_meter = meter
 
     @property
     def disclosure(self) -> str:
@@ -627,7 +659,13 @@ class OpenAISpeechProvider:
                 else:
                     raise TTSError("OpenAI speech response cannot be written to a file")
             if not stop_event.is_set():
-                self._player.play_file(output_path, stop_event)
+                if self._playback_meter is not None:
+                    self._playback_meter.start_wav(output_path)
+                try:
+                    self._player.play_file(output_path, stop_event)
+                finally:
+                    if self._playback_meter is not None:
+                        self._playback_meter.reset()
         finally:
             try:
                 output_path.unlink(missing_ok=True)

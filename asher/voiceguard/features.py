@@ -201,11 +201,16 @@ class SpeechBrainECAPAAdapter:
             return self._classifier
         try:
             speaker_module = importlib.import_module("speechbrain.inference.speaker")
+            fetching_module = importlib.import_module("speechbrain.utils.fetching")
         except (ImportError, OSError) as exc:
             raise MLDependencyError(
                 "SpeechBrain ECAPA embeddings require optional 'speechbrain' and 'torch' dependencies"
             ) from exc
-        kwargs: dict[str, Any] = {"source": self.source, "run_opts": {"device": self.device}}
+        kwargs: dict[str, Any] = {
+            "source": self.source,
+            "run_opts": {"device": self.device},
+            "local_strategy": fetching_module.LocalStrategy.COPY_SKIP_CACHE,
+        }
         if self.savedir is not None:
             kwargs["savedir"] = str(self.savedir)
         try:

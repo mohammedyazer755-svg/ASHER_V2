@@ -316,6 +316,17 @@ class FileVoiceGuardVerifier:
         try:
             _write_wav(path, pcm16, sample_rate)
             result = candidate.verify_wav(path, self.extractor)
+
+            print(
+                "[voiceguard_debug] "
+                f"predicted={result.predicted_label!r} "
+                f"score={result.score:.6f} "
+                f"threshold={getattr(candidate, 'threshold', 0.0):.6f} "
+                f"accepted={result.accepted} "
+                f"reason={result.reason!r}",
+                flush=True,
+            )
+
             if (
                 not self._model_matches_expected_content(candidate)
                 or not self._binding_is_current()
@@ -338,6 +349,8 @@ def load_active_voiceguard_verifier(controller: CompanionController) -> FileVoic
     session. The model's authorized labels must be active user IDs in the
     current SQLite user store.
     """
+    if os.getenv("ASHER_SHARED_VOICE", "0") == "1":
+        return None
 
     root = (controller.config.runtime.root / "voiceguard").resolve()
     registry_path = root / "enrollment_registry.json"
@@ -363,7 +376,10 @@ def load_active_voiceguard_verifier(controller: CompanionController) -> FileVoic
         if not model_path.is_file():
             return None
 
-        from asher.voiceguard.features import StatisticalFeatureExtractor
+        from asher.voiceguard.features import (
+            SpeechBrainECAPAAdapter,
+            StatisticalFeatureExtractor,
+        )
         from asher.voiceguard.enrollment import EnrollmentManager
         from asher.voiceguard.model import (
             CalibratedVoiceGuardModel,
@@ -412,8 +428,22 @@ def load_active_voiceguard_verifier(controller: CompanionController) -> FileVoic
             or not authorized.issubset(active_voice_enrollments)
         ):
             return None
-        extractor = StatisticalFeatureExtractor()
-        if extractor.metadata.extractor_id != model.extractor_metadata.extractor_id:
+        expected_extractor_id = model.extractor_metadata.extractor_id
+
+        if expected_extractor_id.startswith("speechbrain.ecapa:"):
+            source = model.extractor_metadata.source
+            if not isinstance(source, str) or not source.strip():
+                return None
+
+            extractor = SpeechBrainECAPAAdapter(
+                source=source,
+                device="cuda:0",
+                savedir=root / "pretrained" / "ecapa-voxceleb",
+            )
+        else:
+            extractor = StatisticalFeatureExtractor()
+
+        if extractor.metadata.extractor_id != expected_extractor_id:
             return None
         return FileVoiceGuardVerifier(
             model_path,
@@ -770,6 +800,15 @@ class VoiceRuntime:
         self._wake_fallback_announced = False
         self._wake_turn_vad = WAKE_TURN_VAD
         self._command_turn_vad = COMMAND_TURN_VAD
+        from asher.voice.telemetry import LatencyTracker
+        self.latency = LatencyTracker()
+        self._streaming_wake = None
+        silence = os.getenv("ASHER_WAKE_SILENCE_MS", "550")
+        try:
+            from dataclasses import replace
+            self._wake_turn_vad = replace(WAKE_TURN_VAD, end_silence_ms=max(250, min(1000, int(silence))))
+        except ValueError:
+            pass
 
     @property
     def microphone_level(self) -> float:
@@ -815,6 +854,8 @@ class VoiceRuntime:
     def run_forever(self) -> None:
         """Run until stop or KeyboardInterrupt; all hardware is opened here."""
         try:
+            self._prepare_voice()
+            self._stop.raise_if_cancelled()
             frames = self.backend.frames(self._stop)
             active_session = None
             active_until = 0.0
@@ -831,11 +872,20 @@ class VoiceRuntime:
                     self._transition(AssistantState.LISTENING, "Listening for your command")
                     self._emit("listening", "Listening for your command")
 
-                turn = self._capture_trigger(
-                    frames,
-                    deadline=active_until if active else None,
-                    vad_config=self._command_turn_vad if active else self._wake_turn_vad,
-                )
+                if not active and self._streaming_wake is not None:
+                    turn = self._capture_streaming_wake(frames)
+                    if turn is not None:
+                        self._accept_wake("Hey Asher detected by streaming WakeNet", confidence=self._streaming_wake.last_score)
+                        active_session = self._authenticate_speaker(turn)
+                        active_until = self._clock() + self.active_window_seconds
+                        self._emit("listening", "Listening for your command")
+                    continue
+                with self.latency.measure("capture"):
+                    turn = self._capture_trigger(
+                        frames,
+                        deadline=active_until if active else None,
+                        vad_config=self._command_turn_vad if active else self._wake_turn_vad,
+                    )
                 if turn is None:
                     if active and not self._stop.cancelled:
                         active_session = None
@@ -1002,6 +1052,64 @@ class VoiceRuntime:
         finally:
             self._reset_microphone_level()
 
+    def _prepare_voice(self) -> None:
+        # Model loading happens in the runtime worker, before standby is announced.
+        if os.getenv("ASHER_PRELOAD_VOICE", "1") == "1":
+            load = getattr(self.transcriber, "load", None)
+            if callable(load):
+                self._emit("loading", "Preparing local speech recognition…")
+                with self.latency.measure("model_load"):
+                    load()
+            extractor = None if os.getenv("ASHER_SHARED_VOICE", "0") == "1" else getattr(self.voiceguard, "extractor", None)
+            warm = getattr(extractor, "_load", None)
+            if callable(warm):
+                self._emit("loading", "Preparing speaker verification…")
+                try:
+                    with self.latency.measure("speaker_model_load"):
+                        warm()
+                except Exception:
+                    self._emit("guest", "Speaker model unavailable; private access stays locked")
+        path = os.getenv("ASHER_WAKENET_MANIFEST", "").strip()
+        if path:
+            # Never bypass a stale/corrupt legacy wake binding.
+            binding = self._wake_word_binding_override or load_active_wake_word_binding(self.controller)
+            allowed, _, _ = binding.verify(b"", 16000) if not binding.active_artifact else (False, None, "")
+            if allowed:
+                try:
+                    from asher.voice.streaming_wake import StreamingWakeNet
+                    self._streaming_wake = StreamingWakeNet(path)
+                    self._emit("wake_model", "Validated streaming WakeNet loaded")
+                except Exception as error:
+                    self._emit("wake_model_unavailable", f"Streaming model unavailable ({type(error).__name__}); retaining transcript fallback")
+
+    def _capture_streaming_wake(self, frames):
+        from asher.voice.capture import CapturedTurn
+        detector = self._streaming_wake
+        detector.reset()
+        try:
+            for frame in frames:
+                self._stop.raise_if_cancelled()
+                self._observe_microphone_frame(frame.pcm16, speech_detected=True)
+                if self._tts_is_speaking():
+                    detector.reset()
+                    continue
+                with self.latency.measure("wake_inference"):
+                    detected = detector.feed(frame.pcm16, frame.sample_rate)
+                if detected:
+                    binding = self._wake_word_binding_override or load_active_wake_word_binding(self.controller)
+                    allowed, _, _ = binding.verify(b"", 16000) if not binding.active_artifact else (False, None, "")
+                    if not allowed:
+                        raise ValueError("Legacy wake binding changed; reject streaming activation")
+                    pcm = detector.audio
+                    return CapturedTurn(pcm, 16000, len(pcm)//640, True, False)
+            self.stop()
+        except CancelledError:
+            raise
+        except Exception as error:
+            self._streaming_wake = None
+            self._emit("wake_model_unavailable", f"Streaming model stopped ({type(error).__name__}); retaining transcript fallback")
+        return None
+
     def _transcribe_turn(self, turn: Any):
         """Transcribe one captured turn without retaining its temporary WAV."""
 
@@ -1014,11 +1122,12 @@ class VoiceRuntime:
             self._transition(AssistantState.TRANSCRIBING, "Understanding speech")
             self._emit("transcribing", "Understanding speech")
             _write_wav(turn_path, turn.pcm16, turn.sample_rate)
-            return self.pipeline.process(
-                turn_path,
-                allow_remote_fallback=self.cloud_transcriber is not None,
-                cancellation=self._stop,
-            )
+            with self.latency.measure("transcription"):
+                return self.pipeline.process(
+                    turn_path,
+                    allow_remote_fallback=self.cloud_transcriber is not None,
+                    cancellation=self._stop,
+                )
         finally:
             turn_path.unlink(missing_ok=True)
 
@@ -1069,6 +1178,11 @@ class VoiceRuntime:
     ) -> Any:
         """Authenticate only after wake acceptance; wake is not authorization."""
 
+        if os.getenv("ASHER_SHARED_VOICE", "0") == "1":
+            session = self.controller.create_shared_voice_session()
+            self._transition(AssistantState.LISTENING, "Shared microphone: ready for your command")
+            self._emit("shared_voice", "Shared microphone enabled; speaker identity is not checked", transcript)
+            return session
         self._transition(AssistantState.AUTHENTICATING, "Verifying speaker")
         self._emit("authenticating", "Verifying speaker", transcript)
         owner_id = None
@@ -1076,10 +1190,11 @@ class VoiceRuntime:
         reason = "VoiceGuard not enrolled; guest session"
         if self.voiceguard is not None:
             try:
-                owner_id, score, reason = self.voiceguard.authenticate(
-                    turn.pcm16,
-                    turn.sample_rate,
-                )
+                with self.latency.measure("speaker_verification"):
+                    owner_id, score, reason = self.voiceguard.authenticate(
+                        turn.pcm16,
+                        turn.sample_rate,
+                    )
             except Exception as exc:
                 owner_id = None
                 score = 0.0
@@ -1174,9 +1289,9 @@ class VoiceRuntime:
                 continue
 
 
-            # A detected user turn is a barge-in signal. Providers are
-            # interruptible; stopping here keeps speech from blocking the next
-            # command or an emergency request.
+            # Capture resumes after playback/echo cooldown. Stop any queued
+            # speech before accepting the new command. Voice barge-in requires
+            # echo cancellation; the desktop emergency shortcut stays available.
             try:
                 self.tts.stop()
             except Exception:

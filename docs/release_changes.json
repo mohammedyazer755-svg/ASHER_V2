@@ -1,0 +1,210 @@
+{
+  "release": "2026-09-17",
+  "changes": [
+    {
+      "path": ".env.example",
+      "change": "modified",
+      "sha256": "a8dec286396155123f43752309e9bc42cde650475b49db08996860ed58be12b3"
+    },
+    {
+      "path": "README.md",
+      "change": "modified",
+      "sha256": "bbf7796744cf51c47b28216dd46cf729f69aa520757556b2c99e35b32d56d873"
+    },
+    {
+      "path": "START_ASHER.cmd",
+      "change": "added",
+      "sha256": "4ede1d40b520c3405eefe1d128579f0e204892dce8634051a3020c50c197446b"
+    },
+    {
+      "path": "START_ASHER_LIVE.cmd",
+      "change": "added",
+      "sha256": "664f6da8980658c1742c808f096d0c85403cdfd4e8ed50b4c71929c3c70e5cd9"
+    },
+    {
+      "path": "START_HERE.md",
+      "change": "added",
+      "sha256": "59102d2dab0753837660b0e8753b99d4a5ef075a01338fe6cf706beb3af620b0"
+    },
+    {
+      "path": "asher/agent/controller.py",
+      "change": "modified",
+      "sha256": "e87d812dd4c45786283b62cb26a2c444970293f8f62e21db53fef1a34753aedb"
+    },
+    {
+      "path": "asher/brain/deterministic.py",
+      "change": "modified",
+      "sha256": "ac823bc338145fc3a19a080cb366e60dc70f3bd993ad35e5040256d5f3cc703c"
+    },
+    {
+      "path": "asher/brain/providers.py",
+      "change": "modified",
+      "sha256": "e7da10b296263bb053f785b848517958a71126aa5700724b17a898a40a67a23a"
+    },
+    {
+      "path": "asher/tools/system.py",
+      "change": "modified",
+      "sha256": "86bc9b46c36474b80d40f59a9b94e64cba71025af7474e2a059e2e80bb95c78f"
+    },
+    {
+      "path": "asher/ui/companion_adapter.py",
+      "change": "modified",
+      "sha256": "1c753583376d21de5d94d74e53cd41a6dd854e868e99a2aa9b2a3ea89267d996"
+    },
+    {
+      "path": "asher/ui/controller.py",
+      "change": "modified",
+      "sha256": "e63de58618089627ea1cfb5ab1f921a87d8343fdd32b44dc9466e1c483977925"
+    },
+    {
+      "path": "asher/ui/home_companion/THIRD_PARTY_NOTICES.md",
+      "change": "added",
+      "sha256": "0f7b578d12b144a8eebd81e0cd6fa8b6b7ae8687a2c85b5a773c86bc63afd2e1"
+    },
+    {
+      "path": "asher/ui/home_companion/bridge.js",
+      "change": "modified",
+      "sha256": "f8e101bb09bb068b2b5f04b3b2b41d88570244bdd5fadd476f92480013c47dcf"
+    },
+    {
+      "path": "asher/ui/home_companion/companion_scene.js",
+      "change": "modified",
+      "sha256": "995a1c4bcab643e5f179805efa70d2262dbcc70b7ec4ef604102465f793c62e8"
+    },
+    {
+      "path": "asher/ui/home_companion/procedural_character.js",
+      "change": "added",
+      "sha256": "f82d37754bf304cc64ed3398043a3669047c033e80eb25c446f0923bdf1eeff6"
+    },
+    {
+      "path": "asher/ui/home_companion/vendor/three/addons/utils/BufferGeometryUtils.js",
+      "change": "added",
+      "sha256": "5c552223a9309883743b80538d6e9cdb45e3227f30d3ec56fb2c39b46e78d595"
+    },
+    {
+      "path": "asher/ui/home_companion/vendor/three/addons/utils/SkeletonUtils.js",
+      "change": "added",
+      "sha256": "b1632a703206c3d830de9fcbe515696770d04b71a15ee6b50afa6d2c3298c86f"
+    },
+    {
+      "path": "asher/ui/home_companion/vendor/three-vrm/LICENSE",
+      "change": "added",
+      "sha256": "279ec82987aec7e72ecb9850bb704a87e352d577bc7581454c30f3551a88ea92"
+    },
+    {
+      "path": "asher/ui/home_companion_widget.py",
+      "change": "modified",
+      "sha256": "28daeb5918b649ef52a26135b8c2bee82975eae1582070c3c993c498761e77cd"
+    },
+    {
+      "path": "asher/ui/release_theme.py",
+      "change": "added",
+      "sha256": "a4bf99ff01caa56353b028fdf49eb45070e364785d3f96c4253fec1fdfd0b4ae"
+    },
+    {
+      "path": "asher/ui/web_orb/assets/hand_landmarker.task",
+      "change": "modified",
+      "sha256": "5ddfd31dca6c3865ee2107a419931776bf3f7331d326ce0599ef71e60b562e7f"
+    },
+    {
+      "path": "asher/ui/window.py",
+      "change": "modified",
+      "sha256": "b248105a2641e60cf2d2117ed9f99eac6324b847dad8d2a9b0bc4577173425fe"
+    },
+    {
+      "path": "asher/voice/playback.py",
+      "change": "added",
+      "sha256": "51ae5713a5daa64df7ce9e7d0a3dd650a79bda9d9b53e18960aa395581e8792e"
+    },
+    {
+      "path": "asher/voice/runtime.py",
+      "change": "modified",
+      "sha256": "6fb0a49d8748d438e0358dc8aa847fc240798acef1b5291ef8922245af1bdde0"
+    },
+    {
+      "path": "asher/voice/streaming_wake.py",
+      "change": "added",
+      "sha256": "afbe43afa82a0e1281a76878eee29dd213063acc2f9426b475aa7857727b77e1"
+    },
+    {
+      "path": "asher/voice/telemetry.py",
+      "change": "added",
+      "sha256": "0c6f3ae3eb8d0e5c15d51656008fc99cf23db764901107f80d86ffca4701e347"
+    },
+    {
+      "path": "asher/voice/tts.py",
+      "change": "modified",
+      "sha256": "c267e2e4adb75a9f52fbe35d021be8102ec2a4258a18c0efc67e6756077a74b2"
+    },
+    {
+      "path": "check_asher.py",
+      "change": "added",
+      "sha256": "014c888209e002abbfae3462ef7f9e5796f1028591843837dd31c01ab625ae8f"
+    },
+    {
+      "path": "docs/RELEASE_NOTES.md",
+      "change": "added",
+      "sha256": "e43227b0017a8ca8ac610df87e56daee0ec6e6eb7d6a5f4e6b32a418ff8335a2"
+    },
+    {
+      "path": "docs/WAKE_V2.md",
+      "change": "added",
+      "sha256": "d1942112dc85ccfb49b7c8d17f4c371ecdcf8429b46bed2fe729f5feea6604e2"
+    },
+    {
+      "path": "docs/assets/release-compact.png",
+      "change": "added",
+      "sha256": "896ee8e2275ec1a068bf940571ff0f2a04304dd069f938ec966460010e94d723"
+    },
+    {
+      "path": "docs/assets/release-female.png",
+      "change": "added",
+      "sha256": "7cc9f8296d09fa37a5df00218320116d08f37ce6d4b62a8ca91d93ae09a0b53e"
+    },
+    {
+      "path": "docs/assets/release-male.png",
+      "change": "added",
+      "sha256": "09fd1b3f287a0811d1a60e8a178c4e99c0619d89e05ace79ab3b70262e83bc55"
+    },
+    {
+      "path": "install_update.ps1",
+      "change": "added",
+      "sha256": "f71c4c91e90a4defbb8c508a24bc1c3c566bfdc4b6334fb8b49ab036960c0418"
+    },
+    {
+      "path": "record_wake_session.py",
+      "change": "added",
+      "sha256": "e61b004094e0f428690c4bb39424002a5f912ce017c627ec01ea3426a106ddf1"
+    },
+    {
+      "path": "setup_release.ps1",
+      "change": "added",
+      "sha256": "5e07b9f5e53743dbbbbd84b282d2a79896b079f8516f922e4e2f74c5ab615bc3"
+    },
+    {
+      "path": "tests/test_companion_mode.py",
+      "change": "modified",
+      "sha256": "47426903d2bd494f46c8982dff48cccdf69d7d4c181851149c58bc98873ee5b7"
+    },
+    {
+      "path": "tests/test_home_companion.py",
+      "change": "modified",
+      "sha256": "ffbdee1965765299b234ce69d3026931a2535214eadaec4405755bd1c9f37105"
+    },
+    {
+      "path": "tests/test_release.py",
+      "change": "added",
+      "sha256": "a8ae7473ad8d599e9842ae28ec255f32a1b7a7f391aa902046a95d0171874950"
+    },
+    {
+      "path": "tests/test_ui.py",
+      "change": "modified",
+      "sha256": "e69cb1039ee55e5c5ad7f3a85ab1100a2a110b28b2db521921e7abbda3ab46a9"
+    },
+    {
+      "path": "train_wakenet_v2.py",
+      "change": "added",
+      "sha256": "ba74a19b7d0196ce2406b8e58a40995742c7d2e08e8c6fca4af6371a71f36e2c"
+    }
+  ]
+}

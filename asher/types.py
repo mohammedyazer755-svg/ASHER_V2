@@ -28,6 +28,7 @@ class RiskLevel(IntEnum):
 
 
 class AuthMethod(str, Enum):
+    SHARED_LOCAL = "shared_local"  # Explicit shared microphone mode; no identity claim.
     NONE = "none"
     VOICE = "voice"
     LOCAL_UI = "local_ui"

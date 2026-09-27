@@ -78,6 +78,8 @@ class CompanionDesktopController:
                 voiceguard = None
         self._voiceguard = voiceguard
         self._voice_runtime_factory = voice_runtime_factory
+        self._speech_transcriber: Any | None = None
+        self._warmup_thread: threading.Thread | None = None
         self._voice_runtime: Any | None = None
         self._voice_thread: threading.Thread | None = None
         self._closed = False
@@ -151,7 +153,7 @@ class CompanionDesktopController:
             )
             return DesktopStatus(
                 state=state,
-                message=self._message,
+                message=("Shared microphone · " if os.getenv("ASHER_SHARED_VOICE", "0") == "1" else "") + self._message,
                 offline=self._settings.offline_only,
                 api_configured=self.companion.config.openai_enabled
                 and importlib.util.find_spec("openai") is not None,
@@ -159,6 +161,7 @@ class CompanionDesktopController:
                 microphone_active=microphone_active,
                 owner_session_active=owner_session_active,
                 microphone_level=microphone_level,
+                playback_level=self._tts.playback.level if hasattr(self._tts, "playback") else 0.0,
             )
 
     def toggle_listening(self) -> DesktopStatus:
@@ -181,7 +184,7 @@ class CompanionDesktopController:
                 self._voice_runtime = runtime
                 self._voice_thread = thread
                 self._listening = True
-                self._message = "Listening for Hey Asher"
+                self._message = "Starting microphone; preparing speech if needed…"
                 self.companion.loop.states.transition(
                     AssistantState.STANDBY,
                     "Listening for Hey Asher",
@@ -217,6 +220,35 @@ class CompanionDesktopController:
                 thread_to_join.join(timeout=2.0)
         return self.status()
 
+    def _get_transcriber(self) -> Any:
+        # One model per desktop process, reused after Stop/Start.
+        with self._lock:
+            if self._speech_transcriber is None:
+                from asher.voice.transcription import FasterWhisperTranscriber, TranscriptionConfig
+                config = self.companion.config
+                self._speech_transcriber = FasterWhisperTranscriber(TranscriptionConfig(
+                    model_size=config.whisper_model, device=config.whisper_device,
+                    cuda_compute_type=config.whisper_compute_type if config.whisper_compute_type != "auto" else "float16"))
+            return self._speech_transcriber
+
+    def prepare_voice_background(self) -> None:
+        """Warm speech after the window opens; never opens the microphone."""
+        with self._lock:
+            if self._closed or self._voice_runtime_factory is not None or self._warmup_thread is not None:
+                return
+            self._message = "Preparing speech in background; you can use text meanwhile"
+            def warm() -> None:
+                try:
+                    self._get_transcriber().load()
+                    message = "Speech ready. Click Start listening."
+                except Exception as error:
+                    message = f"Speech preparation failed ({type(error).__name__}). Run check_asher.py."
+                with self._lock:
+                    if not self._closed and not self._listening:
+                        self._message = message
+            self._warmup_thread = threading.Thread(target=warm, name="asher-speech-warmup", daemon=True)
+            self._warmup_thread.start()
+
     def _build_voice_runtime(self) -> Any:
         factory = self._voice_runtime_factory
         if factory is not None:
@@ -240,6 +272,7 @@ class CompanionDesktopController:
         return VoiceRuntime(
             self.companion,
             backend=SoundDeviceBackend(device=device),
+            transcriber=self._get_transcriber(),
             tts=self._tts,
             voiceguard=load_active_voiceguard_verifier(self.companion),
             on_event=self._on_voice_event,
@@ -609,6 +642,18 @@ class CompanionDesktopController:
         )
         return bool(result.verified)
 
+    def _pending_session(self, confirmation_id: str):
+        owner = self._active_owner_session()
+        confirmation = self.companion.registry.confirmations.get(confirmation_id)
+        if confirmation is not None:
+            session = self.companion.sessions.get(confirmation.session_id)
+            if (session is not None and session.auth_method is AuthMethod.SHARED_LOCAL
+                    and os.getenv("ASHER_SHARED_VOICE", "0") == "1"):
+                # Local UI approval applies to the original request's session.
+                # Never rewrite the approval actor or promote an anonymous speaker.
+                return session
+        return owner
+
     def approve_pending(self) -> bool:
         pending = self.pending_action()
         if pending is None:
@@ -630,7 +675,7 @@ class CompanionDesktopController:
         # check and, for sensitive actions, invokes its OS-bound verifier.  A
         # boolean here is only a request to begin that flow, never proof by
         # itself.
-        session = self._active_owner_session()
+        session = self._pending_session(pending.confirmation_id)
         reply = self.companion.approve(
             pending.confirmation_id,
             session,
@@ -648,7 +693,7 @@ class CompanionDesktopController:
             self._manual_pending = None
             self._message = "Action rejected"
             return True
-        session = self._active_owner_session()
+        session = self._pending_session(pending.confirmation_id)
         reply = self.companion.reject(pending.confirmation_id, session)
         with self._lock:
             self._message = redact_text(reply.text)
@@ -1120,6 +1165,16 @@ class CompanionDesktopController:
             "Ollama fallback": "configured (checked on command)" if self.companion.config.ollama_url else "not configured",
             "VoiceGuard": "adapter connected" if self._voiceguard is not None else "enrollment adapter not connected",
         }
+        checks["Speaker access"] = "Shared microphone (no identity check)" if os.getenv("ASHER_SHARED_VOICE", "0") == "1" else "VoiceGuard required for private access"
+        checks["Conversation model"] = self.companion.config.ollama_model
+        checks["Last planner error"] = getattr(self.companion.planner, "last_error", "") or "None recorded"
+        runtime = self._voice_runtime
+        if runtime is not None:
+            checks["Wake mode"] = "Streaming WakeNet" if getattr(runtime, "_streaming_wake", None) else "Transcript / registry-bound fallback"
+            tracker = getattr(runtime, "latency", None)
+            if tracker is not None:
+                for stage, values in tracker.snapshot().items():
+                    checks["Timing: " + stage] = f"last {values['last_ms']} ms; p95 {values['p95_ms']} ms ({values['count']} samples)"
         healthy = checks["Desktop UI"] == "available" and checks["Offline TTS"] != "not registered"
         return DiagnosticReport(checks, "Core desktop services are ready" if healthy else "One or more optional services need attention", healthy)
 

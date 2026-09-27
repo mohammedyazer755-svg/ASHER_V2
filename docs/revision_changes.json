@@ -1,0 +1,151 @@
+{
+  "base": "Enhanced release version 2",
+  "tests_passed": 325,
+  "changes": [
+    {
+      "path": ".env.example",
+      "change": "modified",
+      "sha256": "779ea9dec0bcd0a988e96d3510fb4b6f45b0f77cb6a0bfb3542c46785267d78b"
+    },
+    {
+      "path": "INSTALL_UPDATE.cmd",
+      "change": "added",
+      "sha256": "5efc37696e3b3f918f092a4c7080c08cdc784c4d966ed9138365126f5a530ac3"
+    },
+    {
+      "path": "README.md",
+      "change": "modified",
+      "sha256": "a0e8f21661beed76015b567f9d2887ecf976b99d77b561d7393388d5fb6bada3"
+    },
+    {
+      "path": "SETUP_BRAIN.cmd",
+      "change": "added",
+      "sha256": "2c1498c2fac92bc168b8a40bf85c75e702c79997d31e7b211b76bd1bb3468a7d"
+    },
+    {
+      "path": "START_ASHER.cmd",
+      "change": "modified",
+      "sha256": "d17a9d93dbe819fede6f8371c4884c068a2ca7dc54ea6df2409d08c1960f2a1d"
+    },
+    {
+      "path": "START_ASHER_LIVE.cmd",
+      "change": "modified",
+      "sha256": "0fd33d1247a99ceef36a66d044afa1bb23d20fe4df99f8bd6282c0813c7f4a7b"
+    },
+    {
+      "path": "START_ASHER_SECURE.cmd",
+      "change": "added",
+      "sha256": "a8fdf39d50d40bde3acb828866b29ff612180c9753c756b7a6b9c91e2acaf05a"
+    },
+    {
+      "path": "START_ASHER_SHARED.cmd",
+      "change": "added",
+      "sha256": "4fa01b3819da144310b764eae7211301886ad388b87f0b4cdd6fc46426a4f4b8"
+    },
+    {
+      "path": "START_HERE.md",
+      "change": "modified",
+      "sha256": "330025cb634d744f0c942bc86669a85212323e0513a1ca5e10660711e50fd6e8"
+    },
+    {
+      "path": "asher/agent/controller.py",
+      "change": "modified",
+      "sha256": "5f1c024e5c5306090a637c0b13acd733213c46afcccaa0c71896d711d4c03d5e"
+    },
+    {
+      "path": "asher/brain/deterministic.py",
+      "change": "modified",
+      "sha256": "3e92b12c5fa3b0349265f0d2e8fa8f64c50722733de894dc8fe3ca9155e042ab"
+    },
+    {
+      "path": "asher/brain/providers.py",
+      "change": "modified",
+      "sha256": "727ce0a5c03f5a44af987bbe65fd7d6e4b5df4b7f23053795fb1930d5963e085"
+    },
+    {
+      "path": "asher/security/policy.py",
+      "change": "modified",
+      "sha256": "4c00959f304da347af6c5bfd630aad49096006ba666186ed73f30fc0cf580f88"
+    },
+    {
+      "path": "asher/types.py",
+      "change": "modified",
+      "sha256": "53c502a078f9a787dbb9deaede6f4f42d794949c00eafb6dd8cd11465a431d21"
+    },
+    {
+      "path": "asher/ui/app.py",
+      "change": "modified",
+      "sha256": "5e5dbeb343642c487bd37ac9c1808e8ebcb81b6c6703d9cde78bd7709f6f4faa"
+    },
+    {
+      "path": "asher/ui/companion_adapter.py",
+      "change": "modified",
+      "sha256": "33a997ef7e20bda4fa01234cc4e23403ff5385a29fbe1e6ce2bc4a85678ca20d"
+    },
+    {
+      "path": "asher/ui/home_companion/models/README.md",
+      "change": "modified",
+      "sha256": "322f1b439afca1cbff699d142c2b68854a1e22b1dc786f1c5da616d1c1176f9b"
+    },
+    {
+      "path": "asher/ui/home_companion_widget.py",
+      "change": "modified",
+      "sha256": "26c52539f9bfd912babfa94bca3eef1744710ee5e5207e5744368d91fb586b69"
+    },
+    {
+      "path": "asher/ui/window.py",
+      "change": "modified",
+      "sha256": "ccfa5b06b0dcf07757fda367695209517e9d8f4814667e433230a3cc03061425"
+    },
+    {
+      "path": "asher/voice/runtime.py",
+      "change": "modified",
+      "sha256": "85b91a61154989492886eb42b957cc6361bcfb7ca2f530f28d59a9134d29491b"
+    },
+    {
+      "path": "check_asher.py",
+      "change": "modified",
+      "sha256": "d55e07f0da9ae5f6ae1e0ff7faed523740c7fc69ee48736dc21077016bbca616"
+    },
+    {
+      "path": "docs/RELEASE_NOTES.md",
+      "change": "modified",
+      "sha256": "9fc981c0302c39c2d32b854dac68192fa4f07e286f014b3c91c8e588505a6eff"
+    },
+    {
+      "path": "docs/VALIDATION.md",
+      "change": "added",
+      "sha256": "9080b3068b7500339d4e181045f4baa5566f01e4f15be52b1406d5aefc9dd6d4"
+    },
+    {
+      "path": "docs/assets/revision-anime-female.png",
+      "change": "added",
+      "sha256": "e6906d03c86597421c666edf45028421169c0128fd85ee33711198be14296ce2"
+    },
+    {
+      "path": "docs/assets/revision-anime-male.png",
+      "change": "added",
+      "sha256": "340e68394eb9a5bd2f0fecd1ba644f8eb7e03b42a4e55724b1084fecc6a1620e"
+    },
+    {
+      "path": "docs/assets/revision-orb.png",
+      "change": "added",
+      "sha256": "a2d5feebf79512932647cd75e472d53352592d22a892f16c2b8d7f140ca9b806"
+    },
+    {
+      "path": "install_update.ps1",
+      "change": "modified",
+      "sha256": "bdb361981674d0a6647cc90f1785d45b1fe51884ac7dbf905a2f3fd0fa322d22"
+    },
+    {
+      "path": "setup_brain.py",
+      "change": "added",
+      "sha256": "6b4c794eaa00a816412fbcb014dd747c4085d9016fa5a5bfdc787032c8cec6ef"
+    },
+    {
+      "path": "tests/test_shared_release.py",
+      "change": "added",
+      "sha256": "6a9c85949ccd9dc5c874e1d26ec8c64e5bd6ef60190b0500d2de81838dc70f05"
+    }
+  ]
+}

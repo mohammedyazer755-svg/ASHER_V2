@@ -10,7 +10,6 @@ export function createAsherOrbRenderer(container) {
   let active = true;
   let documentVisible = true;
   let expansion = 0;
-  let lastExpansion = 0;
   let gestureMode = "idle";
   let overlayTitle = "";
   let overlayMessage = "";
@@ -120,15 +119,10 @@ export function createAsherOrbRenderer(container) {
       scene.rotateBy(ry, rx);
     }
 
-    if (gestureMode === "unfold" || gestureMode === "zoom") {
-      const delta = nextExpansion - lastExpansion;
-      if (Math.abs(delta) > 0.0005) {
-        scene.zoomBy(Math.exp(-delta * 1.35));
-      }
-    }
-
     expansion = nextExpansion;
-    lastExpansion = nextExpansion;
+    // Expansion is an absolute, continuous particle-field value. Apply every
+    // sample, including decreasing idle/spin samples emitted after release.
+    scene.setExpansion(nextExpansion);
   }
 
   function resize() {
@@ -147,6 +141,7 @@ export function createAsherOrbRenderer(container) {
       active,
       documentVisible,
       gestureExpansion: expansion,
+      renderedParticleExpansion: scene.getExpansion(),
       gestureMode,
       overlay: Object.freeze({ title: overlayTitle, message: overlayMessage }),
     });
@@ -179,6 +174,8 @@ export function createAsherOrbRenderer(container) {
     snapshot,
     dispose,
     rotateBy: scene.rotateBy,
+    setExpansion: scene.setExpansion,
+    getExpansion: scene.getExpansion,
     zoomBy: scene.zoomBy,
     zoomIn: scene.zoomIn,
     zoomOut: scene.zoomOut,

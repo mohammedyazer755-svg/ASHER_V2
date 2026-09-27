@@ -9,10 +9,12 @@ cannot freeze the GUI.
 from __future__ import annotations
 
 import json
+import os
 import math
 from collections.abc import Callable
 from typing import Any
 
+from asher.ui.release_theme import RELEASE_STYLE
 from asher.core.state import AssistantState
 from asher.types import RiskLevel
 from asher.ui.controller import (
@@ -399,7 +401,7 @@ else:
     }
 
     QLabel#panelKicker {
-        color: #D65CFF;
+        color: #92bdb2;
         font-size: 8pt;
         font-weight: 750;
         letter-spacing: 2px;
@@ -1874,41 +1876,8 @@ else:
     class AmbientWorkspace(QWidget):
         """Presentation-only ambient light and wire curves behind the product shell."""
 
-        def paintEvent(self, event: Any) -> None:  # noqa: N802
+        def paintEvent(self, event: Any) -> None:
             super().paintEvent(event)
-            painter = QPainter(self)
-            painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-            width = float(self.width())
-            height = float(self.height())
-
-            for center, radius, color in (
-                (QPointF(width * 0.02, height * 0.18), height * 0.42, QColor(111, 55, 232, 68)),
-                (QPointF(width * 0.95, height * 0.77), height * 0.36, QColor(194, 50, 224, 40)),
-                (QPointF(width * 0.58, height * 0.04), height * 0.26, QColor(66, 126, 255, 34)),
-            ):
-                glow = QRadialGradient(center, radius)
-                glow.setColorAt(0.0, color)
-                edge = QColor(color)
-                edge.setAlpha(0)
-                glow.setColorAt(1.0, edge)
-                painter.setPen(Qt.PenStyle.NoPen)
-                painter.setBrush(QBrush(glow))
-                painter.drawEllipse(center, radius, radius)
-
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            for side in (-1.0, 1.0):
-                for index in range(5):
-                    tone = QColor(128, 90, 255, 14 + index * 3)
-                    painter.setPen(QPen(tone, 0.8))
-                    anchor_x = width * (-0.06 if side < 0 else 1.06)
-                    spread = width * (0.24 + index * 0.018)
-                    path = QPainterPath(QPointF(anchor_x, height * (0.30 + index * 0.045)))
-                    path.cubicTo(
-                        QPointF(anchor_x - side * spread * 0.20, height * 0.40),
-                        QPointF(anchor_x - side * spread * 0.88, height * 0.52),
-                        QPointF(anchor_x - side * spread, height * (0.72 - index * 0.025)),
-                    )
-                    painter.drawPath(path)
 
 
     class BrandMark(QWidget):
@@ -1941,10 +1910,10 @@ else:
             painter.drawEllipse(center, 14.5, 14.5)
 
             ring = QConicalGradient(center, -35.0)
-            ring.setColorAt(0.00, QColor("#58B8FF"))
+            ring.setColorAt(0.00, QColor("#92bdb2"))
             ring.setColorAt(0.34, QColor("#7C5CFF"))
             ring.setColorAt(0.68, QColor("#D94AEF"))
-            ring.setColorAt(1.00, QColor("#58B8FF"))
+            ring.setColorAt(1.00, QColor("#92bdb2"))
             ring_pen = QPen(QBrush(ring), 3.2)
             ring_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
             painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -1985,10 +1954,10 @@ else:
                 metrics = QFontMetrics(font)
 
             gradient = QLinearGradient(0.0, 0.0, float(self.width()), 0.0)
-            gradient.setColorAt(0.00, QColor("#E45AF1"))
-            gradient.setColorAt(0.34, QColor("#A06CFF"))
-            gradient.setColorAt(0.67, QColor("#708FFF"))
-            gradient.setColorAt(1.00, QColor("#62C9FF"))
+            gradient.setColorAt(0.00, QColor("#edf2f0"))
+            gradient.setColorAt(0.34, QColor("#edf2f0"))
+            gradient.setColorAt(0.67, QColor("#edf2f0"))
+            gradient.setColorAt(1.00, QColor("#edf2f0"))
             painter.setFont(font)
             painter.setPen(QPen(QBrush(gradient), 1.0))
             baseline = (self.height() + metrics.ascent() - metrics.descent()) / 2.0
@@ -2049,18 +2018,18 @@ else:
             painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
             if self.isChecked():
                 accent = QLinearGradient(0.0, 7.0, 0.0, float(self.height() - 7))
-                accent.setColorAt(0.0, QColor("#D65CFF"))
-                accent.setColorAt(0.52, QColor("#8B67FF"))
-                accent.setColorAt(1.0, QColor("#58B8FF"))
+                accent.setColorAt(0.0, QColor("#92bdb2"))
+                accent.setColorAt(0.52, QColor("#92bdb2"))
+                accent.setColorAt(1.0, QColor("#92bdb2"))
                 painter.setPen(Qt.PenStyle.NoPen)
                 painter.setBrush(QBrush(accent))
                 painter.drawRoundedRect(QRectF(4.0, 9.0, 2.5, self.height() - 18.0), 1.25, 1.25)
             icon_color = QColor(
-                "#FFFFFF"
+                "#202124"
                 if self.isChecked()
-                else "#CFC7E4"
+                else "#404448"
                 if self.underMouse()
-                else "#8E899F"
+                else "#777d82"
             )
             _draw_line_icon(
                 painter,
@@ -2286,7 +2255,7 @@ else:
                 painter,
                 "spark",
                 QRectF(8.0, 8.0, 14.0, 14.0),
-                QColor("#BDA8FF"),
+                QColor("#b5c5c9"),
                 1.3,
             )
 
@@ -2298,31 +2267,8 @@ else:
             super().__init__(parent)
             self.setObjectName("orbPresentation")
 
-        def paintEvent(self, event: Any) -> None:  # noqa: N802
+        def paintEvent(self, event: Any) -> None:
             super().paintEvent(event)
-            painter = QPainter(self)
-            painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-            width = float(self.width())
-            height = float(self.height())
-            center_x = width / 2.0
-            base_y = height * 0.86
-
-            # Subtle stage glass reflection at base
-            bloom = QRadialGradient(QPointF(center_x, base_y), width * 0.45)
-            bloom.setColorAt(0.0, QColor(0, 229, 255, 22))
-            bloom.setColorAt(0.40, QColor(120, 82, 255, 14))
-            bloom.setColorAt(0.80, QColor(218, 73, 239, 4))
-            bloom.setColorAt(1.0, QColor(0, 0, 0, 0))
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QBrush(bloom))
-            painter.drawEllipse(
-                QRectF(
-                    center_x - width * 0.45,
-                    base_y - height * 0.12,
-                    width * 0.90,
-                    height * 0.24,
-                )
-            )
 
 
     class _Page(QWidget):
@@ -2389,8 +2335,8 @@ else:
             rect = self.rect().adjusted(9, 8, -9, -8)
             gradient = QLinearGradient(rect.left(), 0, rect.right(), 0)
             gradient.setColorAt(0.0, QColor("#D94AEF"))
-            gradient.setColorAt(0.48, QColor("#8B67FF"))
-            gradient.setColorAt(1.0, QColor("#58B8FF"))
+            gradient.setColorAt(0.48, QColor("#92bdb2"))
+            gradient.setColorAt(1.0, QColor("#92bdb2"))
             brush = QBrush(gradient)
 
             if not self._active:
@@ -2475,20 +2421,22 @@ else:
             # Left: product identity, truthful state and primary actions.
             intro = QVBoxLayout()
             intro.setSpacing(8)
+            intro.addStretch()
             self.eyebrow = _label(
-                "PRIVATE  |  LOCAL-FIRST  |  USER-CONTROLLED",
+                "YOUR COMPANION  /  ON YOUR TERMS",
                 "eyebrow",
             )
             self.eyebrow.setWordWrap(False)
             intro.addWidget(self.eyebrow)
+            self.eyebrow.hide()
 
-            intro.addWidget(GradientTitle("ASHER AI"))
+            intro.addWidget(_label("Hello.\nWhat’s next?", "studioTitle"))
 
-            intro.addWidget(_label("Private intelligence. Local control.", "heroSubtitle"))
+            intro.addWidget(_label("Your personal companion", "studioSubtitle"))
             intro.addWidget(
                 _label(
-                    "Voice, memory and guarded tools in one trusted workspace. "
-                    "Consequential actions remain behind permissions and confirmation.",
+                    "Ask a question, open an app, or talk through an idea. "
+                    "Start with Hey Asher.",
                     "heroDescription",
                 )
             )
@@ -2524,6 +2472,8 @@ else:
             chip_row.addWidget(self.provider)
             chip_row.addStretch()
             intro.addLayout(chip_row)
+            for chip in (self.mic, self.voice, self.provider):
+                chip.hide()
 
             self.last_reply = _label("", "replyPreview")
             self._last_reply_text = ""
@@ -2592,7 +2542,21 @@ else:
                 QSizePolicy.Policy.Expanding,
                 QSizePolicy.Policy.Expanding,
             )
-            orb_layout.addWidget(self.companion_host, 1)
+            self.scene_stack = QStackedWidget()
+            self.studio_orb = CompanionOrbHost(orb_frame)
+            self.studio_orb.set_overlay_text("", "")
+            self.scene_stack.addWidget(self.studio_orb)
+            self.scene_stack.addWidget(self.companion_host)
+            orb_layout.addWidget(self.scene_stack, 1)
+            self.orb_choice = QPushButton("Orb")
+            self.orb_choice.setObjectName("companionSelectorBtn")
+            self.orb_choice.setCheckable(True)
+            self.orb_choice.setChecked(False)
+            self.scene_stack.setCurrentWidget(self.companion_host)
+            pill_layout.insertWidget(1, self.orb_choice)
+            self.orb_choice.clicked.connect(lambda: self._select_scene(False))
+            self.companion_male_btn.clicked.connect(lambda: self._select_scene(True))
+            self.companion_female_btn.clicked.connect(lambda: self._select_scene(True))
 
             # Right: live status only — no fake analytics.
             voice_panel = QFrame()
@@ -2710,7 +2674,7 @@ else:
                     "Memory + Context",
                     "Local, editable and deletable context.",
                     "memory",
-                    "#9A78FF",
+                    "#8ea5ad",
                     "Memory",
                 ),
                 (
@@ -2724,14 +2688,14 @@ else:
                     "Permissions",
                     "Controlled tools with explicit risk gates.",
                     "permissions",
-                    "#D467EF",
+                    "#8ea5ad",
                     "Permissions",
                 ),
                 (
                     "Activity",
                     "An observable local audit trail.",
                     "activity",
-                    "#778FFF",
+                    "#8ea5ad",
                     "Activity log",
                 ),
             )
@@ -2745,8 +2709,9 @@ else:
 
             capability_layout.addLayout(capability_grid)
             self._apply_capability_layout("wide")
-            self.body.addWidget(capability_shelf, 2)
-            self.body.addWidget(self.last_reply)
+            self.body.addWidget(capability_shelf, 0)
+            capability_shelf.hide()
+            root_layout.addWidget(self.last_reply)
 
             composer = QFrame()
             self.composer = composer
@@ -2755,7 +2720,7 @@ else:
             composer_layout.setContentsMargins(13, 8, 9, 8)
             composer_layout.setSpacing(8)
 
-            composer_layout.addWidget(ComposerGlyph())
+            composer_layout.addWidget(_label("↗", "composerArrow"))
 
             self.input = QLineEdit()
             self.input.setObjectName("heroInput")
@@ -2763,20 +2728,26 @@ else:
             self.input.returnPressed.connect(window.submit_text)
             composer_layout.addWidget(self.input, 1)
 
-            enter_hint = _label("ENTER TO SEND", "composerHint")
+            enter_hint = _label("Enter ↵", "composerHint")
             enter_hint.setWordWrap(False)
             composer_layout.addWidget(enter_hint)
 
             send = QPushButton("Send")
+            self.send_button = send
             send.setObjectName("sendButton")
             send.clicked.connect(window.submit_text)
             composer_layout.addWidget(send)
-            self.body.addWidget(composer)
+            root_layout.addWidget(composer)
+            composer.setMinimumHeight(76)
 
             # Backward-compatible attributes used by older code/tests.
             self.offline = self.provider
             self.api = self.provider
 
+            from asher.ui.conversation_home import install
+            install(self)
+            from asher.ui.web_chat_widget import install as install_web_chat
+            install_web_chat(self)
             QTimer.singleShot(0, self._sync_layout_mode)
 
         def resizeEvent(self, event: Any) -> None:  # noqa: N802
@@ -2785,6 +2756,9 @@ else:
             self._update_reply_preview()
 
         def _sync_layout_mode(self) -> None:
+            if hasattr(self, 'chat_history'):
+                from asher.ui.conversation_home import resize_columns
+                resize_columns(self)
             viewport = getattr(self, "scroll", None)
             available_width = (
                 viewport.viewport().width()
@@ -2809,62 +2783,38 @@ else:
             self.capability_shelf.updateGeometry()
             self.canvas.updateGeometry()
 
+        def set_companion_view(self, enabled: bool) -> None:
+            from asher.ui.conversation_home import select_view
+            select_view(self, enabled)
+            from asher.ui.web_chat_widget import sync
+            sync(self)
+
+        def refresh_chat(self, turns) -> None:
+            from asher.ui.conversation_home import refresh_chat
+            refresh_chat(self, turns)
+
+        def _select_scene(self, character: bool) -> None:
+            self.scene_stack.setCurrentIndex(1 if character else 0)
+            self.orb_choice.setChecked(not character)
+            self.update_companion_selector(self.companion_host.character)
+
         def _apply_hero_layout(self, mode: str) -> None:
             if not hasattr(self, "hero_layout"):
                 return
             for widget in (self.intro_host, self.orb_frame, self.voice_panel):
                 self.hero_layout.removeWidget(widget)
-
-            condensed_panel = mode != "wide"
-            self.voice_title.setVisible(not condensed_panel)
-            self.quick_help.setVisible(not condensed_panel)
-            self.meter_label.setVisible(not condensed_panel)
-            self.waveform.setMinimumHeight(40 if condensed_panel else 52)
-            self.waveform.setMaximumHeight(40 if condensed_panel else 52)
-            self.voice_layout.setSpacing(4 if condensed_panel else 8)
-            self.voice_layout.setContentsMargins(
-                14 if condensed_panel else 17,
-                13 if condensed_panel else 16,
-                14 if condensed_panel else 17,
-                13 if condensed_panel else 16,
-            )
-
-            if mode == "compact":
-                self.hero.setMinimumHeight(770)
-                self.hero.setMaximumHeight(16777215)
-                self.intro_host.setMinimumWidth(270)
-                self.intro_host.setMaximumWidth(380)
-                self.orb_frame.setMinimumWidth(285)
-                self.voice_panel.setMinimumWidth(0)
-                self.voice_panel.setMaximumWidth(16777215)
-                self.voice_panel.setMinimumHeight(282)
-                self.hero_layout.addWidget(self.intro_host, 0, 0)
-                self.hero_layout.addWidget(self.orb_frame, 0, 1)
-                self.hero_layout.addWidget(self.voice_panel, 1, 0, 1, 2)
-                self.hero_layout.setColumnStretch(0, 42)
-                self.hero_layout.setColumnStretch(1, 58)
-                self.hero_layout.setColumnStretch(2, 0)
-                self.hero_layout.setRowStretch(0, 56)
-                self.hero_layout.setRowStretch(1, 44)
-                self.hero_layout.setRowMinimumHeight(0, 360)
-                self.hero_layout.setRowMinimumHeight(1, 300)
-                return
-
-            dense = mode == "wide_dense"
-            self.hero.setMinimumHeight(378 if dense else 438)
-            self.hero.setMaximumHeight(378 if dense else 16777215)
-            self.intro_host.setMinimumWidth(286)
-            self.intro_host.setMaximumWidth(390)
-            self.orb_frame.setMinimumWidth(230)
-            self.voice_panel.setMinimumWidth(264)
-            self.voice_panel.setMaximumWidth(326)
-            self.voice_panel.setMinimumHeight(0)
+            self.voice_panel.hide()
+            self.hero.setMinimumHeight(430)
+            self.hero.setMaximumHeight(16777215)
+            self.intro_host.setMinimumWidth(260)
+            self.intro_host.setMaximumWidth(410)
+            self.orb_frame.setMinimumWidth(290)
+            self.hero_layout.setContentsMargins(40, 24, 16, 24)
             self.hero_layout.addWidget(self.intro_host, 0, 0)
             self.hero_layout.addWidget(self.orb_frame, 0, 1)
-            self.hero_layout.addWidget(self.voice_panel, 0, 2)
-            self.hero_layout.setColumnStretch(0, 34)
-            self.hero_layout.setColumnStretch(1, 42)
-            self.hero_layout.setColumnStretch(2, 28)
+            self.hero_layout.setColumnStretch(0, 4)
+            self.hero_layout.setColumnStretch(1, 6)
+            self.hero_layout.setColumnStretch(2, 0)
             self.hero_layout.setRowStretch(0, 1)
             self.hero_layout.setRowStretch(1, 0)
             self.hero_layout.setRowMinimumHeight(0, 0)
@@ -2902,13 +2852,21 @@ else:
                     self.command_message.setText(message)
 
         def refresh_status(self, status: Any) -> None:
+            stopped = bool(status.emergency_stopped)
+            self.listen_button.setEnabled(not stopped)
+            self.companion_listen.setEnabled(not stopped)
+            self.quick_listen_button.setEnabled(not stopped)
+            self.input.setEnabled(not stopped)
+            self.send_button.setEnabled(not stopped)
             self.orb.set_state(status.state)
+            self.studio_orb.set_state(status.state)
             microphone_level = (
                 getattr(status, "microphone_level", 0.0)
                 if status.microphone_active
                 else 0.0
             )
             self.orb.set_audio_level(microphone_level)
+            self.studio_orb.set_audio_level(microphone_level)
             self.waveform.set_active(bool(status.microphone_active))
             self.waveform.set_level(microphone_level)
 
@@ -2921,6 +2879,7 @@ else:
 
             listen_text = "Stop listening" if status.microphone_active else "Start listening"
             self.listen_button.setText(listen_text)
+            self.companion_listen.setText(listen_text)
             self.quick_listen_button.setText(listen_text)
             self.quick_action_label.setText(listen_text.upper())
 
@@ -2947,15 +2906,15 @@ else:
                     if status.owner_session_active
                     else "SESSION EXPIRED"
                 )
-                + "  |  LOCAL-FIRST  |  USER-CONTROLLED"
+                + "  /  LOCAL-FIRST"
             )
 
         def update_companion_selector(self, appearance: str) -> None:
             is_female = (str(appearance).lower() == "female")
             if hasattr(self, "companion_male_btn"):
-                self.companion_male_btn.setChecked(not is_female)
+                self.companion_male_btn.setChecked(not is_female and self.scene_stack.currentIndex() == 1)
             if hasattr(self, "companion_female_btn"):
-                self.companion_female_btn.setChecked(is_female)
+                self.companion_female_btn.setChecked(is_female and self.scene_stack.currentIndex() == 1)
 
         def refresh_settings(self, settings: DesktopSettings) -> None:
             profile = str(settings.voice_profile or "default").replace("_", " ")
@@ -2972,7 +2931,7 @@ else:
             self._update_reply_preview()
             self.last_reply.setToolTip(text)
             self.last_reply.setAccessibleDescription(text)
-            self.last_reply.setVisible(bool(text))
+            self.last_reply.setVisible(False)
             if text:
                 QTimer.singleShot(0, self._update_reply_preview)
 
@@ -3557,12 +3516,14 @@ else:
             self._restore_fullscreen_after_companion = False
             self._audio_poll_enabled = False
             self._compact_shell: bool | None = None
-            self.setWindowTitle("Asher — authenticated personal companion")
+            self.setWindowTitle("ASHER — Your local companion")
             self.setMinimumSize(1120, 720)
             self.resize(1500, 900)
-            self.setStyleSheet(APP_STYLE + UI5D_STYLE + UI5E_STYLE)
+            self.setStyleSheet(APP_STYLE + UI5D_STYLE + UI5E_STYLE + RELEASE_STYLE)
             self._build_shell()
             QTimer.singleShot(0, self._sync_workspace_density)
+            self._stop_shortcut = QShortcut(QKeySequence("Ctrl+Shift+Space"), self)
+            self._stop_shortcut.activated.connect(self.emergency_stop)
             self._fullscreen_shortcut = QShortcut(QKeySequence("F11"), self)
             self._fullscreen_shortcut.setContext(Qt.ShortcutContext.WindowShortcut)
             self._fullscreen_shortcut.activated.connect(self._toggle_companion_fullscreen)
@@ -3576,6 +3537,9 @@ else:
             self._timer = QTimer(self)
             self._timer.timeout.connect(self._refresh_status)
             self._timer.start(500)
+            self._playback_timer = QTimer(self)
+            self._playback_timer.timeout.connect(self._refresh_playback)
+            self._playback_timer.start(40)
             # Full status/view refresh remains deliberately slow.  A small
             # presentation-only poll lets real microphone RMS reach the orb in
             # time to feel continuous without rebuilding any page content.
@@ -3593,7 +3557,7 @@ else:
             workspace.setObjectName("workspace")
             root = QVBoxLayout(workspace)
             self.workspace_root_layout = root
-            root.setContentsMargins(24, 22, 24, 22)
+            root.setContentsMargins(0, 0, 0, 0)
             root.setSpacing(0)
 
             shell = QFrame()
@@ -3621,7 +3585,7 @@ else:
             brand_copy.setSpacing(1)
             self.brand_label = _label("ASHER", "brand")
             self.brand_label.setWordWrap(False)
-            self.brand_subtitle = _label("PRIVATE COMPANION", "brandSub")
+            self.brand_subtitle = _label("LOCAL COMPANION", "brandSub")
             self.brand_subtitle.setWordWrap(False)
             brand_copy.addWidget(self.brand_label)
             brand_copy.addWidget(self.brand_subtitle)
@@ -3629,7 +3593,7 @@ else:
             side.addLayout(brand_row)
             side.addSpacing(18)
             for name, icon_key in NAV_ITEMS:
-                display_name = name.replace(" & ", " + ")
+                display_name = "VoiceGuard" if name == "Users & VoiceGuard" else name.replace(" & ", " + ")
                 button = VectorNavButton(display_name, icon_key)
                 button.setToolTip(name)
                 button.clicked.connect(lambda _checked=False, item=name: self.select_page(item))
@@ -3654,6 +3618,7 @@ else:
             header = QFrame()
             self.header = header
             header.setObjectName("header")
+            header.setMinimumHeight(70)
             header_layout = QHBoxLayout(header)
             header_layout.setContentsMargins(17, 8, 12, 8)
             header_layout.setSpacing(9)
@@ -3758,27 +3723,29 @@ else:
             self._compact_shell = compact
 
             if compact:
-                self.workspace_root_layout.setContentsMargins(14, 12, 14, 12)
-                self.workspace_shell_layout.setContentsMargins(10, 10, 10, 10)
+                self.workspace_root_layout.setContentsMargins(0, 0, 0, 0)
+                self.workspace_shell_layout.setContentsMargins(0, 0, 16, 16)
                 self.workspace_shell_layout.setSpacing(10)
                 self.sidebar.setFixedWidth(78)
                 self.sidebar_layout.setContentsMargins(10, 17, 10, 14)
             else:
-                self.workspace_root_layout.setContentsMargins(24, 22, 24, 22)
-                self.workspace_shell_layout.setContentsMargins(14, 14, 14, 14)
+                self.workspace_root_layout.setContentsMargins(0, 0, 0, 0)
+                self.workspace_shell_layout.setContentsMargins(0, 0, 24, 24)
                 self.workspace_shell_layout.setSpacing(12)
                 self.sidebar.setFixedWidth(190)
                 self.sidebar_layout.setContentsMargins(14, 19, 14, 16)
 
             self.brand_label.setVisible(not compact)
-            self.brand_subtitle.setVisible(not compact)
-            self.sidebar_core.setVisible(not compact)
+            self.brand_subtitle.hide()
+            self.sidebar_core.hide()
             self.header_message.setVisible(
                 not compact or self.header_state.text() == "ERROR"
             )
             for button, (name, _icon_key) in zip(self._nav_buttons, NAV_ITEMS):
-                button.setText("" if compact else name.replace(" & ", " + "))
+                button.setText("" if compact else ("VoiceGuard" if name == "Users & VoiceGuard" else name.replace(" & ", " + ")))
             QTimer.singleShot(0, self.home._sync_layout_mode)
+            from asher.ui.web_chat_widget import sync
+            sync(self.home)
 
         def _set_companion_mode(self, enabled: bool) -> None:
             target = self.companion_mode if enabled else self.workspace
@@ -3843,6 +3810,9 @@ else:
         def _sync_mode_for_status(self, status: Any) -> None:
             """Follow authoritative voice/session state without renderer timing coupling."""
 
+            if os.getenv("ASHER_IMMERSIVE_ORB", "1") != "1":
+                self._set_companion_mode(False)
+                return
             self._set_companion_mode(
                 should_use_companion_mode(
                     status.state,
@@ -3871,6 +3841,8 @@ else:
             if page is None:
                 return
             self.stack.setCurrentWidget(page)
+            from asher.ui.web_chat_widget import sync
+            sync(self.home)
             for button, (item, _icon) in zip(self._nav_buttons, NAV_ITEMS):
                 button.setChecked(item == name)
             if hasattr(self.home, "companion_host"):
@@ -3897,6 +3869,8 @@ else:
 
         def _show_error(self, message: str) -> None:
             self.header_message.setText(message)
+            if getattr(self.home, "web_chat", None) is not None:
+                self.home.web_chat.report_error(message)
             self.header_message.setVisible(True)
             self.header_state.setText("ERROR")
             self.header_state.setStyleSheet("color: #ffb4b4;")
@@ -3956,11 +3930,22 @@ else:
             message = str(getattr(event, "message", "") or "").strip()
             if message:
                 self.header_message.setText(message)
+            if getattr(self.home, "web_chat", None) is not None:
+                self.home.web_chat.report_error(message)
             try:
                 self._sync_mode_for_status(self.controller.status())
                 self._refresh_pending_views()
             except Exception:
                 pass
+
+        def _refresh_playback(self) -> None:
+            if not self.isVisible():
+                return
+            try:
+                status = self.controller.status()
+                self.home.companion_host.set_playback_level(getattr(status, "playback_level", 0.0))
+            except Exception:
+                self.home.companion_host.set_playback_level(0.0)
 
         def _sync_audio_timer(self) -> None:
             """Run the high-rate presentation poll only while a mic is active."""
@@ -4040,6 +4025,8 @@ else:
             self.header_session.setText(
                 "SESSION ACTIVE" if status.owner_session_active else "SESSION EXPIRED"
             )
+            self.header_api.hide()
+            self.header_session.hide()
             self.header_session.set_tone(
                 "#82E7C7" if status.owner_session_active else "#F1A36F"
             )
@@ -4048,6 +4035,10 @@ else:
             self.reset_stop_button.setVisible(status.emergency_stopped)
             self.emergency_stop_button.setEnabled(not status.emergency_stopped)
             self.home.refresh_status(status)
+            self.home.home_status.setText(status.message)
+            self.home.refresh_chat(self.controller.conversation())
+            if self.home.web_chat is not None:
+                self.home.web_chat.publish(status)
             self.companion_mode.refresh_status(status)
             self._sync_mode_for_status(status)
             try:
@@ -4307,6 +4298,11 @@ else:
         def closeEvent(self, event: Any) -> None:  # noqa: N802 - Qt callback name
             self._timer.stop()
             self._audio_timer.stop()
+            self._playback_timer.stop()
+            self.home.companion_host.shutdown()
+            self.home.studio_orb.shutdown()
+            if self.home.web_chat is not None:
+                self.home.web_chat.shutdown()
             self.companion_mode.orb.shutdown()
             if self._state_unsubscribe is not None:
                 self._state_unsubscribe()

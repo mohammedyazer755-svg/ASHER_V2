@@ -1,12 +1,12 @@
 """Home Workspace companion presentation host.
 
-The approved image-based Male/Female presentation is the production path.
-The local Three.js experiment remains isolated and explicitly dormant.
+Local articulated 3D companions with optional VRM imports and a Qt image fallback.
 """
 
 from __future__ import annotations
 
 import math
+import os
 from pathlib import Path
 import time
 from typing import Any
@@ -18,9 +18,8 @@ HOME_COMPANION_HTML = HOME_COMPANION_DIR / "index.html"
 HOME_COMPANION_ASSETS = HOME_COMPANION_DIR / "assets"
 HOME_COMPANION_MODELS = HOME_COMPANION_DIR / "models"
 
-# Product decision: the image-based companion is the approved production
-# renderer.  Do not initialize the shelved WebEngine/VRM experiment implicitly.
-HOME_COMPANION_EXPERIMENTAL_3D_ENABLED = False
+# Compatibility constant: the local 3D renderer is now enabled by default.
+HOME_COMPANION_EXPERIMENTAL_3D_ENABLED = True
 
 
 class MaleCompanion:
@@ -85,6 +84,7 @@ if QT_AVAILABLE:
 
         stateChangedSignal = Signal(str)
         audioLevelSignal = Signal(float)
+        playbackLevelSignal = Signal(float)
         characterSignal = Signal(str)
         activeSignal = Signal(bool)
         reducedMotionSignal = Signal(bool)
@@ -118,11 +118,11 @@ if QT_AVAILABLE:
 
         @Slot(result=str)
         def initialState(self) -> str:  # noqa: N802
-            return self._state
+            return getattr(self.parent(), "_state", AssistantState.STANDBY).value
 
         @Slot(result=str)
         def initialCharacter(self) -> str:  # noqa: N802
-            return self._character
+            return getattr(self.parent(), "_character", self._character)
 
         @Slot(result=float)
         def initialAudioLevel(self) -> float:  # noqa: N802
@@ -134,7 +134,7 @@ if QT_AVAILABLE:
 
         @Slot(result=bool)
         def initialActive(self) -> bool:  # noqa: N802
-            return self._active
+            return getattr(self.parent(), "_active", self._active)
 
 
     class HomeCompanionFallbackWidget(QWidget):
@@ -423,6 +423,7 @@ if QT_AVAILABLE:
 
             self._web_supported = bool(
                 HOME_COMPANION_EXPERIMENTAL_3D_ENABLED
+                and os.getenv("ASHER_CHARACTER_RENDERER", "anime") == "vrm"
                 and WEBENGINE_AVAILABLE
                 and HOME_COMPANION_HTML.exists()
             )
@@ -469,9 +470,17 @@ if QT_AVAILABLE:
             except (TypeError, ValueError, OverflowError):
                 clamped = 0.0
             self._audio_level = clamped
-            self._fallback.set_audio_level(clamped)
+            if self._state is not AssistantState.SPEAKING:
+                self._fallback.set_audio_level(clamped)
             if self._bridge:
                 self._bridge.audioLevelSignal.emit(clamped)
+
+        def set_playback_level(self, level: float) -> None:
+            value = max(0.0, min(1.0, float(level))) if math.isfinite(float(level)) else 0.0
+            if self._state is AssistantState.SPEAKING:
+                self._fallback.set_audio_level(value)
+            if self._bridge:
+                self._bridge.playbackLevelSignal.emit(value)
 
         def pause_rendering(self) -> None:
             """Halt rendering completely to preserve GPU resources for Companion mode or background tabs."""
@@ -513,6 +522,17 @@ if QT_AVAILABLE:
         def _timer(self) -> QTimer:
             """Expose timer for backward compatibility with existing UI test assertions."""
             return self._fallback._timer
+
+        def shutdown(self) -> None:
+            self.pause_rendering()
+            if self._view is not None:
+                self._view.stop()
+                self._view.deleteLater()
+            if self._page is not None:
+                self._page.deleteLater()
+            self._view = None
+            self._page = None
+            self._web_ready = False
 
         def prewarm(self) -> bool:
             """Start the local WebGL renderer if supported."""
@@ -576,15 +596,23 @@ if QT_AVAILABLE:
 
         def _on_renderer_ready(self) -> None:
             self._web_ready = True
+            if self._bridge:
+                self._bridge.characterSignal.emit(self._character)
+                self._bridge.stateChangedSignal.emit(self._state.value)
+                self._bridge.activeSignal.emit(self._active)
+                self._bridge.reducedMotionSignal.emit(self._reduced_motion)
+            if self._page:
+                self._page.runJavaScript("requestAnimationFrame(() => window.CompanionScene?.onResize())")
             male_vrm_exists = MaleCompanion.vrm_path.is_file()
             female_vrm_exists = FemaleCompanion.vrm_path.is_file()
-            if self._view is not None and (male_vrm_exists or female_vrm_exists):
+            if self._view is not None:
                 self._layout.setCurrentWidget(self._view)
             else:
                 self._layout.setCurrentWidget(self._fallback)
 
         def _on_vrm_missing(self, gender: str) -> None:
-            self._layout.setCurrentWidget(self._fallback)
+            # The scene retains its bundled articulated character.
+            pass
 
         def mode(self) -> str:
             """Return 'REAL 3D MODE' if WebEngine 3D renderer is active, else 'STATIC FALLBACK MODE'."""
@@ -593,7 +621,6 @@ if QT_AVAILABLE:
             has_vrm = male_vrm_exists or female_vrm_exists
             if (
                 HOME_COMPANION_EXPERIMENTAL_3D_ENABLED
-                and has_vrm
                 and self._view is not None
                 and self._web_ready
                 and self._layout.currentWidget() is self._view
@@ -604,7 +631,7 @@ if QT_AVAILABLE:
         def diagnostics(self) -> dict[str, Any]:
             male_vrm_exists = MaleCompanion.vrm_path.is_file()
             female_vrm_exists = FemaleCompanion.vrm_path.is_file()
-            status_msg = "STATIC FALLBACK ACTIVE"
+            status_msg = "3D COMPANION ACTIVE" if self.mode() == "REAL 3D MODE" else "STATIC FALLBACK ACTIVE"
 
             return {
                 "mode": self.mode(),

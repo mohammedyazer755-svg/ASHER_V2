@@ -1,0 +1,97 @@
+'use strict';
+(() => {
+ const $ = id => document.getElementById(id);
+ let bridge = null, snapshot = null, connected = false, submitting = false, signature = '';
+ const input = $('message'), messages = $('messages');
+ function controls() {
+  const blocked = !connected || !snapshot || snapshot.stopped;
+  input.disabled = blocked;
+  $('send').disabled = blocked || submitting || snapshot?.busy || !input.value.trim();
+  $('voice').disabled = blocked;
+  $('stop').disabled = !connected || Boolean(snapshot?.stopped);
+ }
+ function fitInput() { input.style.height = 'auto'; input.style.height = Math.min(176, Math.max(60, input.scrollHeight)) + 'px'; }
+ function focusInput() { input.focus(); }
+ function navigate(page) { if (connected) bridge.navigate(page); }
+ document.querySelectorAll('[data-page]').forEach(b => b.addEventListener('click', () => navigate(b.dataset.page)));
+ document.querySelectorAll('[data-prompt]').forEach(b => b.addEventListener('click', () => { if(input.disabled) return; input.value=b.dataset.prompt;fitInput();controls();focusInput(); }));
+ $('chat-nav').onclick = $('session-link').onclick = () => { messages.scrollTop = messages.scrollHeight; focusInput(); };
+ $('collapse').onclick = () => { document.body.classList.toggle('collapsed'); $('collapse').setAttribute('aria-label', document.body.classList.contains('collapsed') ? 'Expand sidebar' : 'Collapse sidebar'); };
+ $('voice').onclick = () => { if (connected) bridge.toggleVoice(); };
+ $('stop').onclick = () => { if (connected) bridge.stop(); };
+ $('reset').onclick = () => { if (connected) bridge.resetStop(); };
+ $('reauth').onclick = () => { if (connected) bridge.verifySession(); };
+ $('notice-action').onclick = () => navigate('Confirmation');
+ $('jump').onclick = () => { messages.scrollTop = messages.scrollHeight; };
+ messages.addEventListener('scroll', () => { $('jump').hidden = messages.scrollHeight-messages.scrollTop-messages.clientHeight < 100; });
+ input.addEventListener('input', () => {fitInput();controls();});
+ input.addEventListener('keydown', event => {if (event.key==='Enter' && !event.shiftKey && !event.isComposing) {event.preventDefault();$('composer').requestSubmit();}});
+ document.addEventListener('keydown', event => { if(event.ctrlKey && event.key.toLowerCase()==='l'){event.preventDefault();focusInput();} });
+ $('composer').addEventListener('submit', event => {
+  event.preventDefault(); const text = input.value.trim();
+  if (!text || $('send').disabled || !bridge) return;
+  submitting = true; controls();
+  bridge.sendMessage(text, accepted => {
+   if(accepted && input.value.trim()===text){input.value='';fitInput();}
+   submitting=false;controls();focusInput();
+  });
+ });
+ function notice(text, error = false, review = false) {
+  $('notice-text').textContent = text; $('notice').hidden = !text;
+  $('notice').classList.toggle('error', error); $('notice-action').hidden = !review;
+ }
+ function renderTurns(turns) {
+  const next = JSON.stringify(turns); if(signature===next)return;
+  const bottom = messages.scrollHeight-messages.scrollTop-messages.clientHeight < 100;
+  const previous = messages.scrollTop, previousSignature=signature; signature=next;
+  document.body.classList.toggle('has-messages', turns.length>0);
+  // Create text nodes only: model output and user text are never interpreted as HTML.
+  const fragment=document.createDocumentFragment();
+  turns.forEach(turn => {
+   const user=['you','user'].includes(turn.sender.toLowerCase());
+   const article=document.createElement('article');article.className='turn '+(user?'user':'assistant');
+   const content=document.createElement('div');content.className=user?'bubble':'answer';
+   if(!user){const name=document.createElement('div');name.className='assistant-name';name.textContent=turn.sender;content.append(name);}
+   const body=document.createElement('div');body.className='message-body';body.textContent=turn.message;content.append(body);
+   article.append(content);fragment.append(article);
+  });
+  messages.replaceChildren(fragment);
+  if(bottom || !previousSignature) messages.scrollTop=messages.scrollHeight; else messages.scrollTop=previous;
+  $('session-nav').hidden = !turns.length;
+  $('session-link').textContent=turns.find(t=>['user','you'].includes(t.sender.toLowerCase()))?.message || 'Current conversation';
+ }
+ function update(raw) {
+  try { snapshot=JSON.parse(raw); } catch (_) { notice('Could not read assistant status.',true);return; }
+  document.body.classList.toggle('stopped',snapshot.stopped);
+  document.body.classList.toggle('mic-active',snapshot.microphone);
+  $('state-label').textContent=snapshot.stopped?'Stopped':snapshot.state.replaceAll('_',' ').replace(/^./,c=>c.toUpperCase());
+  $('state-label').title=snapshot.message;
+  $('mode-name').textContent=snapshot.apiConfigured?'API configured':snapshot.offline?'Offline voice mode':'Local first';
+  $('mode-detail').textContent=snapshot.apiConfigured?'Configured API requests are enabled':snapshot.offline?'Speech provider is offline-only':'Voice and memory stay on this device';
+  $('voice-label').textContent=snapshot.microphone?'Stop voice':'Start voice';
+  $('voice').setAttribute('aria-pressed',String(snapshot.microphone));
+  $('voice-hint').textContent=snapshot.stopped?'Emergency stop is active. Reset it to continue.':snapshot.microphone?'Listening. Say “Hey Asher” to begin.':'Turn on voice when you’re ready to talk.';
+  $('reset').hidden=!snapshot.stopped; $('reauth').hidden=snapshot.sessionActive;
+  $('pending-count').hidden=!snapshot.pending;
+  if(snapshot.stopped) notice('Voice and actions are stopped.',true);
+  else if(snapshot.error) notice(snapshot.error,true);
+  else if(snapshot.pending) notice('An action needs your approval before it can run.',false,true);
+  else if(snapshot.busy) notice('Asher is working on your request…');
+  else if(snapshot.state==='error') notice(snapshot.message,true);
+  else notice('');
+  renderTurns(snapshot.turns); controls();
+ }
+ if (typeof qt!=='undefined' && typeof QWebChannel!=='undefined') {
+  new QWebChannel(qt.webChannelTransport, channel => {
+   bridge=channel.objects.asher;
+   bridge.snapshot.connect(update);
+   connected=true;
+   bridge.ready();
+   document.body.tabIndex=-1; setTimeout(() => document.body.focus(), 200);
+  });
+ } else {
+  notice('Open ASHER using its desktop launcher to connect voice and commands. This browser view is not connected.',true);
+  $('state-label').textContent='Not connected';
+  $('voice-hint').textContent='Desktop connection required';
+ }
+})();

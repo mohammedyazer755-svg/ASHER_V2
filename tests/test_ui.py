@@ -105,6 +105,46 @@ class QtSmokeTests(unittest.TestCase):
 
         cls.app = QApplication.instance() or QApplication(["asher-ui-test"])
 
+    def test_conversation_home_preserves_turns_across_companion_switch(self) -> None:
+        from asher.ui.window import AsherMainWindow
+        controller = _controller()
+        window = AsherMainWindow(controller)
+        try:
+            window.resize(1440, 900)
+            window.show()
+            self.app.processEvents()
+            self.assertTrue(window.home.chat_panel.isVisible())
+            self.assertFalse(window.home.scroll.isVisible())
+            self.assertFalse(window.home.companion_host._active)
+            controller.submit_text('<b>literal user text</b>')
+            window._refresh_views()
+            self.app.processEvents()
+            self.assertIn('<b>literal user text</b>', window.home.chat_history.toPlainText())
+            self.assertGreater(window.home.chat_history.width(), 600)
+            window.home.set_companion_view(True)
+            self.assertTrue(window.home.companion_listen.isVisible())
+            window.home.set_companion_view(False)
+            self.assertFalse(window.home.companion_host._active)
+            self.assertIn('<b>literal user text</b>', window.home.chat_history.toPlainText())
+            self.assertTrue(window.home.input.isVisible())
+        finally:
+            window.close()
+
+    def test_suggestion_prefills_without_executing(self) -> None:
+        from PySide6.QtWidgets import QPushButton
+        from asher.ui.window import AsherMainWindow
+        controller = _controller()
+        window = AsherMainWindow(controller)
+        try:
+            button = next(b for b in window.home.suggestions.findChildren(QPushButton)
+                          if b.text() == 'Open an app')
+            with patch.object(controller, 'submit_text') as submit:
+                button.click()
+                submit.assert_not_called()
+            self.assertEqual(window.home.input.text(), 'Open calculator')
+        finally:
+            window.close()
+
     def test_window_renders_all_required_views(self) -> None:
         from asher.ui.window import AsherMainWindow
 
@@ -208,6 +248,7 @@ class QtSmokeTests(unittest.TestCase):
         self.assertEqual(kwargs["on_result"], window._reauthentication_result)
         window.close()
 
+    @patch.dict(os.environ, {"ASHER_IMMERSIVE_ORB": "1"})
     def test_real_microphone_level_reaches_both_orbs_and_resets_without_tts_fabrication(self) -> None:
         from dataclasses import replace
 

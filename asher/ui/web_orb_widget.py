@@ -490,9 +490,21 @@ else:
             self._renderer_failed = False
             self._renderer_error = ""
             self._layout.setCurrentWidget(self._view)
+            # A page prepared while its stack is hidden may retain Chromium's
+            # default 100x30 viewport. Deliver the current host geometry once
+            # the native view is attached and visible.
+            QTimer.singleShot(0, self._sync_web_viewport)
             self._fallback.set_audio_level(0.0)
             self.rendererChanged.emit(True, "Local Three.js renderer active")
             self.bridge.publish_snapshot()
+
+        def _sync_web_viewport(self) -> None:
+            if self._shutdown or self._view is None or not self.isVisible():
+                return
+            self._view.resize(max(1, self.width() - 1), self.height())
+            self._layout.invalidate()
+            self._layout.activate()
+            self._view.resize(self.size())
 
         def _activate_fallback(self, reason: str = "") -> None:
             self._web_ready = False
@@ -620,6 +632,7 @@ else:
             self._active = True
             self.bridge.set_active(True)
             self.prewarm()
+            QTimer.singleShot(0, self._sync_web_viewport)
 
         def hideEvent(self, event: Any) -> None:  # noqa: N802
             self._active = False

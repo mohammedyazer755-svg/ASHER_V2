@@ -1,0 +1,1241 @@
+{
+  "base_library_version": 5,
+  "changes": [
+    {
+      "path": ".env.example",
+      "sha256": "779ea9dec0bcd0a988e96d3510fb4b6f45b0f77cb6a0bfb3542c46785267d78b"
+    },
+    {
+      "path": ".gitignore",
+      "sha256": "7b9d11c975dfb6dab71b4118a4706179e86663b1ba865ab465c398bf157562b1"
+    },
+    {
+      "path": ".vscode/settings.json",
+      "sha256": "b3f38d5469db454a51c0c705ae9160a4e133df1f23c19f7086cce7169a544aa9"
+    },
+    {
+      "path": "ASHER_UI5A_GLASS_SHELL.py",
+      "sha256": "6411fdc6c40504847d5652db411883ae833a104055d7573bc40ae7393dbd503b"
+    },
+    {
+      "path": "ASHER_UI5B_REFERENCE_GLASS_HOME.py",
+      "sha256": "abdf6abcb9e5fcd0eb78be685aeecdf3be66b1090afaee68ec8851a64556903c"
+    },
+    {
+      "path": "ASHER_UI5C_FALLBACK_CONTRACT_FIX.py",
+      "sha256": "1e70bf87f18936f139cbea23f128060271478e5859f06529b471154d1383cbe9"
+    },
+    {
+      "path": "ASHER_UI5C_RENDERER_INTEGRATION.py",
+      "sha256": "f4dd907e989d59b82c76ee29a8c83402067750221d95da9dbbfd1c91a9c5f138"
+    },
+    {
+      "path": "ASHER_UI5C_TRANSITION_FIX.py",
+      "sha256": "2d413e48f5abb10c8cc404d9010bf3084bfb51e2a343fcff1d8e0406268c4b29"
+    },
+    {
+      "path": "ASHER_UI5D_PREMIUM_WORKSPACE.py",
+      "sha256": "571d9730371f2aae22188ae30b80b6341f8c60d40d90c2e9279d7762bea855c2"
+    },
+    {
+      "path": "ASHER_UI5E_FINAL_VISUAL_REFINEMENT.py",
+      "sha256": "96e8ced4a6c28e82e1fbb71d68a2ef35fa1059424cdc2120fe331d16f33c04c4"
+    },
+    {
+      "path": "FIXED_IN_0.8.1.txt",
+      "sha256": "45e5d8e8322277188a7a1a5dcb918bb84aba8125d40e545d00efb5aa808680d3"
+    },
+    {
+      "path": "INSTALL_FIRST.txt",
+      "sha256": "a21b48e002c7cfada19f7d3feb8d9e4203c47397aed6d870670e5f0ccbac89d0"
+    },
+    {
+      "path": "INSTALL_UPDATE.cmd",
+      "sha256": "5efc37696e3b3f918f092a4c7080c08cdc784c4d966ed9138365126f5a530ac3"
+    },
+    {
+      "path": "PROJECT_PROGRESS.md",
+      "sha256": "803623a52187b175fac5da370549792e771fb5faafd314290fa0a8aaf3669377"
+    },
+    {
+      "path": "README.md",
+      "sha256": "e6293bd863c32fa63112e6dfdafcd7d1fcb7dee53b649a5066db33b69b580f8a"
+    },
+    {
+      "path": "RUN_ASHER.md",
+      "sha256": "b6326501067323b5b1051e31fecef31358c31801f7c4e6abd9585dd83aab9fb9"
+    },
+    {
+      "path": "SETUP_BRAIN.cmd",
+      "sha256": "2c1498c2fac92bc168b8a40bf85c75e702c79997d31e7b211b76bd1bb3468a7d"
+    },
+    {
+      "path": "START_ASHER.cmd",
+      "sha256": "d17a9d93dbe819fede6f8371c4884c068a2ca7dc54ea6df2409d08c1960f2a1d"
+    },
+    {
+      "path": "START_ASHER_LIVE.cmd",
+      "sha256": "0fd33d1247a99ceef36a66d044afa1bb23d20fe4df99f8bd6282c0813c7f4a7b"
+    },
+    {
+      "path": "START_ASHER_SECURE.cmd",
+      "sha256": "a8fdf39d50d40bde3acb828866b29ff612180c9753c756b7a6b9c91e2acaf05a"
+    },
+    {
+      "path": "START_ASHER_SHARED.cmd",
+      "sha256": "4fa01b3819da144310b764eae7211301886ad388b87f0b4cdd6fc46426a4f4b8"
+    },
+    {
+      "path": "START_HERE.md",
+      "sha256": "11b1c34eec5e63cc5688ba954f6cfcc10612644529dab9cfdb8613b7f92b43a4"
+    },
+    {
+      "path": "VOICE2_CONTINUATION.md",
+      "sha256": "5cfea50327cd4bb59e59d5f6b1fd973ce00352984c2c8521505f81859466bb77"
+    },
+    {
+      "path": "actions/app_launcher.py",
+      "sha256": "640d36859dbfed4870c16dd488c172e56252c0658fc5e43361f138c769fd581a"
+    },
+    {
+      "path": "actions/system_controls.py",
+      "sha256": "ba362ef6823f79af955b039c094a7cfd0c0d14dce16eeabdd497984732ad4d4d"
+    },
+    {
+      "path": "actions/web_search.py",
+      "sha256": "8f7b91c51f3915bd1aec039bac6d475921c589040943cccda87d05145bcdac85"
+    },
+    {
+      "path": "actions/whatsapp_navigation.py",
+      "sha256": "816e9f4bd53b4ab7f9e4ab823994835e6cf555a0505a086287a08fac30f661ea"
+    },
+    {
+      "path": "actions/whatsapp_sender.py",
+      "sha256": "4a54878df009e4ba3f019a33f97ea56c5cd7902bbe2a2d781b0f6c08ad5ace17"
+    },
+    {
+      "path": "android/README.md",
+      "sha256": "d4faa8b7524d1db90dad3244d040855dabaf17a73befac55e8e196c8950e9210"
+    },
+    {
+      "path": "android/app/build.gradle.kts",
+      "sha256": "925623a403910935d6cbeb5653323be43498a507855f7435a91261a268c102ad"
+    },
+    {
+      "path": "android/app/proguard-rules.pro",
+      "sha256": "0dfedc7052f0cef8a6cfeeb240bef7e32d2f7f7448a82ed52230006e438fa9d7"
+    },
+    {
+      "path": "android/app/src/main/AndroidManifest.xml",
+      "sha256": "63f3a2efb7a857220f3df69c9497db15cf3061eddb2dd0d66fcab3f6545b7302"
+    },
+    {
+      "path": "android/app/src/main/java/com/asher/companion/AsherApplication.kt",
+      "sha256": "8df89661a91f038cd322ff27ad18e2944ec1ff016fd8a63c3d7245b7e02d1eac"
+    },
+    {
+      "path": "android/app/src/main/java/com/asher/companion/pairing/PairingManager.kt",
+      "sha256": "f2319af12c229c4585a0acbee7c8ce68dcbc772ef1486614d9dd804b0c70b8e8"
+    },
+    {
+      "path": "android/app/src/main/java/com/asher/companion/pairing/PairingStore.kt",
+      "sha256": "9c2dae1b32fbe1ee116cd21b02d358051ca5d06361e52e37f79bd48c5903c58c"
+    },
+    {
+      "path": "android/app/src/main/java/com/asher/companion/protocol/CompanionSession.kt",
+      "sha256": "959a8046b8868cb857b8e9fdfb2ccfdd02a56bde980700f4562bd58be99e9c5e"
+    },
+    {
+      "path": "android/app/src/main/java/com/asher/companion/protocol/EncryptedChannel.kt",
+      "sha256": "ea2c558a8d2afd4d173ce4a3cfce511d6b3e58af7aa79eda797170bead1c96e3"
+    },
+    {
+      "path": "android/app/src/main/java/com/asher/companion/protocol/Protocol.kt",
+      "sha256": "2e4268d25b3e6b68149392cf0b7589cac11e8f59d7bde616bc91cf595472fed9"
+    },
+    {
+      "path": "android/app/src/main/java/com/asher/companion/protocol/SecureChannel.kt",
+      "sha256": "9d8dcffaae0387ba61c634b6e78142c83221e310b17f3afc1b595c93e80f667d"
+    },
+    {
+      "path": "android/app/src/main/java/com/asher/companion/security/BiometricGate.kt",
+      "sha256": "156f4fdcfb722013c7c205132d78ff433036440fadd1a3e74a37308eeb30b8ef"
+    },
+    {
+      "path": "android/app/src/main/java/com/asher/companion/security/CapabilityGrantStore.kt",
+      "sha256": "727735100d6289ead3c61036b4f7a5bb2636460843a01f8d2264db91fd07ad23"
+    },
+    {
+      "path": "android/app/src/main/java/com/asher/companion/security/CryptoPrimitives.kt",
+      "sha256": "75df3f0f93415d84b2eed6ecb487b265f357d17cd44be12abcfa0c0092b23a96"
+    },
+    {
+      "path": "android/app/src/main/java/com/asher/companion/security/PermissionPolicy.kt",
+      "sha256": "13105fd188a6b7b016d8c417b36a9409f4472f0747df91c8f90059016f79d105"
+    },
+    {
+      "path": "android/app/src/main/java/com/asher/companion/security/RuntimePermissionGate.kt",
+      "sha256": "57e5b71649e8809eae09d5af7e6d1499a22d2fa448a0634f25e36029da8b7cbd"
+    },
+    {
+      "path": "android/app/src/main/java/com/asher/companion/ui/MainActivity.kt",
+      "sha256": "d87fff5ca055c76aea565a75ae7d82015a2cb45b7266a48c1113353472ab0989"
+    },
+    {
+      "path": "android/app/src/main/res/drawable/ic_launcher.xml",
+      "sha256": "aca99bb7dc4ec4c9c5b89b3b4f570fd937fb376d7c8d5de93d1dadbe0c87a913"
+    },
+    {
+      "path": "android/app/src/main/res/values/strings.xml",
+      "sha256": "7219bbf4d3754edf91d16a45fb8b81adf2b8c10e95f122624418314164dab122"
+    },
+    {
+      "path": "android/app/src/main/res/values/themes.xml",
+      "sha256": "10c3b201984a3122070849f485d72e9c61c98cca44452323e7ad77bb3360939e"
+    },
+    {
+      "path": "android/app/src/main/res/xml/network_security_config.xml",
+      "sha256": "dbc726438a7e99c69fdfc39146cd51ef8300dacb236843bbce3ecd2a1712a80f"
+    },
+    {
+      "path": "android/app/src/test/java/com/asher/companion/protocol/ProtocolTest.kt",
+      "sha256": "c9e58545e9990380d17ffeb40bcab991fe94f7f6a98e0c2621073e7d016567bd"
+    },
+    {
+      "path": "android/app/src/test/java/com/asher/companion/protocol/SecureChannelTest.kt",
+      "sha256": "f6f65e4a904f4b20cd2afea10ac253e6f49f2896fedaba502d04a0bfcd8be0bc"
+    },
+    {
+      "path": "android/app/src/test/java/com/asher/companion/security/PermissionPolicyTest.kt",
+      "sha256": "00619b6d78a968ee5b0ebfd643cee7a69f2919d6343418d25205722be0c23553"
+    },
+    {
+      "path": "android/build.gradle.kts",
+      "sha256": "48f7c9d13c50fa379dce0a2b7c028bcffe60d428eada35b12cfb8af28b31c962"
+    },
+    {
+      "path": "android/gradle/wrapper/gradle-wrapper.properties",
+      "sha256": "712d9bc912d4b0d42b0faf8c6afeed13ae31ced75ca28463b1dfc4ced1a4bc9a"
+    },
+    {
+      "path": "android/gradle.properties",
+      "sha256": "8248c4a16d1ccd10213a27ab96d6d27acbff9b93c01b725c940e4071da6240a5"
+    },
+    {
+      "path": "android/pc_mock/__init__.py",
+      "sha256": "7217442d6296fad980d235652ae4a990fdee4de3a63bb7175a47365b319db13c"
+    },
+    {
+      "path": "android/pc_mock/protocol.py",
+      "sha256": "4e8430b4f32d87cc28678fdf37e8ab4d6e2126388fc2a060a00e17bd3fd18448"
+    },
+    {
+      "path": "android/pc_mock/server.py",
+      "sha256": "eb95ad14005bf0f4243ed43e9027225a4c3462a5d301eb6fdce8a8aacf2f511a"
+    },
+    {
+      "path": "android/settings.gradle.kts",
+      "sha256": "150306536fef92d86dd1314b0c8b8356109a943bd0dfdaa478fdad24455164c5"
+    },
+    {
+      "path": "api.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "asher/__init__.py",
+      "sha256": "d5cb65cdc08d073894f270c2e29db0153a7a9f52ec1b34c90676b74033827863"
+    },
+    {
+      "path": "asher/agent/__init__.py",
+      "sha256": "557ab9f9e1987d7e64947f9a4e0e9a037a022b0ad4ecb79a62edc254ed10edd6"
+    },
+    {
+      "path": "asher/agent/controller.py",
+      "sha256": "5f1c024e5c5306090a637c0b13acd733213c46afcccaa0c71896d711d4c03d5e"
+    },
+    {
+      "path": "asher/agent/loop.py",
+      "sha256": "70497adba512c8b2dbc9d35569495c55f5e14eb465cb7aa4c4b901487f0a1a51"
+    },
+    {
+      "path": "asher/brain/__init__.py",
+      "sha256": "01c41cd53bdcea27474a2b2f8e52dc153552b5c8df4b164b79fb3260862917ae"
+    },
+    {
+      "path": "asher/brain/deterministic.py",
+      "sha256": "3e92b12c5fa3b0349265f0d2e8fa8f64c50722733de894dc8fe3ca9155e042ab"
+    },
+    {
+      "path": "asher/brain/personality.py",
+      "sha256": "a8d0d81ea612951ceeb4dcc9ec98e49f3a2dcb55048af6e95f7433c26ffdadc3"
+    },
+    {
+      "path": "asher/brain/plans.py",
+      "sha256": "0535834e2eddf4804129d19631999133b566be0e05b428d132dda45f5e68f37d"
+    },
+    {
+      "path": "asher/brain/providers.py",
+      "sha256": "727ce0a5c03f5a44af987bbe65fd7d6e4b5df4b7f23053795fb1930d5963e085"
+    },
+    {
+      "path": "asher/config.py",
+      "sha256": "749ba288f60c04230b82cbd09ad4b88135d432542867495675f7fe43b1455434"
+    },
+    {
+      "path": "asher/core/__init__.py",
+      "sha256": "99c6caea4cc654d802cfffccee6a5ebdea00c156d8d512814eaacc803e152585"
+    },
+    {
+      "path": "asher/core/cancellation.py",
+      "sha256": "46159ff515c4186bf162a1acc88f4f6040f9b82ea08cf8f2a100566cc0cf9c59"
+    },
+    {
+      "path": "asher/core/redaction.py",
+      "sha256": "916612c844ab5e364c141bb7e706c4efce59ec8ca6013d85d34ffeea4794f16f"
+    },
+    {
+      "path": "asher/core/state.py",
+      "sha256": "606f27515db20e59454e4756d83039d8b98c76260d6a44da2b1cafea8bee4616"
+    },
+    {
+      "path": "asher/memory/__init__.py",
+      "sha256": "52797cd5f276ef0fd9b8482da78c789e725100d4f4905a318762b0695f07f3b5"
+    },
+    {
+      "path": "asher/memory/retrieval.py",
+      "sha256": "19ff54266031c902d4baf564a22b9267daad88a83f3306758084c252c201b17a"
+    },
+    {
+      "path": "asher/memory/store.py",
+      "sha256": "8b4a519a8a3e25f62202e6d4f91901899967f2ecf87a0c39226d6af461798f2f"
+    },
+    {
+      "path": "asher/memory/working.py",
+      "sha256": "a073d6b83d916f9b94318bd3d4d3f903e8ae624322300982c7f5cdc0260e909a"
+    },
+    {
+      "path": "asher/paths.py",
+      "sha256": "aa5d9f18f37b766731a76f40a4727e9054ffb96f78eb4ff0f19b642ad9ccc614"
+    },
+    {
+      "path": "asher/preferences/__init__.py",
+      "sha256": "6d2bf72d11867b31a188c35ab6754b296810d50f2dbc0af1c19acd56e967e393"
+    },
+    {
+      "path": "asher/preferences/schema.py",
+      "sha256": "48302af7f81d5edb243046b87a6ecc6bc23dcef102b842b98d89cb484534bb32"
+    },
+    {
+      "path": "asher/preferences/store.py",
+      "sha256": "1d70a7c520a953f3e04463ddbb102a68ac28d5aed28b0a125f34f19f664c3ab2"
+    },
+    {
+      "path": "asher/security/__init__.py",
+      "sha256": "cea571bc494119681fa46689e32c64dcadb4be3abd1c4a5ec67a67c459b4556c"
+    },
+    {
+      "path": "asher/security/audit.py",
+      "sha256": "df2ee6c5c44e8b5f65525a2a68148bcf39ac4dc0fab6c98a20ecc0818fed30ea"
+    },
+    {
+      "path": "asher/security/confirmations.py",
+      "sha256": "e4da165ae9a555c7ed7b732ea59992f27660a4608f3e2ee7a980a1c5eb7507e3"
+    },
+    {
+      "path": "asher/security/policy.py",
+      "sha256": "4c00959f304da347af6c5bfd630aad49096006ba666186ed73f30fc0cf580f88"
+    },
+    {
+      "path": "asher/security/sessions.py",
+      "sha256": "6f5bc48149c0edb22382bbda4ce3f259d43efb6a149301400f77013b5ece4a16"
+    },
+    {
+      "path": "asher/security/strong_auth.py",
+      "sha256": "f00b44419fbb052e6003593ecafac62028d80617aea9ae57425da476375d4201"
+    },
+    {
+      "path": "asher/security/users.py",
+      "sha256": "d31c527291da808bfc491647a9bb6a9638ffe2f231bbec3754c3c41734337529"
+    },
+    {
+      "path": "asher/storage.py",
+      "sha256": "4919b450c1270adadb73a970c695184b0dca4c03350c310d53843cd78f8b431b"
+    },
+    {
+      "path": "asher/tools/__init__.py",
+      "sha256": "46b911c0897d87eec551e0aa39da84981ffaa841a7868c527f3e2b9741eafabb"
+    },
+    {
+      "path": "asher/tools/browser.py",
+      "sha256": "199ed706bc8aec4554504108f697ebad450dbc8e1e9d92324a4b667da42ecf4d"
+    },
+    {
+      "path": "asher/tools/catalog.py",
+      "sha256": "eaabec626366d44ac324d44ae0e6d677dcc4a079c1b5f748bd385df39360ec72"
+    },
+    {
+      "path": "asher/tools/computer.py",
+      "sha256": "eebfbae0b4f9f0f994ac9409c33f0ef923a0233d2ab9c9a7c7ea1f80049cce2e"
+    },
+    {
+      "path": "asher/tools/files.py",
+      "sha256": "0cc09728dc1988f518e38ae187ed13714e69f1690d6b61bb5a79372ca34bb3c3"
+    },
+    {
+      "path": "asher/tools/memory.py",
+      "sha256": "8b6172aa0dc607adf671643e536cfdad8d9e23fa5d7ba1b7a5efef3205ba4c1e"
+    },
+    {
+      "path": "asher/tools/registry.py",
+      "sha256": "d4ee3a2924939861f072b1094118a9d47a2fa3d7d492da683704c7a2b6906ae5"
+    },
+    {
+      "path": "asher/tools/system.py",
+      "sha256": "86bc9b46c36474b80d40f59a9b94e64cba71025af7474e2a059e2e80bb95c78f"
+    },
+    {
+      "path": "asher/tools/whatsapp.py",
+      "sha256": "19e16e1726f92729de532ff30d8911be20fd82744a13c36514dc43cca9451a30"
+    },
+    {
+      "path": "asher/tools/windows.py",
+      "sha256": "17a21e1fc4ed847257a3f29023d5a1a49e1864dcaf1a01606a40248cacff403b"
+    },
+    {
+      "path": "asher/types.py",
+      "sha256": "53c502a078f9a787dbb9deaede6f4f42d794949c00eafb6dd8cd11465a431d21"
+    },
+    {
+      "path": "asher/ui/__init__.py",
+      "sha256": "a166fa475f547ecb18416e8ce47302e99deec707188dee9c1dd8c532c7128b39"
+    },
+    {
+      "path": "asher/ui/app.py",
+      "sha256": "5e5dbeb343642c487bd37ac9c1808e8ebcb81b6c6703d9cde78bd7709f6f4faa"
+    },
+    {
+      "path": "asher/ui/companion_adapter.py",
+      "sha256": "33a997ef7e20bda4fa01234cc4e23403ff5385a29fbe1e6ce2bc4a85678ca20d"
+    },
+    {
+      "path": "asher/ui/controller.py",
+      "sha256": "e63de58618089627ea1cfb5ab1f921a87d8343fdd32b44dc9466e1c483977925"
+    },
+    {
+      "path": "asher/ui/conversation_home.py",
+      "sha256": "98e9f6c565b431c1af2cf764f19f22a3e9a1440bce10b837d4138443661a0cdb"
+    },
+    {
+      "path": "asher/ui/gesture_interpreter.py",
+      "sha256": "a2093198cbf5613a01f90c892c1ecf195467007ca0dc2f3df45805d2760260a6"
+    },
+    {
+      "path": "asher/ui/home_companion/THIRD_PARTY_NOTICES.md",
+      "sha256": "0f7b578d12b144a8eebd81e0cd6fa8b6b7ae8687a2c85b5a773c86bc63afd2e1"
+    },
+    {
+      "path": "asher/ui/home_companion/assets/female_asher.glb",
+      "sha256": "48e76403293165baff234ba810d9ac4b5851573adec6cf93762572fa4904167c"
+    },
+    {
+      "path": "asher/ui/home_companion/assets/female_companion.png",
+      "sha256": "a58bc787086593e035bfd6ce333816da9cdae4b1c652f40ec864513a7126503b"
+    },
+    {
+      "path": "asher/ui/home_companion/assets/female_figure.png",
+      "sha256": "29ef5a9ecdb354181aeb072b8185e4f4623b2f9e56265a6e20aa1a8b7d515231"
+    },
+    {
+      "path": "asher/ui/home_companion/assets/female_figure_clean.png",
+      "sha256": "07636eddf8ed80ef74572f4b6f5ecb72b1e4d6390f96dcb81d9fdea35476dd60"
+    },
+    {
+      "path": "asher/ui/home_companion/assets/male_asher.glb",
+      "sha256": "e4c87be193c059dc34ebb07b81598771715be4a912e3674e0420e8ecac48f48e"
+    },
+    {
+      "path": "asher/ui/home_companion/assets/male_companion.png",
+      "sha256": "1a8a05ed44d1d3c81b4744b60033dfb3ee3bf273e297007ec85d125d03cf4671"
+    },
+    {
+      "path": "asher/ui/home_companion/assets/male_figure.png",
+      "sha256": "0f77a3b472cbcc0509978823b994e67b95cb30c54e51cc7d43f5540175786b85"
+    },
+    {
+      "path": "asher/ui/home_companion/assets/male_figure_clean.png",
+      "sha256": "76a8f0e4bae20aac9d026bdab537c95feaa416f8604c7cdc8faff1928b21405c"
+    },
+    {
+      "path": "asher/ui/home_companion/bridge.js",
+      "sha256": "f8e101bb09bb068b2b5f04b3b2b41d88570244bdd5fadd476f92480013c47dcf"
+    },
+    {
+      "path": "asher/ui/home_companion/companion_scene.js",
+      "sha256": "995a1c4bcab643e5f179805efa70d2262dbcc70b7ec4ef604102465f793c62e8"
+    },
+    {
+      "path": "asher/ui/home_companion/index.html",
+      "sha256": "d80cba8893ef814aa99e34762b292c5c222ca00544822c38e98624b5925291d2"
+    },
+    {
+      "path": "asher/ui/home_companion/models/README.md",
+      "sha256": "322f1b439afca1cbff699d142c2b68854a1e22b1dc786f1c5da616d1c1176f9b"
+    },
+    {
+      "path": "asher/ui/home_companion/procedural_character.js",
+      "sha256": "f82d37754bf304cc64ed3398043a3669047c033e80eb25c446f0923bdf1eeff6"
+    },
+    {
+      "path": "asher/ui/home_companion/validator.py",
+      "sha256": "70c4c18abb0df259a2994278aa81c494c2f6ab2f1dadbf3ebbee31451e8d95cf"
+    },
+    {
+      "path": "asher/ui/home_companion/vendor/three/addons/loaders/GLTFLoader.js",
+      "sha256": "97642d720f16cc9a0c9844934198e4d0c023bea8e89576d0f7545d03b2d103d2"
+    },
+    {
+      "path": "asher/ui/home_companion/vendor/three/addons/utils/BufferGeometryUtils.js",
+      "sha256": "5c552223a9309883743b80538d6e9cdb45e3227f30d3ec56fb2c39b46e78d595"
+    },
+    {
+      "path": "asher/ui/home_companion/vendor/three/addons/utils/SkeletonUtils.js",
+      "sha256": "b1632a703206c3d830de9fcbe515696770d04b71a15ee6b50afa6d2c3298c86f"
+    },
+    {
+      "path": "asher/ui/home_companion/vendor/three/three.core.min.js",
+      "sha256": "05b2609338c76cd65daf74f3ac515bc9a5045e1b3b33edc07d8c9bd55250fa90"
+    },
+    {
+      "path": "asher/ui/home_companion/vendor/three/three.module.min.js",
+      "sha256": "86bcee248b64f44bcfc23c331ae74619061957d59cab040171dcb6fb5900beb6"
+    },
+    {
+      "path": "asher/ui/home_companion/vendor/three-vrm/LICENSE",
+      "sha256": "279ec82987aec7e72ecb9850bb704a87e352d577bc7581454c30f3551a88ea92"
+    },
+    {
+      "path": "asher/ui/home_companion/vendor/three-vrm/three-vrm.module.min.js",
+      "sha256": "99f943e956e52dbf52bbe418899e8a8ae5e35f5c79a94ab8e404926afc620bf2"
+    },
+    {
+      "path": "asher/ui/home_companion_widget.py",
+      "sha256": "26c52539f9bfd912babfa94bca3eef1744710ee5e5207e5744368d91fb586b69"
+    },
+    {
+      "path": "asher/ui/home_robot_widget.py",
+      "sha256": "6ed74c3e9aa965f3b7e08ffdff7ebc6ce79cc14296d6ba0fcefac1aa9c77773f"
+    },
+    {
+      "path": "asher/ui/orb_widget.py",
+      "sha256": "ffa5a47706c5c18caf59315261184c9b1a03d5a260df2aa5f16bf6406437e1f6"
+    },
+    {
+      "path": "asher/ui/release_theme.py",
+      "sha256": "029c30d58d49ab0fa03f3bcf6c2ffc6741a6b8437500adc0cf9e0bde61055c9e"
+    },
+    {
+      "path": "asher/ui/voiceguard_adapter.py",
+      "sha256": "ee8e0c3f59c48f7422f1049fc9cb85d83673003a62890cc9e2aba2fe00c1598b"
+    },
+    {
+      "path": "asher/ui/web_chat/THIRD_PARTY_NOTICES.md",
+      "sha256": "511c6ae2d2eedae78cbbcc0596862fe4288a35e2c57e07babddf4c96873ec414"
+    },
+    {
+      "path": "asher/ui/web_chat/app.js",
+      "sha256": "ab6932a574c697c76211fd84452523f509bf818b5d217e5fccfb5ad9f57aa112"
+    },
+    {
+      "path": "asher/ui/web_chat/fonts/Geist.ttf",
+      "sha256": "73894e0448cae90a92b6c2f8732b7bb9acb7b94c418bff559dad4a18e1de9659"
+    },
+    {
+      "path": "asher/ui/web_chat/fonts/OFL.txt",
+      "sha256": "1781d2806a07d91c4edf4740b88449fab7d0eadad53f7c351b94cd4d4eb8c00f"
+    },
+    {
+      "path": "asher/ui/web_chat/index.html",
+      "sha256": "24b00318fcb87f809ca5b0fef1b0797262631ac5d7dabcb0f29b7a3163cb061b"
+    },
+    {
+      "path": "asher/ui/web_chat/style.css",
+      "sha256": "afc61f0774322391c95c0f9581183af904fce997274ead17c0a05b43434c3945"
+    },
+    {
+      "path": "asher/ui/web_chat_widget.py",
+      "sha256": "0570c2101e0d0d9cce883a2f43b1b3f5250f394b491a67331bd33a9bf2abd84e"
+    },
+    {
+      "path": "asher/ui/web_orb/THIRD_PARTY_NOTICES.md",
+      "sha256": "c08b0d578f723401084d2084adcb3287e737dd1046b7b1da4f8f8cff12a71278"
+    },
+    {
+      "path": "asher/ui/web_orb/assets/hand_landmarker.task",
+      "sha256": "5ddfd31dca6c3865ee2107a419931776bf3f7331d326ce0599ef71e60b562e7f"
+    },
+    {
+      "path": "asher/ui/web_orb/bridge.js",
+      "sha256": "bd967fc25bdde6b22871b1ede4a112d01896b239755c3da850e39fc6d57039b0"
+    },
+    {
+      "path": "asher/ui/web_orb/hand_tracker.js",
+      "sha256": "bcf36933a5b9ecf504dba03954fddc01b90b5eb66375a24d4af26595c01f4681"
+    },
+    {
+      "path": "asher/ui/web_orb/index.html",
+      "sha256": "1efff1ff8270c92a59e105087db8bef0f74d953f5e060b5003cad9bd6adcf5a9"
+    },
+    {
+      "path": "asher/ui/web_orb/licenses/MEDIAPIPE_LICENSE.txt",
+      "sha256": "8707eef0533987efc5b155d64761eeb6e20793f50b9bd1a68dad1cf4719d0ed8"
+    },
+    {
+      "path": "asher/ui/web_orb/licenses/SAGAR_ORB_REFERENCE_LICENSE.txt",
+      "sha256": "5ba6cba9f789de687c6a3f2f8397f302c05b0cf36d95550c6b74304f0892e43e"
+    },
+    {
+      "path": "asher/ui/web_orb/licenses/THREE_LICENSE.txt",
+      "sha256": "8b378ebe60e2fe500158cb0ac71cb5e8b7d92953c2abcc63a0eb90499653b5bc"
+    },
+    {
+      "path": "asher/ui/web_orb/orb.js",
+      "sha256": "ce6ca137b464355f37b35e6bd8a2cff0f54c6b9acd57a54820c61cf61b05eb98"
+    },
+    {
+      "path": "asher/ui/web_orb/ultron_exact/LICENSE",
+      "sha256": "5ba6cba9f789de687c6a3f2f8397f302c05b0cf36d95550c6b74304f0892e43e"
+    },
+    {
+      "path": "asher/ui/web_orb/ultron_exact/orbScene.js",
+      "sha256": "b124eafd29f22109e13239025ec4ecceece60a3148a682e8016fe9294a2013d8"
+    },
+    {
+      "path": "asher/ui/web_orb/ultron_exact/orbScene.ts",
+      "sha256": "57f8206e851aab726076e20d65576d3dfc288d53ea76ea8754135436610716b0"
+    },
+    {
+      "path": "asher/ui/web_orb/vendor/mediapipe/vision_bundle.mjs",
+      "sha256": "55d7ab624fbb70dcc5adc4ae6d7ea9cfcb569139d3dbfbf2b1deafcb966bc0fe"
+    },
+    {
+      "path": "asher/ui/web_orb/vendor/mediapipe/wasm/vision_wasm_internal.js",
+      "sha256": "e7fd9858e8e8f221d9b96eddc11f8e077f263e0b7bbd79d3cbe882b134274f8c"
+    },
+    {
+      "path": "asher/ui/web_orb/vendor/mediapipe/wasm/vision_wasm_internal.wasm",
+      "sha256": "6a5c64584c2ab61c763b6e204afbdbc7ce1caf7f5216187322bca8df94f646bc"
+    },
+    {
+      "path": "asher/ui/web_orb/vendor/mediapipe/wasm/vision_wasm_module_internal.js",
+      "sha256": "1f1d6215324a1fe62f6742d49a3db911170987ca18ad8c1b75f1a1c82acf2b44"
+    },
+    {
+      "path": "asher/ui/web_orb/vendor/mediapipe/wasm/vision_wasm_module_internal.wasm",
+      "sha256": "617b8e0248dbd27e9d7ece4218004eae4cefb499196d1bb4fa0e3fef21708756"
+    },
+    {
+      "path": "asher/ui/web_orb/vendor/mediapipe/wasm/vision_wasm_nosimd_internal.js",
+      "sha256": "438d1fe8ff7f4d946025bc211c291543c037d8a3785ed4eee60f1f521b236296"
+    },
+    {
+      "path": "asher/ui/web_orb/vendor/mediapipe/wasm/vision_wasm_nosimd_internal.wasm",
+      "sha256": "8a3092d34c79d3f57e6ba8592105e8a90f6b07c27891ffecd14cca428bfd3e31"
+    },
+    {
+      "path": "asher/ui/web_orb/vendor/three/addons/controls/OrbitControls.js",
+      "sha256": "ec3b2a584faebef7d01bb571bc8f5ccb010ee39714fa90b72584378a969999ad"
+    },
+    {
+      "path": "asher/ui/web_orb/vendor/three/addons/postprocessing/EffectComposer.js",
+      "sha256": "4e079a5886152d7e529a59aef644e968ab4d32c6a33ce016b36bf29b2eac26f7"
+    },
+    {
+      "path": "asher/ui/web_orb/vendor/three/addons/postprocessing/MaskPass.js",
+      "sha256": "7cd08eee9d5d6f5578beaddbdcbe9c384f6873810af27f22ab7db3ceeb127aa3"
+    },
+    {
+      "path": "asher/ui/web_orb/vendor/three/addons/postprocessing/OutputPass.js",
+      "sha256": "02e4a261af34de71338185e9e87f0cbe5cba9115608d984363e1269dec1d2272"
+    },
+    {
+      "path": "asher/ui/web_orb/vendor/three/addons/postprocessing/Pass.js",
+      "sha256": "444b409c235ead986893c472e720da1b779a56985c7d10b279c7944b52bd61c5"
+    },
+    {
+      "path": "asher/ui/web_orb/vendor/three/addons/postprocessing/RenderPass.js",
+      "sha256": "817f6c3cdcd0fd41515d112359ea0532568eefb5aabd3b33903957ebca1b8a6a"
+    },
+    {
+      "path": "asher/ui/web_orb/vendor/three/addons/postprocessing/ShaderPass.js",
+      "sha256": "e2500a5913b26bbf5148ceaae644c6edcff06a18b01494ee37bf856353d2ab9d"
+    },
+    {
+      "path": "asher/ui/web_orb/vendor/three/addons/postprocessing/UnrealBloomPass.js",
+      "sha256": "1158bb02f6467889aba19c1a788b9107054d7f6a558498b5e2152db5873bb859"
+    },
+    {
+      "path": "asher/ui/web_orb/vendor/three/addons/shaders/CopyShader.js",
+      "sha256": "a33057d5ac91c43304c186ac0e8816e62bb2ed471d3a00ff3018dfd5c0389718"
+    },
+    {
+      "path": "asher/ui/web_orb/vendor/three/addons/shaders/LuminosityHighPassShader.js",
+      "sha256": "5044f780b6e6cf863947f64c36fe1587132f7fbe395ada863cd1e5f0388dcf1e"
+    },
+    {
+      "path": "asher/ui/web_orb/vendor/three/addons/shaders/OutputShader.js",
+      "sha256": "353479f77a8d7e2629d49ccac9fc2f5dbfdda5442e0adf867b00377a2fcb0cb2"
+    },
+    {
+      "path": "asher/ui/web_orb/vendor/three/three.core.min.js",
+      "sha256": "05b2609338c76cd65daf74f3ac515bc9a5045e1b3b33edc07d8c9bd55250fa90"
+    },
+    {
+      "path": "asher/ui/web_orb/vendor/three/three.module.min.js",
+      "sha256": "86bcee248b64f44bcfc23c331ae74619061957d59cab040171dcb6fb5900beb6"
+    },
+    {
+      "path": "asher/ui/web_orb_widget.py",
+      "sha256": "d734b259fd5e2bda6d2905c85c48c4a00c8eb7f7bbd0770e8caf78c28224917a"
+    },
+    {
+      "path": "asher/ui/window.py",
+      "sha256": "dc62fb7a1db983d8f7300106856908300dd895ab1a6fdc95381fbc2f208b1a1f"
+    },
+    {
+      "path": "asher/ui/workers.py",
+      "sha256": "e98285fe89944b086880a78b97f43c557638c4cecaff5339f1e131dabb70867f"
+    },
+    {
+      "path": "asher/voice/__init__.py",
+      "sha256": "3e805e3d97ad05ee98c694090fcdff0088ccc4221745f0b6e092e8c26585a463"
+    },
+    {
+      "path": "asher/voice/capture.py",
+      "sha256": "3705bba394701f059230563ba8183cc2df04e4b0bc7ed90b5b5447f4cd4c863c"
+    },
+    {
+      "path": "asher/voice/evaluation.py",
+      "sha256": "34994009b93345fcde088261432d94fc7a2263b541413182ba56c4c5cc75c406"
+    },
+    {
+      "path": "asher/voice/pipeline.py",
+      "sha256": "66a6dde6c4a4e08571684e15e17db0e3c91745eef396cf8478192bb9cebef2e2"
+    },
+    {
+      "path": "asher/voice/playback.py",
+      "sha256": "51ae5713a5daa64df7ce9e7d0a3dd650a79bda9d9b53e18960aa395581e8792e"
+    },
+    {
+      "path": "asher/voice/runtime.py",
+      "sha256": "85b91a61154989492886eb42b957cc6361bcfb7ca2f530f28d59a9134d29491b"
+    },
+    {
+      "path": "asher/voice/streaming_wake.py",
+      "sha256": "afbe43afa82a0e1281a76878eee29dd213063acc2f9426b475aa7857727b77e1"
+    },
+    {
+      "path": "asher/voice/telemetry.py",
+      "sha256": "0c6f3ae3eb8d0e5c15d51656008fc99cf23db764901107f80d86ffca4701e347"
+    },
+    {
+      "path": "asher/voice/text_normalizer.py",
+      "sha256": "628ed210c93679220d38e3918f796f7174ebeb4926ecf7c836dfa4969d9a03af"
+    },
+    {
+      "path": "asher/voice/transcription.py",
+      "sha256": "7e36ab73ae752aeb8d2bc254a527cdc42a5f71939dce67c560fe42745a06fcfa"
+    },
+    {
+      "path": "asher/voice/tts.py",
+      "sha256": "c267e2e4adb75a9f52fbe35d021be8102ec2a4258a18c0efc67e6756077a74b2"
+    },
+    {
+      "path": "asher/voice/types.py",
+      "sha256": "4a257fb43983e5c12e84e69d34e4bf9c569d39995172734ca02aea4b125231cd"
+    },
+    {
+      "path": "asher/voice/vocabulary.py",
+      "sha256": "ef37d6ecf9703c6e577bcd519fd6f61747b55b9950d98dfc23396afed020397e"
+    },
+    {
+      "path": "asher/voice/wakeword.py",
+      "sha256": "e332708ae1f34a53ab2e3db288184472b668eded252ecf3e22f48e68a7e35555"
+    },
+    {
+      "path": "asher/voiceguard/__init__.py",
+      "sha256": "723185c5aa949efe2d1c52da0b64102df57ae3656d6370e88c94356bc368cfe6"
+    },
+    {
+      "path": "asher/voiceguard/audio.py",
+      "sha256": "b3e21f92e0823a0e33fea29d06845c9c10b4e402441fe5ff586cd3fde5e474a1"
+    },
+    {
+      "path": "asher/voiceguard/augmentation.py",
+      "sha256": "2694b719d95e102f6dcd2f62dc3e080031dd74e70e87cfa6631ac3598c903d9f"
+    },
+    {
+      "path": "asher/voiceguard/dataset.py",
+      "sha256": "41257a09cb85653cd7204e251ae9dbd01ce6caa481280622d6a9a4579f510b5e"
+    },
+    {
+      "path": "asher/voiceguard/enrollment.py",
+      "sha256": "8c5acd6a07d0c6c72da8ff375783f9319d40a877b84c0578e6ba26cf174a3115"
+    },
+    {
+      "path": "asher/voiceguard/exceptions.py",
+      "sha256": "7700b1b8e00d2665b52d51b2b008bb9b93bf82016f5d90a78767115df4699e7d"
+    },
+    {
+      "path": "asher/voiceguard/features.py",
+      "sha256": "26cc9419782a2b42ed05024fa90d1a6acc54cfb9250fd50cf3af369fb8d33dc3"
+    },
+    {
+      "path": "asher/voiceguard/metrics.py",
+      "sha256": "abd3333f2cd67b544626d0ddac33377aa22049afc351a7a45d4b71bcbab22d89"
+    },
+    {
+      "path": "asher/voiceguard/model.py",
+      "sha256": "bb0a034bf4466896919d9f45d5569bae9d5b66f1178621b738cf919bfb9a7b2e"
+    },
+    {
+      "path": "asher/voiceguard/readiness.py",
+      "sha256": "69655eae6ae6eeb36db489306c34d3ba3bc3c6b2012efd35651199d61bab0dca"
+    },
+    {
+      "path": "asher/voiceguard/recording.py",
+      "sha256": "b29f766130c529890e7b2cdcac734e06c5d63e4487ce6eeb144436ff4cc5d419"
+    },
+    {
+      "path": "asher/voiceguard/schema.py",
+      "sha256": "6565d775d7b2eb2977e881b9276c0a8ecca85038c2d14629a4d0324210e51954"
+    },
+    {
+      "path": "asher/voiceguard/training.py",
+      "sha256": "2da1b54b4d33ed68218dafd8c47b20489087b998fe1a62f42612a872303be419"
+    },
+    {
+      "path": "brain.py",
+      "sha256": "659c7aabd284bada41ec53ad065662a82cb574f25b6de132a3bb7b519e335dcd"
+    },
+    {
+      "path": "check_asher.py",
+      "sha256": "d55e07f0da9ae5f6ae1e0ff7faed523740c7fc69ee48736dc21077016bbca616"
+    },
+    {
+      "path": "commands.py",
+      "sha256": "cd0c1f34731f5df5d381396f5e8b11e7b73e1ebb38a53ef018459bddcf026fab"
+    },
+    {
+      "path": "config.py",
+      "sha256": "fc71a0fc7007e1a0890d2a940f8c3eb8836aaa4e258b4032f4bbf2cb8aa4ba31"
+    },
+    {
+      "path": "conversations.py",
+      "sha256": "e1cda3220ef39e20c5d7a0787dad2cfa0dd03818302ad7ad69c9f185e6d9cb5d"
+    },
+    {
+      "path": "data/apps.json",
+      "sha256": "3b801ed374454255f6c3ed5cf60585a460db0cbd38ac7af6efa9abd11080c76c"
+    },
+    {
+      "path": "data/voice_contacts.json",
+      "sha256": "6706370620918a29a6c64ccebeaad732d1963319a12b95edfd3fd794a758da05"
+    },
+    {
+      "path": "deletion.py",
+      "sha256": "b648f0ee3138bc2a80775b4e9b9f916a0dd6de77d7a736db68eb51d28f986075"
+    },
+    {
+      "path": "docs/RELEASE_NOTES.md",
+      "sha256": "b9cbdcaa2cd9a4770656b1f16661f84f85996f239230df5ec0b683843e6c764c"
+    },
+    {
+      "path": "docs/VALIDATION.md",
+      "sha256": "cfa5b86891a61d3f3a9fe204cd38f550e6f36f1e018da54bff203d3414e7e477"
+    },
+    {
+      "path": "docs/WAKE_V2.md",
+      "sha256": "d1942112dc85ccfb49b7c8d17f4c371ecdcf8429b46bed2fe729f5feea6604e2"
+    },
+    {
+      "path": "docs/assets/asher-companion.png",
+      "sha256": "9c81ddbf5dce5492c24ac843d40dab4216305e694fd3d443115294a73847b37e"
+    },
+    {
+      "path": "docs/assets/asher-demo-preview.gif",
+      "sha256": "0b23a14353ed41022b94bb77a23b2e63325bf07ef8bf22e21c9c02760d7cbb48"
+    },
+    {
+      "path": "docs/assets/asher-demo.mp4",
+      "sha256": "7d20f9dc9f5aed1db7c9a5bdab87e340c305bbc208c2b30506bc279cd30bd198"
+    },
+    {
+      "path": "docs/assets/asher-workspace.png",
+      "sha256": "395f824bb882050b75aad920ed8608988f90c914aa7e01742835e7fc93daf91f"
+    },
+    {
+      "path": "docs/assets/clean-chat.png",
+      "sha256": "72eac1441ea8add067924815feaa2724e23a5c3932f69e00ea36a70978fbcdf1"
+    },
+    {
+      "path": "docs/assets/clean-compact.png",
+      "sha256": "9e452e3fe9925a52ee811b0338fe23c0ead89bd947f9c55c70ab823ff601df3c"
+    },
+    {
+      "path": "docs/assets/clean-companion.png",
+      "sha256": "9e033d28d31f7b6c0fd499423b894025dd961eb4fd152451a8c4cc3d5f102d6c"
+    },
+    {
+      "path": "docs/assets/clean-home.png",
+      "sha256": "926d35c7da4d07c3840bdf1aaae406705c93fefbc8a9a682090abe6d2ba90153"
+    },
+    {
+      "path": "docs/assets/release-compact.png",
+      "sha256": "896ee8e2275ec1a068bf940571ff0f2a04304dd069f938ec966460010e94d723"
+    },
+    {
+      "path": "docs/assets/release-female.png",
+      "sha256": "7cc9f8296d09fa37a5df00218320116d08f37ce6d4b62a8ca91d93ae09a0b53e"
+    },
+    {
+      "path": "docs/assets/release-male.png",
+      "sha256": "09fd1b3f287a0811d1a60e8a178c4e99c0619d89e05ace79ab3b70262e83bc55"
+    },
+    {
+      "path": "docs/assets/revision-anime-female.png",
+      "sha256": "1ae5f127b85bf5035ee2b3753f9149083f09aa94030ba6675d1d71dc85e30671"
+    },
+    {
+      "path": "docs/assets/revision-anime-male.png",
+      "sha256": "1ae5f127b85bf5035ee2b3753f9149083f09aa94030ba6675d1d71dc85e30671"
+    },
+    {
+      "path": "docs/assets/revision-orb.png",
+      "sha256": "ba5e218238a9eaa48e63cdb2514f78f9878f20fca48c3d2db1629026e3fb2285"
+    },
+    {
+      "path": "docs/assets/studio-anime.png",
+      "sha256": "b72bc50c9a93345b40b804253c7cd884216d8352bac1761ae4de49728dec22ab"
+    },
+    {
+      "path": "docs/assets/studio-compact.png",
+      "sha256": "f4aed67170288a097b8bfa9fe269329362cdbdfd50d63de29533d956dad32f8c"
+    },
+    {
+      "path": "docs/assets/studio-orb.png",
+      "sha256": "c1f3b62ebffabd89db028fec101abb0811f52900b805205164f1a2b059f6d3fe"
+    },
+    {
+      "path": "docs/assets/web-home.png",
+      "sha256": "3aa0c1d5c0893ae2e88d8003a4762896ad95cda33b81795623d0b260f6967931"
+    },
+    {
+      "path": "docs/conversation_ui_changes.json",
+      "sha256": "bca7f0469c5edaa062f33eadcbb3cc99175734c73f3418984b138502d7996ab0"
+    },
+    {
+      "path": "docs/release_changes.json",
+      "sha256": "17345564987a2f9cc3fed6a6414ca5f6782a6ca5f5748952d4f6b4720d237d3e"
+    },
+    {
+      "path": "docs/revision_changes.json",
+      "sha256": "c9d12e9217b0e13c36af3f7653dc3f2a656035fa028b0d270216b209122caedb"
+    },
+    {
+      "path": "docs/studio_changes.json",
+      "sha256": "c0df51424e36ca37faca10e424e46d6edc059da7c1de45696ac8817bb18470da"
+    },
+    {
+      "path": "evaluate_voice_accuracy.py",
+      "sha256": "ecea9a6cebf399a2ba847c6d39f686782f9c175b7ccfbd7df47e57f0bfd044d4"
+    },
+    {
+      "path": "full_suite_current_fail.txt",
+      "sha256": "c9958ca50b2c631a246ac8294b35d3bd73cb9a434b281fbe39cd1559116dadc3"
+    },
+    {
+      "path": "history.json",
+      "sha256": "cdd5415fa3cef2cb1c311be13990eb18ad632d417122ff976add319b57773d2c"
+    },
+    {
+      "path": "history.py",
+      "sha256": "a59f82c10276861c73e40b723cc1d04c464ea0c9c24b7355c88b448e0cc053ab"
+    },
+    {
+      "path": "install_update.ps1",
+      "sha256": "bdb361981674d0a6647cc90f1785d45b1fe51884ac7dbf905a2f3fd0fa322d22"
+    },
+    {
+      "path": "intents.py",
+      "sha256": "4ccf0d3eb3d32528cd171f2321c398ac7d861af2c56575770a42ec9f361e27c1"
+    },
+    {
+      "path": "main.py",
+      "sha256": "bc096448d23858c9ec1fb422d73d4caf0bfdbec449da2c8f895ff4c21121e064"
+    },
+    {
+      "path": "memory.json",
+      "sha256": "8be8d4e52a755d05552d1b5ce2ad35c605189244b03f204298fc13a1f9eae9cd"
+    },
+    {
+      "path": "memory.py",
+      "sha256": "8d1a77f4fd429eee5ab1a8c0e754c2e920a3ab29cba33233323ad48b9f8e10c8"
+    },
+    {
+      "path": "nlu.py",
+      "sha256": "1cbd812829bfadff3d21e0bc14e1dd73537a5a0b43b74942f7ad7afa2a20ee37"
+    },
+    {
+      "path": "patterns.py",
+      "sha256": "051d54a909fe9be6a326104a4f6d0879e5f366bd70bb7a82f94e7695678c17d0"
+    },
+    {
+      "path": "planner.py",
+      "sha256": "76b84b3cc8a64b829b72aacea5533de3aaccb9fa8427f12ff52f2dc1c2b8c16a"
+    },
+    {
+      "path": "progress.md",
+      "sha256": "a403c68c9ffff28e3757375c168508c45261148fda70ee0f151915b582620dcc"
+    },
+    {
+      "path": "record_wake_session.py",
+      "sha256": "e61b004094e0f428690c4bb39424002a5f912ce017c627ec01ea3426a106ddf1"
+    },
+    {
+      "path": "requirements-core.txt",
+      "sha256": "b7757074784087b29c0592e6c53bc2d3d5d9434617f671c8bd124c2d4589b39e"
+    },
+    {
+      "path": "requirements-optional.txt",
+      "sha256": "8254c626a06a99d4df891f0b403f7ce7db9d258472ae0ba71cc6fa2ff770de48"
+    },
+    {
+      "path": "requirements.txt",
+      "sha256": "7cdf20dfe5e29c341d8d8e21935076ab388258f1d1f9e6c3cd381a675337afab"
+    },
+    {
+      "path": "responses.py",
+      "sha256": "5c726bf133ff6795464ebd29c1eb01289b28fc2e605ce99974d92a6a8174d669"
+    },
+    {
+      "path": "run_asher.ps1",
+      "sha256": "f5174a5fa33c12584da9bd1f339b8551783bff26019a1a0e74e835ca84e5fae8"
+    },
+    {
+      "path": "run_tests.ps1",
+      "sha256": "4dedf8ca5dae9ad68297860ef384d321df83605791d00124fc9c9c6d279b7e55"
+    },
+    {
+      "path": "search.py",
+      "sha256": "cf6088badfdbc763113ab73e941857514f90cba667aea4468859ac3cac65e13e"
+    },
+    {
+      "path": "setup_asher.ps1",
+      "sha256": "64d61d72dddb962c75b39a63850da0dd4a8b75caa589148042f741c3a010d94c"
+    },
+    {
+      "path": "setup_brain.py",
+      "sha256": "6b4c794eaa00a816412fbcb014dd747c4085d9016fa5a5bfdc787032c8cec6ef"
+    },
+    {
+      "path": "setup_release.ps1",
+      "sha256": "5e07b9f5e53743dbbbbd84b282d2a79896b079f8516f922e4e2f74c5ab615bc3"
+    },
+    {
+      "path": "test.py",
+      "sha256": "941a754b034b851a5a6ff78c797889572a94bd91335a4222d0c177c517e9376d"
+    },
+    {
+      "path": "test_voice_accuracy.py",
+      "sha256": "61c5e92e8b4649abb9509564d8e589d028c296f75389cac66cb0af826437bee1"
+    },
+    {
+      "path": "tests/__init__.py",
+      "sha256": "41530fb53ccc1a89230ffb2095e29ff6576693b904bc1e657a4372d73f5653d3"
+    },
+    {
+      "path": "tests/test_agent_integration.py",
+      "sha256": "ef7aeed4403445177a292c05d67b546445f2ac67474683c07d4bc731c1a41c82"
+    },
+    {
+      "path": "tests/test_android_protocol.py",
+      "sha256": "3b850b2cfe9bbd4f43e6c39c2567b6dec088b14719bb3a1ff114ab227e9eeb3d"
+    },
+    {
+      "path": "tests/test_cinematic_state_bridge.py",
+      "sha256": "26b5f99b6939b3617608465f3cb5c2b9aac97724b50c72dd6d53fd4ba71940d6"
+    },
+    {
+      "path": "tests/test_companion_mode.py",
+      "sha256": "47426903d2bd494f46c8982dff48cccdf69d7d4c181851149c58bc98873ee5b7"
+    },
+    {
+      "path": "tests/test_gesture_interpreter.py",
+      "sha256": "bd0257ae96a77eb8b448a52a6f3f6b14dd8c577c34ec5e3ddf9cec46a10ff023"
+    },
+    {
+      "path": "tests/test_home_companion.py",
+      "sha256": "f8fb8a7575a518da36f1343d11c7cd64f04ef0a44d7b4586666bccc15f3b8cf6"
+    },
+    {
+      "path": "tests/test_home_robot_widget.py",
+      "sha256": "ffbed78d61f203b501896372e15e7e0006b6097b4bf421d1e2860cf48ef87cd5"
+    },
+    {
+      "path": "tests/test_import_safety.py",
+      "sha256": "3136697aaa0433358313de5218db1eecef288d569dae2a67cf9f083dd0dd15a3"
+    },
+    {
+      "path": "tests/test_orb_widget.py",
+      "sha256": "cbfe426e21dd1aca9e5af90e6ca3349344583af836046535088650545a2ef4af"
+    },
+    {
+      "path": "tests/test_preferences.py",
+      "sha256": "223fff1c7dded86882229735c35a7588682c2f35fc3c223eabaaab94d0b4bbd6"
+    },
+    {
+      "path": "tests/test_providers.py",
+      "sha256": "b1515a68f4598071f3f7f715748094c7b474201e0bd8d4ecdfcbfafd08605b38"
+    },
+    {
+      "path": "tests/test_release.py",
+      "sha256": "a8ae7473ad8d599e9842ae28ec255f32a1b7a7f391aa902046a95d0171874950"
+    },
+    {
+      "path": "tests/test_security.py",
+      "sha256": "2860f69b97b6133fc9cf7cfd296af99111a87103e8bcd73c9c21bf33c29bb435"
+    },
+    {
+      "path": "tests/test_shared_release.py",
+      "sha256": "6a9c85949ccd9dc5c874e1d26ec8c64e5bd6ef60190b0500d2de81838dc70f05"
+    },
+    {
+      "path": "tests/test_tools_safety.py",
+      "sha256": "97f1cbcfde0c0399944554351be8c0c6e5157a94c7f929c490edfde4ea9e390e"
+    },
+    {
+      "path": "tests/test_train_voiceguard_cli.py",
+      "sha256": "0dce8bd3b464fc0baced9418e59903948a2348393492bd56ed71cce027ea70fa"
+    },
+    {
+      "path": "tests/test_tts.py",
+      "sha256": "66d270cf2ca19480b73863bee3d34847a63c19c7f3a7e34474a37477448d02ff"
+    },
+    {
+      "path": "tests/test_ui.py",
+      "sha256": "3927b5a451bc98582bc999d28c7b82e7e7d96f0f8a2d612e919725a7f51d77a5"
+    },
+    {
+      "path": "tests/test_ui_adapter.py",
+      "sha256": "99589e53db6bf4388afe4ee807f3a2da647aba5e4b99322095a88f2aa1399c97"
+    },
+    {
+      "path": "tests/test_voice_accuracy_cli.py",
+      "sha256": "6e30c811f7e81fb054ec4c2e8c35695e8f6717ac8bd30f695779e2825253591f"
+    },
+    {
+      "path": "tests/test_voice_transcription.py",
+      "sha256": "920aeb988fa341294279b388af9123cdcd901473f8a51e1847b1b59243133108"
+    },
+    {
+      "path": "tests/test_voice_vocabulary.py",
+      "sha256": "bd44f68e8915e461dde59dabdd3c50c3c96278a4b44bad61cfd2e051e2258851"
+    },
+    {
+      "path": "tests/test_voice_wake_capture.py",
+      "sha256": "5fe6294fd42d6769efc72ed4352369847b6cd28d04caec0fe8f16214a6046c26"
+    },
+    {
+      "path": "tests/test_voiceguard_collect.py",
+      "sha256": "0f255b9355bd9cbe9bd4718377f899726f43d520c4ab7c7e8640a0034457fb1c"
+    },
+    {
+      "path": "tests/test_voiceguard_lifecycle_regressions.py",
+      "sha256": "d34195c90bb309aa2164e26d19c2c000dac76f3c7d69d11165dddf1426140746"
+    },
+    {
+      "path": "tests/test_voiceguard_metrics.py",
+      "sha256": "a667e6c0b1045a42b50b0a547c5ac332e415716efb5f705dd0983b5111a36119"
+    },
+    {
+      "path": "tests/test_voiceguard_readiness.py",
+      "sha256": "cb9b0aa441fdee48d3b3037bfeee8ed11fb4e786826be7db96414a74e9ca657e"
+    },
+    {
+      "path": "tests/test_voiceguard_recording.py",
+      "sha256": "3fefe72d1ff5cb47b2312768738ba8ec8f4fb7c63bdeaec86265705904638d6b"
+    },
+    {
+      "path": "tests/test_voiceguard_training.py",
+      "sha256": "4f5af223994e3b1d2df92eea8e5fb483b9ebabcba9a3a29f797880a6bf3e50c9"
+    },
+    {
+      "path": "tests/test_voiceguard_ui_adapter.py",
+      "sha256": "69141ba3ea7bc21b6f639ba453fa9872e66eff59feab3f03e8f36635d27975ad"
+    },
+    {
+      "path": "tests/test_wake_word_runtime_binding.py",
+      "sha256": "af605561231df9bc400d9acd79ef871b7beb837492ad925e2e0793fa66aada05"
+    },
+    {
+      "path": "tests/test_web_chat.py",
+      "sha256": "ff3434b50809ad10301900b1a79c2839a402b35429783e90912726a84929bfe4"
+    },
+    {
+      "path": "tests/test_web_orb.py",
+      "sha256": "6a3208c72745b28206482865b3fd3000f073227db624f2f05c9faf6fbc7a6d00"
+    },
+    {
+      "path": "train_voiceguard.py",
+      "sha256": "ba025499584c13f1124736171b723b3866f058561056c93ea979be76d256f442"
+    },
+    {
+      "path": "train_voiceguard_ecapa.py",
+      "sha256": "80b8afa6c9c1f1842146563433eda9a53036ef5f9ac0651c24a0604521254c58"
+    },
+    {
+      "path": "train_wakenet_v1.py",
+      "sha256": "251cb7797d835c5859b3a45f085413596a0c42082a8f5da25db35bfcada30b0b"
+    },
+    {
+      "path": "train_wakenet_v2.py",
+      "sha256": "ba74a19b7d0196ce2406b8e58a40995742c7d2e08e8c6fca4af6371a71f36e2c"
+    },
+    {
+      "path": "ui5c_fail.txt",
+      "sha256": "f4e01237d0d57b5aa4cbc69a62cbbed121cddb0a89cf45fde5004d6e9ee6664e"
+    },
+    {
+      "path": "ui5c_one_fail.txt",
+      "sha256": "af25303d3c4384371778a76e0f9fdc04f961f498c4ebf63f22ff7a7568a109df"
+    },
+    {
+      "path": "utils.py",
+      "sha256": "056a533390e138b9c92fbf9a392c7a869f4f38ee5e3f060b4ef06d71b6d7efaf"
+    },
+    {
+      "path": "verify_upgrade.py",
+      "sha256": "c5d57f6993faf7a2932882ed368ee14dc0de0d4f144576de181b49be763b3e36"
+    },
+    {
+      "path": "voice/listener.py",
+      "sha256": "acadba226798925df45c6fbe9bb97eb6785f0285e76369d297a8ac09462ec486"
+    },
+    {
+      "path": "voice/text_normalizer.py",
+      "sha256": "ddb14855a7ae1696d084e2d09b72b934bf202982e39daf8292e591cb9a7d0d74"
+    },
+    {
+      "path": "voice_diagnostics.py",
+      "sha256": "a5891b657fd9fb2f6bab6b99a9b20ac4022d24e6e77dabf9bbf1a2f21c43dbc1"
+    },
+    {
+      "path": "voiceguard_collect.py",
+      "sha256": "2b7a56ce01eae987e29b2856d9e057f476cf0b44f684c12397ee56eca106880c"
+    },
+    {
+      "path": "voiceguard_enroll.py",
+      "sha256": "a34415dfcfc1a81e8870a3d4637c0d99641a5858efc8731ff17e1b0b52b041c1"
+    }
+  ]
+}

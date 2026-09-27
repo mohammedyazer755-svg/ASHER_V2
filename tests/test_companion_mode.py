@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import unittest
+from unittest.mock import patch
 
 from asher.core.state import AssistantState
 from asher.ui import is_available
@@ -21,6 +22,11 @@ class CompanionModeContractTests(unittest.TestCase):
 
 @unittest.skipUnless(is_available(), "PySide6 is optional; install it for companion-mode smoke tests")
 class CompanionModeQtTests(unittest.TestCase):
+    def setUp(self):
+        self.orb_opt_in = patch.dict(os.environ, {"ASHER_IMMERSIVE_ORB": "1"})
+        self.orb_opt_in.start()
+        self.addCleanup(self.orb_opt_in.stop)
+
     @classmethod
     def setUpClass(cls) -> None:
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")

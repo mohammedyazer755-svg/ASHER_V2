@@ -58,6 +58,7 @@ class DesktopStatus:
     # Presentation-only normalized RMS from real microphone frames. TTS never
     # fabricates this signal and raw PCM is never stored in desktop status.
     microphone_level: float = 0.0
+    playback_level: float = 0.0
 
 
 @dataclass(frozen=True, slots=True)

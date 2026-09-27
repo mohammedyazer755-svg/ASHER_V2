@@ -23,6 +23,12 @@ class SystemTools:
         empty = {"type": "object", "properties": {}, "required": [], "additionalProperties": False}
         return (
             ToolDefinition(
+                name="system.local_time", description="Read the local system date, time and timezone.",
+                input_schema=empty, policy=ToolPolicy("public_clock", RiskLevel.CONVERSATION),
+                timeout_seconds=2, handler=self.local_time, idempotent=True,
+                preview=lambda args: ("system clock", "Read local date and time", {}),
+            ),
+            ToolDefinition(
                 name="system.volume_up", description="Increase Windows master volume.", input_schema=empty,
                 policy=ToolPolicy("media", RiskLevel.HARMLESS_LOCAL), timeout_seconds=10,
                 handler=lambda args, ctx: self._media_key("volumeup", ctx, "Volume up"),
@@ -55,6 +61,16 @@ class SystemTools:
                 handler=self.lock,
                 preview=lambda args: ("Windows workstation", "Lock the workstation and require sign-in to resume", {}),
             ),
+        )
+
+    def local_time(self, arguments: dict[str, Any], context: ToolContext) -> ToolResult:
+        context.cancellation.raise_if_cancelled()
+        now = datetime.now().astimezone()
+        return successful_result(
+            context.metadata["call_id"], context.metadata["tool_name"],
+            now.strftime("It is %I:%M %p on %A, %d %B %Y (%Z)."),
+            (Evidence("system_clock", "Read from this computer", {"iso8601": now.isoformat()}),),
+            dry_run=context.dry_run,
         )
 
     def _media_key(self, key: str, context: ToolContext, label: str) -> ToolResult:

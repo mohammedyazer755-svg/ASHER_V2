@@ -59,7 +59,14 @@ class PolicyEngine:
         if policy.risk is RiskLevel.CONVERSATION:
             return PolicyDecision(DecisionKind.ALLOW, "Conversation is available to guests")
 
-        if actor.role is Role.GUEST:
+        shared = session.auth_method is AuthMethod.SHARED_LOCAL
+        if shared:
+            # Shared mode grants explicit computer capabilities, not owner identity.
+            shared_capabilities = {"open_app", "close_app", "media", "public_web", "screenshot", "computer_control", "security"}
+            if policy.capability not in shared_capabilities or policy.risk >= RiskLevel.FINANCIAL_OR_SECURITY:
+                return PolicyDecision(DecisionKind.DENY, "This capability is unavailable in shared microphone mode")
+
+        if actor.role is Role.GUEST and not shared:
             return PolicyDecision(DecisionKind.DENY, "Guests cannot access private data or tools")
 
         if actor.role is Role.TRUSTED:
@@ -74,7 +81,7 @@ class PolicyEngine:
                 return PolicyDecision(DecisionKind.DENY, "This capability was not granted to the trusted user")
 
         if policy.risk is RiskLevel.HARMLESS_LOCAL:
-            if session.auth_method in {AuthMethod.VOICE, AuthMethod.LOCAL_UI, AuthMethod.DEVICE_CREDENTIAL}:
+            if session.auth_method in {AuthMethod.VOICE, AuthMethod.LOCAL_UI, AuthMethod.DEVICE_CREDENTIAL, AuthMethod.SHARED_LOCAL}:
                 return PolicyDecision(DecisionKind.ALLOW, "Authenticated harmless local action")
             return PolicyDecision(DecisionKind.DENY, "Authentication is required")
 

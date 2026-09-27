@@ -119,6 +119,15 @@ class CompanionController:
             raise ValueError("Guest voice access must use create_guest_session()")
         return self.sessions.create(actor, AuthMethod.VOICE, suspicious=suspicious)
 
+    def create_shared_voice_session(self) -> SessionContext:
+        import os
+        if os.getenv("ASHER_SHARED_VOICE", "0") != "1":
+            raise PermissionError("Shared microphone mode is not enabled")
+        session = self.sessions.create(guest_actor(), AuthMethod.SHARED_LOCAL)
+        self.audit.append("shared_voice_session", actor_id="guest", session_id=session.session_id,
+                          outcome="Shared microphone: speaker identity not verified")
+        return session
+
     def create_guest_session(self) -> SessionContext:
         return self.sessions.create(guest_actor(), AuthMethod.NONE)
 
@@ -126,6 +135,10 @@ class CompanionController:
         current = self.sessions.get(session.session_id)
         if current is None or current != session:
             return None
+        if current.auth_method is AuthMethod.SHARED_LOCAL:
+            import os
+            if os.getenv("ASHER_SHARED_VOICE", "0") != "1":
+                return None
         actor = self.users.get(current.actor.user_id)
         if session.actor.role is Role.GUEST:
             return current if current.actor.user_id == "guest" and current.actor.role is Role.GUEST else None
@@ -431,6 +444,15 @@ class CompanionController:
             context["last_app"] = last_app
         if last_search_query and any(token in lowered for token in ("that", "it", "the same", "same topic", "previous topic", "same thing", "previous search")):
             context["last_search_query"] = last_search_query
+        # Recent dialogue is session scoped and stays with on-device providers.
+        # It is not long-term memory and is not supplied to remote providers.
+        context["local_conversation"] = [
+            {"role": turn.role, "text": redact_text(turn.text)[:1600]}
+            for turn in self.working_memory.recent(session.session_id, limit=8)
+        ]
+        emotional = infer_emotional_context(text)
+        if emotional is not None:
+            context["emotional_guidance"] = emotional.response_guidance
         self.working_memory.append(session.session_id, "user", redact_text(text))
         self.loop.states.transition(
             AssistantState.THINKING,
@@ -459,7 +481,7 @@ class CompanionController:
                 provider="local-policy",
             )
         emotional = infer_emotional_context(text)
-        if emotional is not None and not plan.steps and plan.response:
+        if emotional is not None and plan.provider == "fallback" and not plan.steps and plan.response:
             response = {
                 "frustrated": "That sounds frustrating. I can help break it into the next practical step.",
                 "tired": "You sound tired, so I’ll keep this brief. What is the smallest useful next step?",

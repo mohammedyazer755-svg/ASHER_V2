@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin } from '@pixiv/three-vrm';
+import { createCharacter } from './procedural_character.js';
 
 // ASHER 3D VRM Companion Scene
 class CompanionScene {
@@ -10,6 +11,8 @@ class CompanionScene {
     this.reducedMotion = false;
     this.state = 'STANDBY';
     this.audioLevel = 0.0;
+    this.playbackLevel = 0.0;
+    this.animationFrame = null;
     this.activeCharacter = 'male';
     this.targetCharacter = 'male';
 
@@ -101,8 +104,17 @@ class CompanionScene {
 
     // 7. Window Resize Listener
     window.addEventListener('resize', this.onResize.bind(this));
+    this.resizeObserver = new ResizeObserver(() => this.onResize());
+    this.resizeObserver.observe(this.container);
 
     this.isReady = true;
+    const b = window.CompanionBridge;
+    if (b) {
+      this.onStateChanged(b.state);
+      this.switchCharacter(b.character);
+      this.reducedMotion = b.reducedMotion;
+      this.active = b.active;
+    }
     if (window.CompanionBridge) {
       window.CompanionBridge.notifyReady();
     }
@@ -130,7 +142,7 @@ class CompanionScene {
     this.lights.platform.position.set(0, 0.05, 0.2);
     this.scene.add(this.lights.platform);
 
-    this.lights.core = new THREE.PointLight(0x00f0ff, 1.2, 1.8);
+    this.lights.core = new THREE.PointLight(0x00f0ff, 0.25, 1.8);
     this.lights.core.position.set(0, 1.15, 0.35);
     this.scene.add(this.lights.core);
   }
@@ -165,7 +177,14 @@ class CompanionScene {
     this.loader = new GLTFLoader();
     this.loader.register((parser) => new VRMLoaderPlugin(parser));
 
-    // Attempt to load male and female VRMs
+    // Original articulated 3D characters are always available offline.
+    for (const kind of ['male', 'female']) {
+      this.vrms[kind] = createCharacter(kind);
+      this.vrms[kind].scene.visible = kind === this.activeCharacter;
+      this.scene.add(this.vrms[kind].scene);
+    }
+    this.fitCameraToVrm(this.vrms[this.activeCharacter]);
+    // Optional user-supplied VRMs replace the built-in characters.
     this.loadVrm('male', './assets/male_asher.vrm');
     this.loadVrm('female', './assets/female_asher.vrm');
   }
@@ -182,6 +201,7 @@ class CompanionScene {
           console.warn(`No VRM found in ${url}`);
           return;
         }
+        if (this.vrms[gender]) this.scene.remove(this.vrms[gender].scene);
         this.vrms[gender] = vrm;
         this.scene.add(vrm.scene);
 
@@ -323,7 +343,8 @@ class CompanionScene {
   }
 
   onStateChanged(newState) {
-    this.state = newState || 'STANDBY';
+    this.state = String(newState || 'STANDBY').toUpperCase();
+    if (this.state !== 'SPEAKING') this.onPlaybackLevel(0);
   }
 
   onAudioLevel(level) {
@@ -331,10 +352,20 @@ class CompanionScene {
   }
 
   setActive(isActive) {
-    this.active = Boolean(isActive);
-    if (this.active) {
-      this.clock.start();
-      this.animate();
+    const next = Boolean(isActive);
+    if (this.active === next) return;
+    this.active = next;
+    if (this.animationFrame !== null) cancelAnimationFrame(this.animationFrame);
+    this.animationFrame = null;
+    if (this.active && this.clock) { this.clock.start(); this.animate(); }
+  }
+
+  onPlaybackLevel(level) {
+    this.playbackLevel = Math.max(0, Math.min(1, Number(level) || 0));
+    if (this.playbackLevel === 0) {
+      const vrm = this.vrms[this.activeCharacter];
+      if (vrm?.expressionManager) { vrm.expressionManager.setValue('aa', 0); vrm.update(0); }
+      if (this.renderer && this.scene && this.camera) this.renderer.render(this.scene, this.camera);
     }
   }
 
@@ -345,8 +376,8 @@ class CompanionScene {
   onResize() {
     if (!this.container || !this.renderer || !this.camera) return;
 
-    const width = this.container.clientWidth || window.innerWidth;
-    const height = this.container.clientHeight || window.innerHeight;
+    const width = Math.max(1, this.container.clientWidth || window.innerWidth || 420);
+    const height = Math.max(1, this.container.clientHeight || window.innerHeight || 560);
 
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
@@ -356,12 +387,13 @@ class CompanionScene {
     if (currentVrm) {
       this.fitCameraToVrm(currentVrm);
     }
+    this.renderer.render(this.scene, this.camera);
   }
 
   // Main Render Loop
   animate() {
     if (!this.active) return;
-    requestAnimationFrame(this.animate.bind(this));
+    this.animationFrame = requestAnimationFrame(this.animate.bind(this));
 
     let dt = this.clock.getDelta();
     if (dt > 0.1) dt = 0.1;
@@ -375,10 +407,13 @@ class CompanionScene {
     this.updateIdleAndBones(dt, currentVrm);
 
     if (currentVrm) {
+      if (currentVrm.expressionManager) {
+        currentVrm.expressionManager.setValue('aa', this.state === 'SPEAKING' ? this.playbackLevel : 0);
+      }
       currentVrm.update(dt);
     }
 
-    if (this.platform && this.platform.rings) {
+    if (!this.reducedMotion && this.platform && this.platform.rings) {
       for (let i = 0; i < this.platform.rings.length; i++) {
         this.platform.rings[i].rotation.z += dt * (i % 2 === 0 ? 0.08 : -0.06);
       }
@@ -477,6 +512,8 @@ class CompanionScene {
         platform.intensity = 1.1;
         break;
     }
+    core.intensity *= 0.16;
+    platform.intensity *= 0.4;
   }
 
   // Subtle breathing, head tracking, speech nods, and click reactions
@@ -507,7 +544,7 @@ class CompanionScene {
       stateLean = 0.06; // Attentive forward posture
     } else if (this.state === 'THINKING') {
       stateTilt = 0.05; // Thoughtful head tilt
-    } else if (this.state === 'SPEAKING') {
+    } else if (this.state === 'SPEAKING' && !this.reducedMotion) {
       // Natural conversational speech nods
       stateLean = Math.sin(this.time * 6.0) * (0.02 + this.audioLevel * 0.025);
     }

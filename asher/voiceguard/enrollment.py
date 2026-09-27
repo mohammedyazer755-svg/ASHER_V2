@@ -601,6 +601,7 @@ class EnrollmentManager:
         *,
         trainer: VoiceGuardTrainer | None = None,
         config: TrainingConfig | None = None,
+        policy: ReadinessPolicy | None = None,
         model_path: str | Path | None = None,
     ) -> TrainingResult:
         """Retrain exclusively from currently non-revoked session manifests."""
@@ -611,6 +612,7 @@ class EnrollmentManager:
         with self._lifecycle_transaction():
             dataset = self.load_training_dataset()
             selected = config or TrainingConfig()
+            selected_policy = policy or ReadinessPolicy()
             try:
                 authorized_labels = selected.resolved_authorized_labels_for_dataset(dataset)
             except DatasetError:
@@ -619,6 +621,7 @@ class EnrollmentManager:
                 dataset,
                 task=selected.task,
                 authorized_labels=authorized_labels,
+                policy=selected_policy,
                 minimum_training_samples=selected.minimum_training_samples,
                 seed=selected.seed,
                 validation_fraction=selected.validation_fraction,
@@ -630,7 +633,7 @@ class EnrollmentManager:
             training_dataset = independent_dataset_view(
                 dataset,
                 task=selected.task,
-                separation_seconds=ReadinessPolicy().minimum_session_separation_seconds,
+                separation_seconds=selected_policy.minimum_session_separation_seconds,
             )
             snapshot_fingerprint = dataset.fingerprint
             snapshot_registry_token = self._registry_token()

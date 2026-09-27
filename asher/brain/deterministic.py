@@ -81,6 +81,16 @@ class DeterministicPlanner:
         if lowered in {"emergency stop", "stop everything", "asher emergency stop"}:
             return ProposedPlan(goal=original, response="Emergency stop requested.")
 
+        if re.fullmatch(r"(?:what(?:'s| is) (?:the )?(?:time|date)(?: (?:is it|today|now))?|what time is it|what day is (?:it|today)|tell me (?:the )?(?:time|date)|current (?:time|date))", lowered):
+            return ProposedPlan(original, (_step("system.local_time", {}, "Read the local clock"),))
+
+        if lowered in {"lock my computer", "lock computer", "lock my laptop", "lock the screen"}:
+            return ProposedPlan(original, (_step("system.lock", {}, "Lock the workstation"),))
+        if lowered in {"turn the volume up", "volume up"}:
+            return ProposedPlan(original, (_step("system.volume_up", {}, "Increase volume"),))
+        if lowered in {"turn the volume down", "volume down"}:
+            return ProposedPlan(original, (_step("system.volume_down", {}, "Decrease volume"),))
+
         search_follow_up = re.match(
             r"^(?:(?:search|look\s+up)\s+(?:that|it|the\s+same(?:\s+(?:thing|topic|query))?)|look\s+(?:that|it)\s+up)\s+(?:on|in)\s+(youtube|google)$|"
             r"^(?:search|look\s+up)\s+(?:on\s+)?(youtube|google)\s+(?:for\s+)?(?:that|it|the\s+same(?:\s+(?:thing|topic|query))?)$|"
@@ -156,7 +166,7 @@ class DeterministicPlanner:
                 (_step("browser.search", {"query": raw_contact, "engine": "google"}, "Search Google"),),
             )
 
-        if lowered in {"hi", "hello", "hey", "how are you", "how are you doing"}:
+        if lowered in {"hi", "hello", "hey", "hey asher", "hey asherr", "hey asherrr", "hello asher", "how are you", "how are you doing"}:
             return ProposedPlan(original, (), "Hi. I’m here and ready to help.")
         return None
 

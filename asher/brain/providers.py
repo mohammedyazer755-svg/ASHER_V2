@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 from urllib.parse import urlparse
 
+from asher.brain.personality import SYSTEM_PERSONALITY
 from asher.brain.plans import PLAN_JSON_SCHEMA, ProposedPlan, validate_plan_payload
 from asher.core.redaction import redact_text
 from asher.tools.registry import ToolRegistry
@@ -37,7 +38,13 @@ step ids. For a request that only needs a conversational answer, put the
 complete answer in response and set steps to an empty array. Never invent a
 placeholder tool such as none, no_tool, null, or n/a. Use only the minimal
 context supplied by the application.
-""".strip()
+For conversation, answer the actual question directly in natural spoken language.
+Default to 1-3 concise sentences, expanding when asked for details. Ask at most
+one useful follow-up question. Avoid markdown tables or long lists in spoken
+replies. Use supplied recent conversation to resolve references. Do not replace
+an answer with generic reassurance. Emotional guidance is tentative style advice,
+not evidence about the user's mental state. Do not claim sensory access you lack.
+""".strip() + "\n" + SYSTEM_PERSONALITY
 
 
 class OpenAIResponsesProvider:
@@ -65,7 +72,7 @@ class OpenAIResponsesProvider:
     def plan(self, command: str, *, context: dict[str, Any], tool_schemas: list[dict[str, Any]], registry: ToolRegistry) -> ProposedPlan:
         complexity = len(command.split()) > 14 or any(word in command.casefold() for word in ("why", "emotion", "frustrated", "several", "plan"))
         model = self.reasoning_model if complexity else self.model
-        prompt_context = {key: value for key, value in context.items() if key != "session"}
+        prompt_context = {key: value for key, value in context.items() if key not in {"session", "local_conversation"}}
         kwargs: dict[str, Any] = {
             "model": model,
             "instructions": SYSTEM_INSTRUCTIONS,
@@ -148,7 +155,7 @@ class OllamaProvider:
             "model": self.model,
             "messages": [
                 {"role": "system", "content": SYSTEM_INSTRUCTIONS},
-                {"role": "user", "content": f"Minimal context: {json.dumps({key: value for key, value in context.items() if key != 'session'}, ensure_ascii=False, default=str)}\nUser request: {redact_text(command)}"},
+                {"role": "user", "content": f"Minimal context: {json.dumps({key: value for key, value in context.items() if key != 'session' and (key != 'local_conversation' or self.offline)}, ensure_ascii=False, default=str)}\nUser request: {redact_text(command)}"},
             ],
             "format": PLAN_JSON_SCHEMA,
             "stream": False,
@@ -174,6 +181,10 @@ class OllamaProvider:
             return validate_plan_payload(parsed, registry, provider=self.name, offline=True)
         except ProviderError:
             raise
+        except urllib.error.HTTPError as error:
+            if error.code == 404:
+                raise ProviderError(f"Ollama model '{self.model}' or endpoint not found; run SETUP_BRAIN.cmd") from error
+            raise ProviderError(f"Ollama HTTP {error.code}; run SETUP_BRAIN.cmd to test model compatibility") from error
         except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError, KeyError, TypeError, ValueError) as error:
             raise ProviderError(f"Ollama planner unavailable: {type(error).__name__}") from error
         except Exception as error:
@@ -189,8 +200,10 @@ class HybridPlanner:
     online_enabled: bool = True
     last_provider: str = "deterministic"
     offline: bool = True
+    last_error: str = ""
 
     def plan(self, command: str, *, context: dict[str, Any] | None = None) -> ProposedPlan:
+        self.last_error = ""
         context = context or {}
         deterministic = self.deterministic.plan(
             command,
@@ -219,11 +232,12 @@ class HybridPlanner:
                 return result
             except (ProviderError, TypeError) as error:
                 errors.append(str(error))
+        self.last_error = "; ".join(errors)
         self.last_provider = "fallback"
         self.offline = True
         return ProposedPlan(
             goal=command,
-            response="The configured planner is unavailable. I can still handle supported local commands, but I won’t guess at this request.",
+            response="My conversation model is not connected. Run SETUP_BRAIN.cmd in the ASHER folder to connect it. App opening, searches, volume and the clock still work.",
             provider="fallback",
             offline=True,
         )

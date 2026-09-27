@@ -21,8 +21,8 @@ const MIN_DISTANCE = 0.6;
 const MAX_DISTANCE = 40;
 
 export function createOrbScene(container             )              {
-  const width = container.clientWidth;
-  const height = container.clientHeight;
+  const width = Math.max(1, container.clientWidth);
+  const height = Math.max(1, container.clientHeight);
 
   // ——— SCENE ———
   const scene = new THREE.Scene();
@@ -571,20 +571,53 @@ export function createOrbScene(container             )              {
   // DUST PARTICLES — lots of them
   // ═══════════════════════════════════════════════
   const dustCount = 2000;
+  const dustBasePosition = new Float32Array(dustCount * 3);
   const dustPos = new Float32Array(dustCount * 3);
+  const dustRadialDirection = new Float32Array(dustCount * 3);
+  const dustSpreadAmount = new Float32Array(dustCount);
+  const dustTwinklePhase = new Float32Array(dustCount);
+  const dustTwinkleFrequency = new Float32Array(dustCount);
+  const dustBaseBrightness = new Float32Array(dustCount);
+  const dustTwinkleMultiplier = new Float32Array(dustCount);
+  const dustTint = new Float32Array(dustCount);
+  const dustColors = new Float32Array(dustCount * 3);
 
   for (let i = 0; i < dustCount; i++) {
     // Concentrate near the sphere, sparse further out
     const rr = 0.5 + Math.pow(Math.random(), 0.6) * 7;
     const theta = Math.random() * Math.PI * 2;
     const phi = Math.acos(2 * Math.random() - 1);
-    dustPos[i * 3] = rr * Math.sin(phi) * Math.cos(theta);
-    dustPos[i * 3 + 1] = rr * Math.cos(phi);
-    dustPos[i * 3 + 2] = rr * Math.sin(phi) * Math.sin(theta);
+    const index = i * 3;
+    const x = rr * Math.sin(phi) * Math.cos(theta);
+    const y = rr * Math.cos(phi);
+    const z = rr * Math.sin(phi) * Math.sin(theta);
+
+    dustBasePosition[index] = dustPos[index] = x;
+    dustBasePosition[index + 1] = dustPos[index + 1] = y;
+    dustBasePosition[index + 2] = dustPos[index + 2] = z;
+    dustRadialDirection[index] = x / rr;
+    dustRadialDirection[index + 1] = y / rr;
+    dustRadialDirection[index + 2] = z / rr;
+
+    // Generate stable energy properties once. The animation loop only
+    // evaluates deterministic movement and twinkle functions.
+    dustSpreadAmount[i] = 1.2 + Math.pow(Math.random(), 0.7) * 4.2;
+    dustTwinklePhase[i] = Math.random() * Math.PI * 2;
+    dustTwinkleFrequency[i] = 0.8 + Math.random() * 1.6;
+    dustBaseBrightness[i] = 0.82 + Math.random() * 0.18;
+    dustTwinkleMultiplier[i] = 0.7 + Math.random() * 0.6;
+    dustTint[i] = Math.pow(Math.random(), 2.2);
+
+    const brightness = dustBaseBrightness[i];
+    const tint = dustTint[i];
+    dustColors[index] = brightness * (0.31 + tint * 0.37);
+    dustColors[index + 1] = brightness * (0.62 + tint * 0.21);
+    dustColors[index + 2] = brightness;
   }
 
   const dustGeo = new THREE.BufferGeometry();
   dustGeo.setAttribute("position", new THREE.Float32BufferAttribute(dustPos, 3));
+  dustGeo.setAttribute("color", new THREE.Float32BufferAttribute(dustColors, 3));
 
   // Soft dot texture
   const dotC = document.createElement("canvas");
@@ -606,10 +639,82 @@ export function createOrbScene(container             )              {
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     sizeAttenuation: true,
-    color: C_BRIGHT,
+    color: 0xffffff,
+    vertexColors: true,
   });
   const dustPoints = new THREE.Points(dustGeo, dustMat);
   orbGroup.add(dustPoints);
+
+  const DUST_IDLE_TWINKLE = 0.025;
+  const DUST_EXPANDED_TWINKLE = 0.24;
+  const DUST_EXPANSION_RESPONSE_TIME = 0.085;
+  const dustPositionAttribute = dustGeo.getAttribute("position");
+  const dustColorAttribute = dustGeo.getAttribute("color");
+  dustPositionAttribute.setUsage(THREE.DynamicDrawUsage);
+  dustColorAttribute.setUsage(THREE.DynamicDrawUsage);
+  let targetExpansion = 0;
+  let displayedExpansion = 0;
+  let appliedExpansion = 0;
+  let lastParticleTime = 0;
+
+  function setExpansion(value        ) {
+    const number = Number(value);
+    targetExpansion = Number.isFinite(number)
+      ? THREE.MathUtils.clamp(number, 0, 1)
+      : 0;
+  }
+
+  function getExpansion() {
+    return displayedExpansion;
+  }
+
+  function updateParticleField(time        ) {
+    const dt = lastParticleTime > 0
+      ? THREE.MathUtils.clamp(time - lastParticleTime, 0, 0.05)
+      : 1 / 60;
+    lastParticleTime = time;
+
+    const response = 1 - Math.exp(-dt / DUST_EXPANSION_RESPONSE_TIME);
+    displayedExpansion += (targetExpansion - displayedExpansion) * response;
+    if (Math.abs(targetExpansion - displayedExpansion) < 0.0001) {
+      displayedExpansion = targetExpansion;
+    }
+
+    const positionChanged = Math.abs(displayedExpansion - appliedExpansion) > 0.000001;
+    const twinkleAmount = DUST_IDLE_TWINKLE
+      + (DUST_EXPANDED_TWINKLE - DUST_IDLE_TWINKLE) * displayedExpansion;
+
+    for (let i = 0; i < dustCount; i++) {
+      const index = i * 3;
+      if (positionChanged) {
+        const spread = dustSpreadAmount[i] * displayedExpansion;
+        dustPos[index] = dustBasePosition[index] + dustRadialDirection[index] * spread;
+        dustPos[index + 1] = dustBasePosition[index + 1]
+          + dustRadialDirection[index + 1] * spread;
+        dustPos[index + 2] = dustBasePosition[index + 2]
+          + dustRadialDirection[index + 2] * spread;
+      }
+
+      const brightness = THREE.MathUtils.clamp(
+        dustBaseBrightness[i]
+          + Math.sin(time * dustTwinkleFrequency[i] + dustTwinklePhase[i])
+            * twinkleAmount
+            * dustTwinkleMultiplier[i],
+        0.12,
+        1.15,
+      );
+      const tint = dustTint[i];
+      dustColors[index] = brightness * (0.31 + tint * 0.37);
+      dustColors[index + 1] = brightness * (0.62 + tint * 0.21);
+      dustColors[index + 2] = brightness;
+    }
+
+    if (positionChanged) {
+      dustPositionAttribute.needsUpdate = true;
+      appliedExpansion = displayedExpansion;
+    }
+    dustColorAttribute.needsUpdate = true;
+  }
 
   // ═══════════════════════════════════════════════
   // SCANNING RINGS
@@ -789,6 +894,10 @@ export function createOrbScene(container             )              {
     scanRing2.scale.set(scanS2, scanS2, 1);
     (scanRing2.material                           ).opacity = 0.15 * scanS2;
 
+    // Dust movement and glitter use immutable origins plus the absolute,
+    // continuously smoothed expansion value.
+    updateParticleField(t);
+
     // Dust rotation
     dustPoints.rotation.y += 0.0002;
 
@@ -817,20 +926,23 @@ export function createOrbScene(container             )              {
 
   // ——— RESIZE ———
   function onResize() {
-    const w = container.clientWidth;
-    const h = container.clientHeight;
+    const w = Math.max(1, container.clientWidth);
+    const h = Math.max(1, container.clientHeight);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     renderer.setSize(w, h);
     composer.setSize(w, h);
   }
   window.addEventListener("resize", onResize);
+  const resizeObserver = new ResizeObserver(onResize);
+  resizeObserver.observe(container);
 
   // ——— CLEANUP ———
   function dispose() {
     disposed = true;
     cancelAnimationFrame(rafId);
     window.removeEventListener("resize", onResize);
+    resizeObserver.disconnect();
     controls.dispose();
     scene.traverse((obj) => {
       const mesh = obj              ;
@@ -850,6 +962,8 @@ export function createOrbScene(container             )              {
 
   return {
     rotateBy,
+    setExpansion,
+    getExpansion,
     zoomBy,
     zoomIn: () => zoomBy(0.65),
     zoomOut: () => zoomBy(1.55),

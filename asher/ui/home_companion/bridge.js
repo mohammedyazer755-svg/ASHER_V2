@@ -33,22 +33,16 @@
               window.CompanionBridge.setReducedMotion(reduced);
             });
 
-            // Initial queries
-            if (typeof bridge.initialState === 'string') {
-              window.CompanionBridge.setState(bridge.initialState);
-            }
-            if (typeof bridge.initialCharacter === 'string') {
-              window.CompanionBridge.setCharacter(bridge.initialCharacter);
-            }
-            if (typeof bridge.initialAudioLevel === 'number') {
-              window.CompanionBridge.setAudioLevel(bridge.initialAudioLevel);
-            }
-            if (typeof bridge.initialReducedMotion === 'boolean') {
-              window.CompanionBridge.setReducedMotion(bridge.initialReducedMotion);
-            }
-            if (typeof bridge.initialActive === 'boolean') {
-              window.CompanionBridge.setActive(bridge.initialActive);
-            }
+            if (bridge.playbackLevelSignal) bridge.playbackLevelSignal.connect(function(level) {
+              if (window.CompanionScene) window.CompanionScene.onPlaybackLevel(level);
+            });
+            [['initialState','setState'], ['initialCharacter','setCharacter'],
+             ['initialAudioLevel','setAudioLevel'], ['initialReducedMotion','setReducedMotion'],
+             ['initialActive','setActive']].forEach(function(pair) {
+                if (typeof bridge[pair[0]] === 'function') {
+                  bridge[pair[0]](function(value) { window.CompanionBridge[pair[1]](value); });
+                }
+             });
           }
 
           if (window.CompanionScene && window.CompanionScene.isReady) {

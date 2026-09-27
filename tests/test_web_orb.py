@@ -64,6 +64,28 @@ def _relative_imports(source: str) -> tuple[str, ...]:
     )
 
 
+def _javascript_function_body(source: str, function_name: str) -> str:
+    """Return the body of one simple named JavaScript function."""
+
+    match = re.search(
+        rf"\bfunction\s+{re.escape(function_name)}\s*\([^)]*\)\s*\{{",
+        source,
+    )
+    if match is None:
+        raise AssertionError(f"Missing JavaScript function: {function_name}")
+
+    opening_brace = source.find("{", match.start())
+    depth = 0
+    for index in range(opening_brace, len(source)):
+        if source[index] == "{":
+            depth += 1
+        elif source[index] == "}":
+            depth -= 1
+            if depth == 0:
+                return source[opening_brace + 1 : index]
+    raise AssertionError(f"Unterminated JavaScript function: {function_name}")
+
+
 def _synthetic_hand(
     label: str,
     center: tuple[float, float],
@@ -370,6 +392,99 @@ class WebOrbBridgeContractTests(unittest.TestCase):
         bridge.submitHandFrame(json.dumps(compact))
         self.assertEqual(visual_frames[-1], (0.22, -0.22, 1.0, "unfold"))
 
+    def test_expansion_rise_and_fall_is_forwarded_while_unfolding(self) -> None:
+        bridge = WebOrbBridge()
+        bridge.set_active(True)
+        bridge.set_gesture_enabled(True)
+
+        outputs = iter(
+            SimpleNamespace(
+                mode="expand",
+                rotation_x=0.0,
+                rotation_y=0.0,
+                expansion=expansion,
+                tracked_hands=(),
+            )
+            for expansion in (0.0, 0.8, 0.4, 0.0)
+        )
+        bridge._gestures = SimpleNamespace(
+            process=lambda _hands, _elapsed: next(outputs),
+            reset=lambda: None,
+        )
+        forwarded: list[tuple[float, str]] = []
+        bridge.gestureChanged.connect(
+            lambda _x, _y, expansion, mode: forwarded.append((expansion, mode))
+        )
+
+        for _index in range(4):
+            bridge.submitHandFrame("{}")
+
+        self.assertEqual(
+            forwarded,
+            [
+                (0.0, "unfold"),
+                (0.8, "unfold"),
+                (0.4, "unfold"),
+                (0.0, "unfold"),
+            ],
+        )
+
+    def test_released_idle_frames_continue_forwarding_expansion_decay(self) -> None:
+        bridge = WebOrbBridge()
+        bridge.set_active(True)
+        bridge.set_gesture_enabled(True)
+
+        outputs = iter(
+            (
+                SimpleNamespace(
+                    mode="expand",
+                    rotation_x=0.0,
+                    rotation_y=0.0,
+                    expansion=0.8,
+                    tracked_hands=("Left", "Right"),
+                ),
+                *(
+                    SimpleNamespace(
+                        mode="idle",
+                        rotation_x=0.0,
+                        rotation_y=0.0,
+                        expansion=expansion,
+                        tracked_hands=(),
+                    )
+                    for expansion in (0.6, 0.3, 0.0)
+                ),
+            )
+        )
+        processed_hands: list[tuple[object, ...]] = []
+
+        def process(hands: list[object], _elapsed: float) -> SimpleNamespace:
+            processed_hands.append(tuple(hands))
+            return next(outputs)
+
+        bridge._gestures = SimpleNamespace(process=process, reset=lambda: None)
+        forwarded: list[tuple[float, str]] = []
+        bridge.gestureChanged.connect(
+            lambda _x, _y, expansion, mode: forwarded.append((expansion, mode))
+        )
+
+        bridge.submitHandFrame(
+            json.dumps({"hands": [{"label": "Left"}, {"label": "Right"}]})
+        )
+        for _index in range(3):
+            bridge.submitHandFrame(json.dumps({"hands": []}))
+
+        self.assertTrue(processed_hands[0])
+        self.assertEqual(processed_hands[1:], [(), (), ()])
+        self.assertEqual(
+            forwarded,
+            [
+                (0.8, "unfold"),
+                (0.6, "idle"),
+                (0.3, "idle"),
+                (0.0, "idle"),
+            ],
+        )
+
 
 @unittest.skipUnless(
     web_orb_module.QT_AVAILABLE,
@@ -524,9 +639,9 @@ class WebOrbRendererSourceContractTests(unittest.TestCase):
 
         # ASHER presentation integration lives in the adapter.
         self.assertIn("let expansion = 0;", adapter_source)
-        self.assertIn("let lastExpansion = 0;", adapter_source)
+        self.assertNotIn("lastExpansion", adapter_source)
         self.assertIn("scene.rotateBy", adapter_source)
-        self.assertIn("scene.zoomBy", adapter_source)
+        self.assertIn("scene.setExpansion", adapter_source)
 
         # SPEAKING breath is state-driven, not fake microphone audio.
         self.assertIn('state === "speaking"', adapter_source)
@@ -552,6 +667,152 @@ class WebOrbRendererSourceContractTests(unittest.TestCase):
             css_and_dom,
             r"(?i)\.style\.transform\s*=.*scale\s*\(",
         )
+
+    def test_gesture_expansion_is_absolute_without_camera_zoom(self) -> None:
+        adapter_source = _text(WEB_ORB_ROOT / "orb.js")
+        renderer_source = _text(WEB_ORB_ROOT / "ultron_exact" / "orbScene.js")
+        gesture_body = _javascript_function_body(adapter_source, "applyGesture")
+
+        # Rotation remains gated to rotation modes.
+        self.assertRegex(
+            gesture_body,
+            r"(?s)if\s*\(\s*gestureMode === \"spin\"\s*\|\|\s*"
+            r"gestureMode === \"rotate\"\s*\|\|\s*"
+            r"gestureMode === \"grab\"\s*\)\s*\{\s*"
+            r"scene\.rotateBy\(ry, rx\);\s*\}",
+        )
+
+        # Every bounded sample reaches the scene at function scope, including
+        # falling idle samples; gestures never repurpose camera zoom.
+        statement = "scene.setExpansion(nextExpansion);"
+        self.assertEqual(gesture_body.count(statement), 1)
+        statement_offset = gesture_body.index(statement)
+        statement_prefix = gesture_body[:statement_offset]
+        self.assertEqual(statement_prefix.count("{"), statement_prefix.count("}"))
+        self.assertNotIn("zoomBy", gesture_body)
+        self.assertNotIn("lastExpansion", adapter_source)
+
+        # The rendered (smoothed) value is exposed diagnostically through a
+        # frozen snapshot and a getter that cannot mutate scene state.
+        snapshot_body = _javascript_function_body(adapter_source, "snapshot")
+        get_expansion_body = _javascript_function_body(renderer_source, "getExpansion")
+        self.assertIn("return Object.freeze({", snapshot_body)
+        self.assertIn(
+            "renderedParticleExpansion: scene.getExpansion(),",
+            snapshot_body,
+        )
+        self.assertEqual(get_expansion_body.strip(), "return displayedExpansion;")
+
+    def test_particle_expansion_uses_immutable_origins_and_reused_attributes(self) -> None:
+        renderer_source = _text(WEB_ORB_ROOT / "ultron_exact" / "orbScene.js")
+        update_body = _javascript_function_body(renderer_source, "updateParticleField")
+
+        for declaration in (
+            "const dustBasePosition = new Float32Array(dustCount * 3);",
+            "const dustRadialDirection = new Float32Array(dustCount * 3);",
+            "const dustSpreadAmount = new Float32Array(dustCount);",
+        ):
+            self.assertIn(declaration, renderer_source)
+
+        self.assertIn(
+            "dustBasePosition[index] = dustPos[index] = x;",
+            renderer_source,
+        )
+        self.assertIn(
+            "dustBasePosition[index + 1] = dustPos[index + 1] = y;",
+            renderer_source,
+        )
+        self.assertIn(
+            "dustBasePosition[index + 2] = dustPos[index + 2] = z;",
+            renderer_source,
+        )
+        self.assertNotRegex(update_body, r"dustBasePosition\[[^]]+\]\s*=")
+        self.assertIn(
+            "const spread = dustSpreadAmount[i] * displayedExpansion;",
+            update_body,
+        )
+        for axis in ("index", "index + 1", "index + 2"):
+            self.assertRegex(
+                update_body,
+                rf"dustPos\[{re.escape(axis)}\]\s*=\s*"
+                rf"dustBasePosition\[{re.escape(axis)}\]\s*\+\s*"
+                rf"dustRadialDirection\[{re.escape(axis)}\]\s*\*\s*spread;",
+            )
+
+        for name, attribute in (
+            ("dustPositionAttribute", "position"),
+            ("dustColorAttribute", "color"),
+        ):
+            self.assertIn(
+                f'const {name} = dustGeo.getAttribute("{attribute}");',
+                renderer_source,
+            )
+            self.assertIn(
+                f"{name}.setUsage(THREE.DynamicDrawUsage);",
+                renderer_source,
+            )
+            self.assertIn(f"{name}.needsUpdate = true;", update_body)
+            self.assertEqual(
+                renderer_source.count(f'dustGeo.getAttribute("{attribute}")'),
+                1,
+            )
+        self.assertNotIn("getAttribute(", update_body)
+
+    def test_particle_twinkle_is_stable_and_strengthened_by_expansion(self) -> None:
+        renderer_source = _text(WEB_ORB_ROOT / "ultron_exact" / "orbScene.js")
+        update_body = _javascript_function_body(renderer_source, "updateParticleField")
+        set_expansion_body = _javascript_function_body(renderer_source, "setExpansion")
+        update_offset = renderer_source.index("function updateParticleField")
+
+        stable_properties = (
+            "dustTwinklePhase",
+            "dustTwinkleFrequency",
+            "dustBaseBrightness",
+            "dustTwinkleMultiplier",
+        )
+        for name in stable_properties:
+            self.assertIn(
+                f"const {name} = new Float32Array(dustCount);",
+                renderer_source,
+            )
+            initialization = re.search(
+                rf"{name}\[i\]\s*=\s*[^;]*Math\.random\(\)[^;]*;",
+                renderer_source,
+            )
+            self.assertIsNotNone(initialization, name)
+            self.assertLess(initialization.start(), update_offset)
+            self.assertIn(f"{name}[i]", update_body)
+
+        self.assertNotIn("Math.random", update_body)
+        self.assertRegex(
+            update_body,
+            r"(?s)const twinkleAmount = DUST_IDLE_TWINKLE\s*"
+            r"\+ \(DUST_EXPANDED_TWINKLE - DUST_IDLE_TWINKLE\)"
+            r" \* displayedExpansion;",
+        )
+        self.assertRegex(
+            update_body,
+            r"(?s)Math\.sin\(time \* dustTwinkleFrequency\[i\]"
+            r" \+ dustTwinklePhase\[i\]\)\s*"
+            r"\* twinkleAmount\s*\* dustTwinkleMultiplier\[i\]",
+        )
+
+        self.assertRegex(
+            set_expansion_body,
+            r"(?s)targetExpansion = Number\.isFinite\(number\)\s*"
+            r"\? THREE\.MathUtils\.clamp\(number, 0, 1\)\s*: 0;",
+        )
+        self.assertNotIn(".scale", set_expansion_body)
+        for object_name in (
+            "scene",
+            "orbGroup",
+            "outerShell",
+            "shell2",
+            "innerCore",
+            "coreSphere",
+            "glowSphere",
+        ):
+            self.assertNotIn(object_name, set_expansion_body)
 
     def test_camera_is_hidden_local_only_and_released(self) -> None:
         html = _text(WEB_ORB_INDEX)

@@ -222,15 +222,30 @@ def _calibrate_threshold(
 class VoiceGuardTrainer:
     """Train and calibrate a small personalized classifier head."""
 
-    def __init__(self, extractor: FeatureExtractor | None = None) -> None:
+    def __init__(
+        self,
+        extractor: FeatureExtractor | None = None,
+        *,
+        separation_seconds: float | None = None,
+    ) -> None:
+        if separation_seconds is not None and separation_seconds < 0:
+            raise ValueError("separation_seconds cannot be negative")
         self.extractor = extractor or StatisticalFeatureExtractor()
+        self.separation_seconds = separation_seconds
 
     def train_dataset(self, dataset: VoiceDataset, config: TrainingConfig | None = None) -> TrainingResult:
         selected = config or TrainingConfig()
-        independent = independent_dataset_view(
-            dataset,
-            task=selected.task,
-        )
+        if self.separation_seconds is None:
+            independent = independent_dataset_view(
+                dataset,
+                task=selected.task,
+            )
+        else:
+            independent = independent_dataset_view(
+                dataset,
+                task=selected.task,
+                separation_seconds=self.separation_seconds,
+            )
         authorized_labels = selected.resolved_authorized_labels_for_dataset(independent)
         selected = replace(selected, authorized_labels=authorized_labels)
         examples = feature_examples_from_dataset(

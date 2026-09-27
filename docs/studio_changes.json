@@ -1,0 +1,57 @@
+{
+  "base_library_version": 3,
+  "changes": [
+    {
+      "path": "README.md",
+      "sha256": "b6b0a87e7e8752c81013f9f8e5b61268d71b61d6d109168056bb9ed1728d3a22"
+    },
+    {
+      "path": "START_HERE.md",
+      "sha256": "5405a32188c5ef62d7eb762a97d35c140370cb7c489fd143564ef9e1dc365dfb"
+    },
+    {
+      "path": "asher/ui/release_theme.py",
+      "sha256": "c1254b082ff5771a0a55f0584a416eb2ba86b8843cb59a64e9c351dcca11cdff"
+    },
+    {
+      "path": "asher/ui/web_orb/ultron_exact/orbScene.js",
+      "sha256": "b124eafd29f22109e13239025ec4ecceece60a3148a682e8016fe9294a2013d8"
+    },
+    {
+      "path": "asher/ui/window.py",
+      "sha256": "b06b83ad44201b98931c98b7d40dbd77d28d95d99c72151681e218efb67e8dfa"
+    },
+    {
+      "path": "docs/RELEASE_NOTES.md",
+      "sha256": "5db2fd40d46cba2feaa7b93427cdd9a1f1a7c2a0dd1ee4bcf75daac79a930fbb"
+    },
+    {
+      "path": "docs/VALIDATION.md",
+      "sha256": "5d0f9f0983e187dfd7e059193162dde6966ae91ce7da7db043269f0a91c5ff00"
+    },
+    {
+      "path": "docs/assets/revision-anime-female.png",
+      "sha256": "1ae5f127b85bf5035ee2b3753f9149083f09aa94030ba6675d1d71dc85e30671"
+    },
+    {
+      "path": "docs/assets/revision-anime-male.png",
+      "sha256": "1ae5f127b85bf5035ee2b3753f9149083f09aa94030ba6675d1d71dc85e30671"
+    },
+    {
+      "path": "docs/assets/revision-orb.png",
+      "sha256": "ba5e218238a9eaa48e63cdb2514f78f9878f20fca48c3d2db1629026e3fb2285"
+    },
+    {
+      "path": "docs/assets/studio-anime.png",
+      "sha256": "b72bc50c9a93345b40b804253c7cd884216d8352bac1761ae4de49728dec22ab"
+    },
+    {
+      "path": "docs/assets/studio-compact.png",
+      "sha256": "f4aed67170288a097b8bfa9fe269329362cdbdfd50d63de29533d956dad32f8c"
+    },
+    {
+      "path": "docs/assets/studio-orb.png",
+      "sha256": "c1f3b62ebffabd89db028fec101abb0811f52900b805205164f1a2b059f6d3fe"
+    }
+  ]
+}
