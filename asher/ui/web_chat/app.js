@@ -1,7 +1,7 @@
 'use strict';
 (() => {
  const $ = id => document.getElementById(id);
- let bridge = null, snapshot = null, connected = false, submitting = false, signature = '';
+ let bridge = null, snapshot = null, connected = false, submitting = false, signature = '', voiceMode = 'hands_free', pttHeld = false;
  const input = $('message'), messages = $('messages');
  document.querySelectorAll('button,textarea,input,select,[role="meter"]').forEach(control => {
   const name=control.getAttribute('aria-label') || control.title || control.textContent.trim() || 'Message Asher';
@@ -13,7 +13,6 @@
   input.disabled = blocked;
   $('send').disabled = blocked || submitting || snapshot?.busy || !input.value.trim();
   $('voice').disabled = blocked;
-  $('ptt').disabled = blocked;
   $('cancel-task').disabled = !connected;
   $('stop').disabled = !connected || Boolean(snapshot?.stopped);
  }
@@ -24,16 +23,26 @@
  document.querySelectorAll('[data-prompt]').forEach(b => b.addEventListener('click', () => { if(input.disabled) return; input.value=b.dataset.prompt;fitInput();controls();focusInput(); }));
  $('chat-nav').onclick = $('session-link').onclick = () => { messages.scrollTop = messages.scrollHeight; focusInput(); };
  $('collapse').onclick = () => { document.body.classList.toggle('collapsed'); $('collapse').setAttribute('aria-label', document.body.classList.contains('collapsed') ? 'Expand sidebar' : 'Collapse sidebar'); };
- $('voice').onclick = () => { if (connected) bridge.toggleVoice(); };
+ $('mode-hands-free').onclick = () => setVoiceMode('hands_free');
+ $('mode-ptt').onclick = () => setVoiceMode('push_to_talk');
+ function setVoiceMode(mode) {
+  voiceMode = mode;
+  $('mode-hands-free').setAttribute('aria-pressed', String(mode === 'hands_free'));
+  $('mode-ptt').setAttribute('aria-pressed', String(mode === 'push_to_talk'));
+  $('voice-label').textContent = mode === 'hands_free' ? (snapshot?.microphone ? 'Stop listening' : 'Talk to Asher') : 'Hold Space to Talk';
+  $('voice').title = mode === 'hands_free' ? 'Start hands-free listening' : 'Hold Space or this button to talk';
+ }
+ window.asherSetVoiceMode = setVoiceMode;
+ $('voice').onclick = () => { if (connected && voiceMode === 'hands_free') bridge.toggleVoice(); };
  $('cancel-task').onclick = () => { if(connected) bridge.stopCurrentTask(); };
- let pttHeld = false;
+ const beginPtt = () => { if(!pttHeld && connected && voiceMode === 'push_to_talk' && !$('voice').disabled){pttHeld=true;bridge.startPushToTalk();} };
  const releasePtt = () => { if(pttHeld && connected) bridge.endPushToTalk(); pttHeld=false; };
- $('ptt').addEventListener('pointerdown', event => { if(!connected || $('ptt').disabled)return; event.preventDefault(); pttHeld=true; $('ptt').setPointerCapture(event.pointerId); bridge.startPushToTalk(); });
- $('ptt').addEventListener('pointerup', releasePtt);
- $('ptt').addEventListener('pointercancel', releasePtt);
- $('ptt').addEventListener('lostpointercapture', releasePtt);
- $('ptt').addEventListener('keydown', event => { if((event.key===' ' || event.key==='Enter') && !event.repeat && connected){event.preventDefault();pttHeld=true;bridge.startPushToTalk();} });
- $('ptt').addEventListener('keyup', releasePtt);
+ $('voice').addEventListener('pointerdown', event => { if(voiceMode!=='push_to_talk')return; event.preventDefault(); $('voice').setPointerCapture(event.pointerId); beginPtt(); });
+ $('voice').addEventListener('pointerup', releasePtt);
+ $('voice').addEventListener('pointercancel', releasePtt);
+ $('voice').addEventListener('lostpointercapture', releasePtt);
+ document.addEventListener('keydown', event => { if(event.code==='Space' && !event.repeat && !['TEXTAREA','INPUT'].includes(document.activeElement?.tagName)){beginPtt();if(pttHeld)event.preventDefault();} });
+ document.addEventListener('keyup', event => { if(event.code==='Space' && pttHeld){releasePtt();event.preventDefault();} });
  window.addEventListener('blur', releasePtt);
  document.addEventListener('keydown', event => { if(event.key==='Escape' && connected){releasePtt();bridge.stopCurrentTask();} });
  $('stop').onclick = () => { if (connected) bridge.stop(); };
@@ -97,7 +106,12 @@
   $('state-label').title=snapshot.message;
   $('mode-name').textContent=snapshot.apiConfigured?'API configured':snapshot.offline?'Offline voice mode':'Local first';
   $('mode-detail').textContent=snapshot.apiConfigured?'Configured API requests are enabled':snapshot.offline?'Speech provider is offline-only':'Voice and memory stay on this device';
-  $('voice-label').textContent=snapshot.microphone?'Stop listening':'Talk to Asher';
+  setVoiceMode(voiceMode);
+  const active = Boolean(snapshot.busy || snapshot.microphone || ['listening','transcribing','thinking','executing','observing','speaking','authenticating','wake_detected'].includes(snapshot.state));
+  $('cancel-task').classList.toggle('idle', !active);
+  $('cancel-task').classList.toggle('active', active);
+  $('cancel-task').setAttribute('aria-label', active ? 'Stop active request' : 'Stop (no active request)');
+  $('cancel-task').title=active?'Cancel the active request or microphone':'No active request';
   $('voice').setAttribute('aria-pressed',String(snapshot.microphone));
   $('voice-hint').textContent=snapshot.stopped?'Emergency stop is active. Reset it to continue.':snapshot.microphone?'Listening. Say “Hey Asher” to begin.':'Turn on voice when you’re ready to talk.';
   $('reset').hidden=!snapshot.stopped; $('reauth').hidden=snapshot.sessionActive;

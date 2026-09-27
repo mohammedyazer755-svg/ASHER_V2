@@ -226,6 +226,10 @@ class DesktopControllerProtocol(Protocol):
 
     def update_settings(self, **changes: Any) -> DesktopSettings: ...
 
+    def ui_preference(self, name: str) -> bool: ...
+
+    def set_ui_preference(self, name: str, value: bool) -> None: ...
+
     def run_diagnostics(self) -> DiagnosticReport: ...
 
     def emergency_stop(self) -> DesktopStatus: ...
@@ -273,7 +277,18 @@ class DesktopController:
             api_enabled=api_ready,
             offline_only=not api_ready,
         )
+        self._ui_preferences: dict[str, bool] = {}
         self._seed_permissions()
+
+    def ui_preference(self, name: str) -> bool:
+        if name != "sidebar_collapsed":
+            raise ValueError("Unknown UI preference")
+        return self._ui_preferences.get(name, False)
+
+    def set_ui_preference(self, name: str, value: bool) -> None:
+        if name != "sidebar_collapsed" or not isinstance(value, bool):
+            raise ValueError("Invalid UI preference")
+        self._ui_preferences[name] = value
 
     def _seed_permissions(self) -> None:
         capabilities = (

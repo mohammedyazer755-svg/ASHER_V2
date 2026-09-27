@@ -5,7 +5,7 @@ import re
 import math
 from .theme_tokens import PALETTE, TYPE_SIZES, RADII, MONOSPACE_FAMILY
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QTextBrowser, QProgressBar
+from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QTextBrowser, QProgressBar, QButtonGroup
 
 
 def format_message_html(text: str) -> str:
@@ -62,6 +62,7 @@ def install(home) -> None:
     home._companion_view = False
 
     top = QHBoxLayout()
+    home.chat_top_layout = top
     top.setContentsMargins(24, 12, 24, 0)
     section = QLabel('ASHER \u2022 Ready to help')
     home.status_header = section
@@ -72,11 +73,6 @@ def install(home) -> None:
     home.view_switch.setObjectName('quietButton')
     home.view_switch.setCheckable(True)
     home.view_switch.clicked.connect(home.set_companion_view)
-    home.companion_listen = QPushButton('Start listening')
-    home.companion_listen.setObjectName('quietButton')
-    home.companion_listen.clicked.connect(home.listen_button.click)
-    home.companion_listen.hide()
-    top.addWidget(home.companion_listen)
     top.addWidget(home.view_switch)
     root.addLayout(top)
 
@@ -115,19 +111,35 @@ def install(home) -> None:
     voice_layout = QHBoxLayout(home.voice_bar)
     voice_layout.setContentsMargins(16, 12, 16, 12)
     voice_layout.setSpacing(16)
+    home.voice_mode_group = QButtonGroup(home.voice_bar)
+    home.voice_mode_group.setExclusive(True)
+    home.chat_hands_free_mode = QPushButton('Hands-free (Wake Word)')
+    home.chat_ptt_mode = QPushButton('Push-to-Talk (Hold Space)')
+    for mode, button in (('hands_free', home.chat_hands_free_mode), ('push_to_talk', home.chat_ptt_mode)):
+        button.setCheckable(True)
+        button.setAccessibleName('Hands-free wake word mode' if mode == 'hands_free' else 'Push-to-Talk hold Space mode')
+        button.setAccessibleDescription('Listen for the wake phrase Hey Asher.' if mode == 'hands_free' else 'Hold Space or the microphone button to record; release to send.')
+        home.voice_mode_group.addButton(button)
+        button.toggled.connect(lambda checked, selected=mode: home.window.set_voice_mode(selected) if checked else None)
+        voice_layout.addWidget(button)
     home.listen_button.setObjectName('voiceStart')
-    home.listen_button.setText('Talk to Asher')
+    home.listen_button.setAccessibleName('Talk to Asher')
+    home.listen_button.clicked.connect(home.window.activate_voice_action)
+    home.listen_button.pressed.connect(home.window.begin_voice_action)
+    home.listen_button.released.connect(home.window.end_voice_action)
+    home.listen_button.setToolTip('Start hands-free listening' if home.window._voice_mode == 'hands_free' else 'Hold Space or this button to talk')
     voice_layout.addWidget(home.listen_button)
-    home.ptt_button = QPushButton('Hold to talk')
-    home.ptt_button.setProperty('pushToTalk', True)
-    home.ptt_button.setToolTip('Hold to record; release to send (speaker authentication required)')
-    home.ptt_button.pressed.connect(home.window.start_push_to_talk)
-    home.ptt_button.released.connect(home.window.end_push_to_talk)
-    voice_layout.addWidget(home.ptt_button)
+    home.ptt_button = home.listen_button  # Compatibility alias: one physical microphone action.
+    home.companion_listen = home.listen_button  # Compatibility alias to the same action.
+    home.chat_voice_layout = voice_layout
+    home.chat_hands_free_mode.setChecked(home.window._voice_mode == 'hands_free')
+    home.chat_ptt_mode.setChecked(home.window._voice_mode == 'push_to_talk')
     home.stop_button = QPushButton('Stop')
-    home.stop_button.setToolTip('Cancel current request and speech (Esc)')
+    home.stop_button.setObjectName('taskStopIdle')
+    home.stop_button.setAccessibleName('Stop (no active request)')
+    home.stop_button.setToolTip('No active request')
     home.stop_button.clicked.connect(home.window.stop_current_task)
-    voice_layout.addWidget(home.stop_button)
+    home.chat_top_layout.addWidget(home.stop_button)
     mic_column = QVBoxLayout()
     home.mic_status = QLabel('Microphone off')
     home.mic_status.setObjectName('micStatus')
@@ -171,7 +183,14 @@ def select_view(home, enabled: bool) -> None:
     home._companion_view = bool(enabled)
     home.view_switch.setChecked(bool(enabled))
     home.view_switch.setText('Back to chat' if enabled else 'Companion view')
-    home.companion_listen.setVisible(enabled)
+    if enabled:
+        home.chat_voice_layout.removeWidget(home.listen_button)
+        home.chat_top_layout.insertWidget(1, home.listen_button)
+        home.listen_button.setVisible(True)
+    else:
+        home.chat_top_layout.removeWidget(home.listen_button)
+        home.chat_voice_layout.insertWidget(2, home.listen_button)
+        home.listen_button.setVisible(True)
     home.chat_panel.setVisible(not enabled)
     home.scroll.setVisible(enabled)
     if enabled:
@@ -224,7 +243,6 @@ def resize_columns(home) -> None:
 def refresh_voice(home, status) -> None:
     """Present real controller activity; never animate a fabricated input level."""
     stopped = bool(status.emergency_stopped)
-    home.ptt_button.setEnabled(not stopped)
     active = bool(status.microphone_active) and not stopped
     state = status.state.value.replace('_', ' ')
     label = 'Stopped' if stopped else ('Ready to help' if state in {'idle', 'standby', 'ready'} else state.capitalize())
@@ -237,3 +255,11 @@ def refresh_voice(home, status) -> None:
     level = max(0.0, min(1.0, level)) if math.isfinite(level) else 0.0
     home.mic_meter.setValue(round(level * 100))
     home.mic_meter.setAccessibleDescription(f'Microphone input {round(level * 100)} percent')
+    button_text = 'Talk to Asher' if home.window._voice_mode == 'hands_free' else 'Hold Space to Talk'
+    if home.window._voice_mode == 'hands_free' and active:
+        button_text = 'Stop listening'
+    home.listen_button.setText(button_text)
+    home.listen_button.setAccessibleName(button_text)
+    home.listen_button.setEnabled(not stopped)
+    for mode_button in (home.chat_hands_free_mode, home.chat_ptt_mode):
+        mode_button.setEnabled(not stopped)

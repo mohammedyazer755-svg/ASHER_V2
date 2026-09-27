@@ -36,6 +36,11 @@ QPushButton#primary, QPushButton#sendButton, QPushButton#voiceStart { background
 QPushButton#voiceStart { padding: ${s12}px ${s24}px; font-size: ${card_header}px; }
 QPushButton#primary:hover, QPushButton#sendButton:hover, QPushButton#voiceStart:hover { background: $primary; border-color: $primary; }
 QPushButton#dangerButton { background: $danger; color: $canvas; border-color: $danger; }
+QPushButton#taskStopActive { background: $danger; color: $primary; border-color: $danger; font-weight: 700; }
+QPushButton#taskStopIdle { background: transparent; color: $secondary; border-color: $elevated; }
+QPushButton#sidebarToggle { background: transparent; border-color: transparent; padding: ${s4}px; min-width: 24px; max-width: 32px; }
+QPushButton#sidebarToggle:hover { background: $elevated; border-color: $accent; }
+QPushButton:checked { border-color: $accent; color: $accent; }
 QPushButton#nav { text-align: left; padding: ${s12}px ${s12}px ${s12}px 40px; color: $secondary; border: none; }
 QPushButton#nav:checked { color: $accent; background: $elevated; }
 QPushButton#suggestion { padding: ${s12}px ${s16}px; border-radius: ${card_radius}px; }

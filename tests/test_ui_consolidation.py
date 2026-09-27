@@ -42,6 +42,59 @@ class ConsolidatedUiTests(unittest.TestCase):
         self.window.select_page('Conversation')
         self.assertIs(self.window.stack.currentWidget(), self.window.conversation_page)
 
+    def test_sidebar_collapse_is_user_selected_and_persisted(self):
+        self.assertEqual(self.window.sidebar.width(), 190)
+        self.window.set_sidebar_collapsed(True)
+        self.app.processEvents()
+        self.assertEqual(self.window.sidebar.width(), 78)
+        self.assertTrue(self.controller.ui_preference('sidebar_collapsed'))
+        self.window.set_sidebar_collapsed(False)
+        self.app.processEvents()
+        self.assertEqual(self.window.sidebar.width(), 190)
+        self.assertFalse(self.controller.ui_preference('sidebar_collapsed'))
+
+    def test_voice_mode_selector_has_one_mic_action_and_clean_names(self):
+        page = self.window.home
+        self.assertIs(page.ptt_button, page.listen_button)
+        self.assertEqual(page.chat_hands_free_mode.accessibleName(), 'Hands-free wake word mode')
+        self.assertEqual(page.chat_ptt_mode.accessibleName(), 'Push-to-Talk hold Space mode')
+        self.assertEqual(page.listen_button.accessibleName(), 'Talk to Asher')
+        page.chat_ptt_mode.click()
+        self.assertEqual(self.window._voice_mode, 'push_to_talk')
+        self.assertTrue(page.dashboard_ptt_mode.isChecked())
+        page.dashboard_hands_free_mode.click()
+        self.assertEqual(self.window._voice_mode, 'hands_free')
+        self.assertTrue(page.chat_hands_free_mode.isChecked())
+
+    def test_task_stop_uses_high_contrast_only_while_assistant_is_active(self):
+        from types import SimpleNamespace
+        from asher.core.state import AssistantState
+        idle = SimpleNamespace(state=AssistantState.STANDBY, busy=False, microphone_active=False)
+        active = SimpleNamespace(state=AssistantState.THINKING, busy=True, microphone_active=False)
+        self.window.refresh_task_stop(idle)
+        self.assertEqual(self.window.home.stop_button.objectName(), 'taskStopIdle')
+        self.window.refresh_task_stop(active)
+        self.assertEqual(self.window.home.stop_button.objectName(), 'taskStopActive')
+        self.assertEqual(self.window.home.stop_button.accessibleName(), 'Stop active request')
+
+    def test_hold_space_uses_ptt_outside_editors_and_never_steals_typed_space(self):
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+        from unittest.mock import patch
+        self.window.set_voice_mode('push_to_talk')
+        target = self.window._nav_buttons[0]
+        target.setFocus()
+        self.app.processEvents()
+        with patch.object(self.window, 'start_push_to_talk') as start, patch.object(self.window, 'end_push_to_talk') as end:
+            QTest.keyPress(target, Qt.Key.Key_Space)
+            QTest.keyRelease(target, Qt.Key.Key_Space)
+            start.assert_called_once()
+            end.assert_called_once()
+        self.window.home.input.setFocus()
+        with patch.object(self.window, 'start_push_to_talk') as start:
+            QTest.keyClick(self.window.home.input, Qt.Key.Key_Space)
+            start.assert_not_called()
+
     def test_settings_sections_and_draft_survive_navigation(self):
         page = self.window.settings_page
         self.assertEqual([page.tabs.tabText(i) for i in range(page.tabs.count())],

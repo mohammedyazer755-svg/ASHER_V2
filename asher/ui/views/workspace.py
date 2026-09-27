@@ -61,6 +61,13 @@ class WorkspaceMixin:
         brand_copy.addWidget(self.brand_label)
         brand_copy.addWidget(self.brand_subtitle)
         brand_row.addLayout(brand_copy, 1)
+        self.sidebar_toggle = QPushButton("‹")
+        self.sidebar_toggle.setObjectName("sidebarToggle")
+        self.sidebar_toggle.setFixedSize(32, 32)
+        self.sidebar_toggle.setToolTip("Collapse navigation sidebar")
+        self.sidebar_toggle.setAccessibleName("Collapse navigation sidebar")
+        self.sidebar_toggle.clicked.connect(self.toggle_sidebar)
+        brand_row.addWidget(self.sidebar_toggle)
         side.addLayout(brand_row)
         side.addSpacing(16)
         self.nav_section_labels = [_label("WORKSPACE", "subtitle")]
@@ -69,6 +76,8 @@ class WorkspaceMixin:
             display_name = "VoiceGuard" if name == "Users & VoiceGuard" else name.replace(" & ", " + ")
             button = VectorNavButton(display_name, icon_key)
             button.setToolTip(name)
+            button.setAccessibleName(f"{name} navigation")
+            button.setAccessibleDescription(f"Show the {name} page")
             route = "Home" if name == "Conversation" else "Activity log" if name == "Activity" else name
             button.clicked.connect(lambda _checked=False, item=route: self.select_page(item))
             self._nav_buttons.append(button)
@@ -195,39 +204,47 @@ class WorkspaceMixin:
         if hasattr(self, "workspace"):
             self._sync_workspace_density()
 
+    def toggle_sidebar(self) -> None:
+        self.set_sidebar_collapsed(not self._sidebar_collapsed)
+
+    def set_sidebar_collapsed(self, collapsed: bool, *, persist: bool = True) -> None:
+        self._sidebar_collapsed = bool(collapsed)
+        if persist:
+            setter = getattr(self.controller, "set_ui_preference", None)
+            if callable(setter):
+                try:
+                    setter("sidebar_collapsed", self._sidebar_collapsed)
+                except Exception:
+                    pass
+        self._sync_workspace_density()
+
     def _sync_workspace_density(self) -> None:
-        """Use an icon rail and quieter header on constrained viewports."""
+        """Apply a user-selected sidebar width and responsive outer spacing."""
 
         if not hasattr(self, "sidebar"):
             return
-        compact = self.width() < 1300 or self.height() < 800
-        if compact == self._compact_shell:
-            return
-        self._compact_shell = compact
-
-        if compact:
-            self.workspace_root_layout.setContentsMargins(0, 0, 0, 0)
-            self.workspace_shell_layout.setContentsMargins(0, 0, 16, 16)
-            self.workspace_shell_layout.setSpacing(10)
-            self.sidebar.setFixedWidth(78)
-            self.sidebar_layout.setContentsMargins(10, 17, 10, 14)
-        else:
-            self.workspace_root_layout.setContentsMargins(0, 0, 0, 0)
-            self.workspace_shell_layout.setContentsMargins(0, 0, 24, 24)
-            self.workspace_shell_layout.setSpacing(12)
-            self.sidebar.setFixedWidth(190)
-            self.sidebar_layout.setContentsMargins(14, 19, 14, 16)
+        compact = bool(self._sidebar_collapsed)
+        constrained = self.width() < 1300 or self.height() < 800
+        self._compact_shell = constrained
+        edge = 12 if constrained else 20
+        self.workspace_root_layout.setContentsMargins(0, 0, 0, 0)
+        self.workspace_shell_layout.setContentsMargins(12 if constrained else 14, 12 if constrained else 14, edge, edge)
+        self.workspace_shell_layout.setSpacing(10 if constrained else 12)
+        self.sidebar.setFixedWidth(78 if compact else 190)
+        self.sidebar_layout.setContentsMargins(10 if compact else 14, 17 if compact else 19, 10 if compact else 14, 14 if compact else 16)
 
         self.brand_label.setVisible(not compact)
-        self.brand_subtitle.hide()
+        self.brand_subtitle.setVisible(not compact)
+        self.sidebar_toggle.setText("›" if compact else "‹")
+        self.sidebar_toggle.setToolTip("Expand navigation sidebar" if compact else "Collapse navigation sidebar")
+        self.sidebar_toggle.setAccessibleName(self.sidebar_toggle.toolTip())
         for label in self.nav_section_labels:
             label.setVisible(not compact)
         self.sidebar_core.hide()
-        self.header_message.setVisible(
-            not compact or self.header_state.text() == "ERROR"
-        )
+        self.header_message.setVisible(not constrained or self.header_state.text() == "ERROR")
         for button, (name, _icon_key) in zip(self._nav_buttons, NAV_ITEMS):
             button.setText("" if compact else ("VoiceGuard" if name == "Users & VoiceGuard" else name.replace(" & ", " + ")))
+            button.setToolTip(name)
         QTimer.singleShot(0, self.home._sync_layout_mode)
         from asher.ui.web_chat_widget import sync
         sync(self.home)

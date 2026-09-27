@@ -128,6 +128,12 @@ class CompanionDesktopController:
 
         return self.companion.loop.states.subscribe(callback)
 
+    def ui_preference(self, name: str) -> bool:
+        return self.companion.preference_store.ui_preference(name)
+
+    def set_ui_preference(self, name: str, value: bool) -> None:
+        self.companion.preference_store.set_ui_preference(name, value)
+
     def _state(self) -> AssistantState:
         if self.companion.emergency_stopped:
             return AssistantState.STOPPED

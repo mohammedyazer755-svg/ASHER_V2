@@ -17,6 +17,16 @@ class PreferenceCoreTests(unittest.TestCase):
             contact_resolver=ContactResolver(("Sam Lee",), {"sam": "Sam Lee"}),
         )
 
+    def test_sidebar_preference_persists_in_allowlisted_ui_settings(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            first = self._controller(directory)
+            self.assertFalse(first.preference_store.ui_preference('sidebar_collapsed'))
+            first.preference_store.set_ui_preference('sidebar_collapsed', True)
+            restarted = self._controller(directory)
+            self.assertTrue(restarted.preference_store.ui_preference('sidebar_collapsed'))
+            with self.assertRaises(ValueError):
+                restarted.preference_store.set_ui_preference('arbitrary_setting', True)
+
     def test_preference_capture_is_opt_in_and_explicit(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             controller = self._controller(directory)

@@ -55,6 +55,18 @@ class Phase4Contracts(unittest.TestCase):
                 self.assertTrue(attrs.get('aria-label'))
                 self.assertTrue(attrs.get('aria-description'))
 
+    def test_navigation_accessibility_names_are_clean_and_voice_mode_is_one_action(self):
+        page = (ROOT / 'asher/ui/web_chat/index.html').read_text(encoding='utf-8')
+        self.assertIn('aria-label="Conversation"', page)
+        self.assertIn('aria-label="Settings"', page)
+        self.assertNotIn('ConversationCtrl L', page)
+        self.assertNotIn('Settings1', page)
+        self.assertIn('id="mode-hands-free"', page)
+        self.assertIn('id="mode-ptt"', page)
+        self.assertEqual(page.count('id="voice"'), 1)
+        self.assertNotIn('id="ptt"', page)
+        self.assertIn('<h1>How can I help?</h1>', page)
+
     def test_cloud_badge_describes_configuration_even_while_offline(self):
         local = SimpleNamespace(api_configured=False, cloud_provider_configured=False)
         self.assertEqual(privacy_snapshot(local)['label'], LOCAL_BADGE)

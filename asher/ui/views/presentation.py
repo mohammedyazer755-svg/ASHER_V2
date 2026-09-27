@@ -67,6 +67,10 @@ class PresentationMixin:
         message = str(getattr(event, "message", "") or "").strip()
         if message:
             self.header_message.setText(message)
+        try:
+            self.refresh_task_stop(self.controller.status())
+        except Exception:
+            pass
         if getattr(self.home, "web_chat", None) is not None:
             self.home.web_chat.report_error(message)
         try:
@@ -114,6 +118,7 @@ class PresentationMixin:
             self._sync_audio_timer()
             return
         self._audio_poll_enabled = bool(status.microphone_active)
+        self.refresh_task_stop(status)
         level = (
             getattr(status, "microphone_level", 0.0)
             if self._audio_poll_enabled
@@ -137,6 +142,7 @@ class PresentationMixin:
             self._show_error(f"Status unavailable: {error}")
             return
         self._audio_poll_enabled = bool(status.microphone_active)
+        self.refresh_task_stop(status)
         if hasattr(self, "_audio_timer"):
             self._sync_audio_timer()
         state_text = status.state.value.upper().replace("_", " ")

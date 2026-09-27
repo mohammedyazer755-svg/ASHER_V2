@@ -33,6 +33,9 @@ class SettingsPage(_Page):
         self.window = window
         self._loaded_settings = None
         self.tabs = QTabWidget()
+        self.tabs.setMaximumWidth(680)
+        self.tabs.setAccessibleName('Settings sections')
+        self.tabs.setAccessibleDescription('Choose a settings section. Use Left and Right Arrow to change tabs.')
         self.sections = {}
         self.section_layouts = {}
         for name in ('Voice', 'Models', 'Privacy', 'Appearance', 'Advanced'):
@@ -43,7 +46,12 @@ class SettingsPage(_Page):
             self.section_layouts[name] = layout
             self.sections[name] = scroll_area(content)
             self.tabs.addTab(self.sections[name], name)
-        self.body.addWidget(self.tabs, 1)
+        for index in range(self.tabs.count()):
+            self.tabs.setTabToolTip(index, f'{self.tabs.tabText(index)} settings')
+        tab_row = QHBoxLayout()
+        tab_row.addWidget(self.tabs, 1)
+        tab_row.addStretch()
+        self.body.addLayout(tab_row, 1)
         voice_form = QFormLayout()
         self.voice = QComboBox()
         for name, label in window.controller.voice_profiles():
@@ -117,6 +125,7 @@ class SettingsPage(_Page):
         safety_layout.addWidget(stop)
         safety_layout.addStretch()
         self.sections['Safety'] = scroll_area(safety)
+        self.sections['Safety'].setMaximumWidth(680)
         self.tabs.addTab(self.sections['Safety'], 'Safety')
         actions = QHBoxLayout()
         self.restore = QPushButton('Restore Defaults')
@@ -127,7 +136,10 @@ class SettingsPage(_Page):
         self.save.setObjectName('primary')
         self.save.clicked.connect(window.apply_settings)
         actions.addWidget(self.save)
-        self.body.addLayout(actions)
+        actions_host = QWidget()
+        actions_host.setMaximumWidth(680)
+        actions_host.setLayout(actions)
+        self.body.addWidget(actions_host)
         self.message = _label('Changes apply when you select Apply settings.', 'muted')
         self.body.addWidget(self.message)
 

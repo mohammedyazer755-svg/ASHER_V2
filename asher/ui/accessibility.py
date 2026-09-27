@@ -119,6 +119,13 @@ class AccessibilityPolicy(QObject):
             return False
         if not self._owned(widget):
             return False
+        if kind == QEvent.Type.FocusOut and getattr(self.window, "_ptt_key_held", False):
+            self.window._ptt_key_held = False
+            self.window.end_push_to_talk()
+        if kind in (QEvent.Type.KeyPress, QEvent.Type.KeyRelease) and event.key() == Qt.Key.Key_Space:
+            handle_space = getattr(self.window, "_handle_global_ptt_key", None)
+            if callable(handle_space) and handle_space(widget, event):
+                return True
         if kind == QEvent.Type.Show:
             self._prepare(widget)
             for child in widget.findChildren(QWidget):

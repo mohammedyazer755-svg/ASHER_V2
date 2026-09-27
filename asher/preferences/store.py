@@ -15,6 +15,7 @@ from asher.types import Actor, Role
 
 
 _MAX_TEXT_CHARS = 6000
+_UI_PREFERENCE_DEFAULTS = {"sidebar_collapsed": False}
 _ALLOWED_CONTEXT_KEYS = {
     "provider",
     "offline",
@@ -30,6 +31,24 @@ class PreferenceStore:
 
     def __init__(self, database: Database) -> None:
         self.database = database
+
+    def ui_preference(self, name: str) -> bool:
+        """Read an allowlisted presentation preference from local app settings."""
+        if name not in _UI_PREFERENCE_DEFAULTS:
+            raise ValueError("Unknown UI preference")
+        return self._setting(f"ui.{name}", str(_UI_PREFERENCE_DEFAULTS[name]).lower()).casefold() == "true"
+
+    def set_ui_preference(self, name: str, value: bool) -> None:
+        """Persist an allowlisted boolean UI preference without storing free text."""
+        if name not in _UI_PREFERENCE_DEFAULTS or not isinstance(value, bool):
+            raise ValueError("Invalid UI preference")
+        now = datetime.now(UTC).isoformat()
+        with self.database.transaction() as connection:
+            connection.execute(
+                "INSERT INTO app_settings(setting_key, setting_value, updated_at) VALUES(?, ?, ?) "
+                "ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value, updated_at=excluded.updated_at",
+                (f"ui.{name}", str(value).lower(), now),
+            )
 
     def _setting(self, key: str, default: str) -> str:
         with self.database.connect() as connection:

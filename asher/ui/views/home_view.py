@@ -6,6 +6,7 @@ from PySide6.QtWidgets import (
     QFrame,
     QGridLayout,
     QHBoxLayout,
+    QButtonGroup,
     QLabel,
     QLineEdit,
     QPushButton,
@@ -176,15 +177,36 @@ class HomePage(QWidget):
 
         self.state = _label("STANDBY", "heroState")
         intro.addWidget(self.state)
-        self.status = _label("Ready for Hey Asher", "heroMessage")
-        intro.addWidget(self.status)
+        self.status = _label("", "heroMessage")
+        self.status.hide()
 
         action_row = QHBoxLayout()
         action_row.setSpacing(8)
         self.listen_button = QPushButton("Start listening")
         self.listen_button.setObjectName("primary")
-        self.listen_button.clicked.connect(window.toggle_listening)
+        self.listen_button.setAccessibleName("Talk to Asher")
+        self.listen_button.setAccessibleDescription("Start or stop the selected microphone mode.")
+        self.listen_button.clicked.connect(window.activate_voice_action)
+        self.listen_button.pressed.connect(window.begin_voice_action)
+        self.listen_button.released.connect(window.end_voice_action)
         action_row.addWidget(self.listen_button)
+
+        self.voice_mode_group = QButtonGroup(self)
+        self.voice_mode_group.setExclusive(True)
+        self.dashboard_hands_free_mode = QPushButton("Hands-free (Wake Word)")
+        self.dashboard_ptt_mode = QPushButton("Push-to-Talk (Hold Space)")
+        for mode, button in (("hands_free", self.dashboard_hands_free_mode), ("push_to_talk", self.dashboard_ptt_mode)):
+            button.setCheckable(True)
+            button.setAccessibleName("Hands-free wake word mode" if mode == "hands_free" else "Push-to-Talk hold Space mode")
+            button.setAccessibleDescription("Listen for Hey Asher." if mode == "hands_free" else "Hold Space or the microphone button to record; release to send.")
+            button.toggled.connect(lambda checked, selected=mode: window.set_voice_mode(selected) if checked else None)
+            self.voice_mode_group.addButton(button)
+        mode_row = QHBoxLayout()
+        mode_row.addWidget(self.dashboard_hands_free_mode)
+        mode_row.addWidget(self.dashboard_ptt_mode)
+        intro.addLayout(mode_row)
+        self.dashboard_hands_free_mode.setChecked(window._voice_mode == "hands_free")
+        self.dashboard_ptt_mode.setChecked(window._voice_mode == "push_to_talk")
 
         conversation_button = QPushButton("Open conversation")
         conversation_button.setObjectName("secondaryAction")
@@ -366,10 +388,7 @@ class HomePage(QWidget):
         self.quick_help.setWordWrap(False)
         quick_copy.addWidget(self.quick_help)
         quick_action.addLayout(quick_copy, 1)
-        quick_listen = MicActionButton()
-        quick_listen.clicked.connect(window.toggle_listening)
-        self.quick_listen_button = quick_listen
-        quick_action.addWidget(quick_listen)
+        self.quick_listen_button = self.listen_button
         panel.addLayout(quick_action)
         panel.addStretch()
 
@@ -584,10 +603,31 @@ class HomePage(QWidget):
                 self.status.setText(message)
                 self.command_message.setText(message)
 
+    def sync_voice_mode(self, mode: str) -> None:
+        if not hasattr(self, "dashboard_hands_free_mode"):
+            return
+        self.dashboard_hands_free_mode.setChecked(mode == "hands_free")
+        self.dashboard_ptt_mode.setChecked(mode == "push_to_talk")
+        for name in ("chat_hands_free_mode", "chat_ptt_mode"):
+            button = getattr(self, name, None)
+            if button is not None:
+                button.setChecked((name == "chat_hands_free_mode") == (mode == "hands_free"))
+        text = "Talk to Asher" if mode == "hands_free" else "Hold Space to Talk"
+        if mode == "hands_free" and self.listen_button.text() == "Stop listening":
+            text = "Stop listening"
+        try:
+            listening = self.controller.status().microphone_active
+        except Exception:
+            listening = False
+        if self.window._voice_mode == "hands_free" and listening:
+            text = "Stop listening"
+        self.listen_button.setText(text)
+        self.listen_button.setAccessibleName(text)
+        self.listen_button.setToolTip("Start or stop hands-free listening" if mode == "hands_free" else "Hold Space or this button to talk")
+
     def refresh_status(self, status: Any) -> None:
         stopped = bool(status.emergency_stopped)
         self.listen_button.setEnabled(not stopped)
-        self.companion_listen.setEnabled(not stopped)
         self.quick_listen_button.setEnabled(not stopped)
         self.input.setEnabled(not stopped)
         self.send_button.setEnabled(not stopped)
@@ -611,12 +651,12 @@ class HomePage(QWidget):
         self.command_message.setText(message)
 
         listen_text = "Stop listening" if status.microphone_active else "Start listening"
-        self.listen_button.setText("Stop listening" if status.microphone_active else "Talk to Asher")
+        self.listen_button.setText("Stop listening" if status.microphone_active and self.window._voice_mode == "hands_free" else "Hold Space to Talk" if self.window._voice_mode == "push_to_talk" else "Talk to Asher")
+        self.listen_button.setAccessibleName(self.listen_button.text())
         from asher.ui.conversation_home import refresh_voice
         refresh_voice(self, status)
-        self.companion_listen.setText(listen_text)
-        self.quick_listen_button.setText(listen_text)
-        self.quick_action_label.setText(listen_text.upper())
+        self.sync_voice_mode(self.window._voice_mode)
+        self.quick_action_label.setText("VOICE MODE")
 
         mic_text = "active" if status.microphone_active else "standby"
         self.mic.setText(f"MIC | {mic_text}")

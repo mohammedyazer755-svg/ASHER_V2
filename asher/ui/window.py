@@ -13,7 +13,7 @@ try:
     from PySide6.QtCore import QObject, QThreadPool, QTimer, Qt, Signal, QEvent
     from PySide6.QtGui import QKeySequence, QShortcut, QAction
     # QFileDialog remains exported for existing callers that patch its UI boundary.
-    from PySide6.QtWidgets import QMainWindow, QWidget, QFileDialog, QPushButton, QSystemTrayIcon, QMenu, QStyle
+    from PySide6.QtWidgets import QMainWindow, QWidget, QFileDialog, QPushButton, QSystemTrayIcon, QMenu, QStyle, QLineEdit
     QT_AVAILABLE = QT_WORKERS_AVAILABLE
 except ImportError:
     QT_AVAILABLE = False
@@ -66,6 +66,15 @@ else:
             self._restore_fullscreen_after_companion = False
             self._audio_poll_enabled = False
             self._compact_shell: bool | None = None
+            self._sidebar_collapsed = False
+            self._voice_mode = "hands_free"
+            self._ptt_key_held = False
+            getter = getattr(self.controller, "ui_preference", None)
+            if callable(getter):
+                try:
+                    self._sidebar_collapsed = bool(getter("sidebar_collapsed"))
+                except Exception:
+                    pass
             self.setWindowTitle("ASHER — Private Windows voice assistant")
             self.setMinimumSize(1120, 720)
             self.resize(1500, 900)
@@ -244,6 +253,74 @@ else:
 
         def toggle_listening(self) -> None:
             self._run(self.controller.toggle_listening, on_result=lambda _result: self._refresh_views())
+
+        def set_voice_mode(self, mode: str) -> None:
+            if mode not in {"hands_free", "push_to_talk"}:
+                return
+            if mode != self._voice_mode and self._voice_mode == "hands_free":
+                try:
+                    if self.controller.status().microphone_active:
+                        self._run(self.controller.toggle_listening, on_result=lambda _result: self._refresh_views())
+                except Exception:
+                    pass
+            self._voice_mode = mode
+            page = getattr(self, "home", None)
+            sync_mode = getattr(page, "sync_voice_mode", None)
+            if callable(sync_mode):
+                sync_mode(mode)
+
+        def activate_voice_action(self) -> None:
+            if self._voice_mode == "hands_free":
+                self.toggle_listening()
+
+        def begin_voice_action(self) -> None:
+            if self._voice_mode == "push_to_talk":
+                self.start_push_to_talk()
+
+        def end_voice_action(self) -> None:
+            if self._voice_mode == "push_to_talk":
+                self.end_push_to_talk()
+
+        def _handle_global_ptt_key(self, widget: QWidget, event: Any) -> bool:
+            """Space is PTT outside editable text, without stealing text-entry Space."""
+            if self._voice_mode != "push_to_talk" or isinstance(widget, (QLineEdit,)):
+                return False
+            ancestor = widget
+            while ancestor is not None and ancestor is not self:
+                if "WebEngine" in type(ancestor).__name__:
+                    return False
+                ancestor = ancestor.parentWidget()
+            from PySide6.QtWidgets import QAbstractSpinBox, QComboBox, QPlainTextEdit, QTextEdit
+            if isinstance(widget, (QAbstractSpinBox, QComboBox, QPlainTextEdit, QTextEdit)):
+                return False
+            if event.isAutoRepeat():
+                return True
+            if event.type() == QEvent.Type.KeyPress:
+                if not self._ptt_key_held:
+                    self._ptt_key_held = True
+                    self.start_push_to_talk()
+            elif event.type() == QEvent.Type.KeyRelease:
+                if self._ptt_key_held:
+                    self._ptt_key_held = False
+                    self.end_push_to_talk()
+            else:
+                return False
+            return True
+
+        def refresh_task_stop(self, status: Any) -> None:
+            active_states = {AssistantState.LISTENING, AssistantState.TRANSCRIBING,
+                             AssistantState.THINKING, AssistantState.EXECUTING,
+                             AssistantState.OBSERVING, AssistantState.SPEAKING,
+                             AssistantState.AUTHENTICATING, AssistantState.WAKE_DETECTED}
+            active = bool(status.busy or status.microphone_active or status.state in active_states)
+            for button in (getattr(getattr(self, "home", None), "stop_button", None),):
+                if button is None:
+                    continue
+                button.setObjectName("taskStopActive" if active else "taskStopIdle")
+                button.setAccessibleName("Stop active request" if active else "Stop (no active request)")
+                button.setToolTip("Cancel listening, execution, or speech" if active else "No active request")
+                button.style().unpolish(button)
+                button.style().polish(button)
 
         def approve_pending(self) -> None:
             self._run(self.controller.approve_pending, on_result=lambda _result: self._refresh_views())
