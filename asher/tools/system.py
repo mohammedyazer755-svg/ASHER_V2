@@ -9,15 +9,20 @@ from typing import Any
 
 from asher.security.policy import ToolPolicy
 from asher.tools.registry import ToolContext, ToolDefinition, successful_result
+from asher.tools.windows import CoreAudioState, WindowsCoreAudioEndpoint
 from asher.types import Evidence, RiskLevel, ToolResult
 
 
 class SystemTools:
-    def __init__(self, screenshot_dir: str | Path, *, retention_count: int = 20) -> None:
+    def __init__(self, screenshot_dir: str | Path, *, retention_count: int = 20, audio_endpoint_factory=None) -> None:
         self.screenshot_dir = Path(screenshot_dir)
         if retention_count < 1:
             raise ValueError("Screenshot retention_count must be positive")
         self.retention_count = retention_count
+        self.audio_endpoint_factory = audio_endpoint_factory
+
+    def _audio_endpoint(self):
+        return (self.audio_endpoint_factory or WindowsCoreAudioEndpoint)()
 
     def definitions(self) -> tuple[ToolDefinition, ...]:
         empty = {"type": "object", "properties": {}, "required": [], "additionalProperties": False}
@@ -31,20 +36,27 @@ class SystemTools:
             ToolDefinition(
                 name="system.volume_up", description="Increase Windows master volume.", input_schema=empty,
                 policy=ToolPolicy("media", RiskLevel.HARMLESS_LOCAL), timeout_seconds=10,
-                handler=lambda args, ctx: self._media_key("volumeup", ctx, "Volume up"),
+                handler=lambda args, ctx: self._adjust_volume(ctx, 0.10),
                 preview=lambda args: ("Windows master volume", "Increase master volume", {}),
             ),
             ToolDefinition(
                 name="system.volume_down", description="Decrease Windows master volume.", input_schema=empty,
                 policy=ToolPolicy("media", RiskLevel.HARMLESS_LOCAL), timeout_seconds=10,
-                handler=lambda args, ctx: self._media_key("volumedown", ctx, "Volume down"),
+                handler=lambda args, ctx: self._adjust_volume(ctx, -0.10),
                 preview=lambda args: ("Windows master volume", "Decrease master volume", {}),
             ),
             ToolDefinition(
                 name="system.toggle_mute", description="Toggle Windows master mute.", input_schema=empty,
                 policy=ToolPolicy("media", RiskLevel.HARMLESS_LOCAL), timeout_seconds=10,
-                handler=lambda args, ctx: self._media_key("volumemute", ctx, "Toggle mute"),
+                handler=lambda args, ctx: self._toggle_mute(ctx),
                 preview=lambda args: ("Windows master volume", "Toggle master mute", {}),
+            ),
+            ToolDefinition(
+                name="system.set_volume", description="Set Windows master output volume to an exact percentage from 0 to 100.",
+                input_schema={"type": "object", "properties": {"percent": {"type": "integer", "minimum": 0, "maximum": 100}}, "required": ["percent"], "additionalProperties": False},
+                policy=ToolPolicy("media", RiskLevel.HARMLESS_LOCAL), timeout_seconds=10,
+                handler=lambda args, ctx: self._set_volume(ctx, args["percent"] / 100.0),
+                preview=lambda args: ("Windows master volume", f"Set master volume to {args['percent']}%", dict(args)),
             ),
             ToolDefinition(
                 name="system.screenshot", description="Capture a screenshot and verify the image file.", input_schema=empty,
@@ -73,23 +85,80 @@ class SystemTools:
             dry_run=context.dry_run,
         )
 
-    def _media_key(self, key: str, context: ToolContext, label: str) -> ToolResult:
+    @staticmethod
+    def _audio_evidence(before: CoreAudioState, after: CoreAudioState) -> tuple[Evidence, ...]:
+        return (Evidence("core_audio_endpoint", "Windows default render endpoint state read before and after the command", {
+            "before_volume": before.volume, "after_volume": after.volume,
+            "before_muted": before.muted, "after_muted": after.muted,
+        }),)
+
+    def _set_volume(self, context: ToolContext, target: float) -> ToolResult:
+        return self._volume_command(context, max(0.0, min(1.0, float(target))))
+
+    def _adjust_volume(self, context: ToolContext, change: float) -> ToolResult:
         if context.dry_run:
             return successful_result(
                 context.metadata["call_id"], context.metadata["tool_name"],
-                f"Dry run verified: {label} would be requested.",
-                (Evidence("dry_run", "No media key was sent", {"key": key}),), dry_run=True,
+                "Dry run verified: master volume would change by 10 percentage points.",
+                (Evidence("dry_run", "Core Audio endpoint was not changed", {"change": change}),), dry_run=True,
             )
         try:
-            import pyautogui
-
-            context.cancellation.raise_if_cancelled()
-            pyautogui.press(key)
+            with self._audio_endpoint() as endpoint:
+                context.cancellation.raise_if_cancelled()
+                before = endpoint.read()
+                target = max(0.0, min(1.0, before.volume + change))
+                endpoint.set_volume(target)
+                context.cancellation.raise_if_cancelled()
+                after = endpoint.read()
         except Exception as error:
-            return _failure(context, "dispatch_failed", f"Could not request {label}: {type(error).__name__}")
-        # Without a Core Audio reader installed, an emitted key is not proof of
-        # state. Be explicit rather than reporting a false success.
-        return _failure(context, "unverified_state", f"{label} was requested, but Windows audio state could not be observed safely.")
+            return _failure(context, "core_audio_failed", f"Could not adjust Windows master volume: {type(error).__name__}")
+        if abs(after.volume - target) > 0.015:
+            return _failure(context, "volume_unverified", "Windows did not report the requested master volume after adjustment.")
+        old_percent = round(before.volume * 100)
+        new_percent = round(after.volume * 100)
+        return successful_result(context.metadata["call_id"], context.metadata["tool_name"],
+                                 f"Volume adjusted: {old_percent}% → {new_percent}%",
+                                 self._audio_evidence(before, after))
+
+    def _volume_command(self, context: ToolContext, target: float) -> ToolResult:
+        if context.dry_run:
+            return successful_result(context.metadata["call_id"], context.metadata["tool_name"],
+                                     f"Dry run verified: master volume would be set to {round(target * 100)}%.",
+                                     (Evidence("dry_run", "Core Audio endpoint was not changed", {"target_volume": target}),), dry_run=True)
+        try:
+            with self._audio_endpoint() as endpoint:
+                context.cancellation.raise_if_cancelled()
+                before = endpoint.read()
+                endpoint.set_volume(target)
+                context.cancellation.raise_if_cancelled()
+                after = endpoint.read()
+        except Exception as error:
+            return _failure(context, "core_audio_failed", f"Could not adjust Windows master volume: {type(error).__name__}")
+        if abs(after.volume - target) > 0.015:
+            return _failure(context, "volume_unverified", "Windows did not report the requested master volume after adjustment.")
+        return successful_result(context.metadata["call_id"], context.metadata["tool_name"],
+                                 f"Volume adjusted: {round(before.volume * 100)}% → {round(after.volume * 100)}%",
+                                 self._audio_evidence(before, after))
+
+    def _toggle_mute(self, context: ToolContext) -> ToolResult:
+        if context.dry_run:
+            return successful_result(context.metadata["call_id"], context.metadata["tool_name"],
+                                     "Dry run verified: system mute would be toggled.",
+                                     (Evidence("dry_run", "Core Audio endpoint was not changed", {}),), dry_run=True)
+        try:
+            with self._audio_endpoint() as endpoint:
+                context.cancellation.raise_if_cancelled()
+                before = endpoint.read()
+                endpoint.set_muted(not before.muted)
+                context.cancellation.raise_if_cancelled()
+                after = endpoint.read()
+        except Exception as error:
+            return _failure(context, "core_audio_failed", f"Could not toggle system audio mute: {type(error).__name__}")
+        if after.muted == before.muted:
+            return _failure(context, "mute_unverified", "Windows did not report a changed system mute state.")
+        message = "System audio muted" if after.muted else "System audio unmuted"
+        return successful_result(context.metadata["call_id"], context.metadata["tool_name"], message,
+                                 self._audio_evidence(before, after))
 
     def screenshot(self, arguments: dict[str, Any], context: ToolContext) -> ToolResult:
         if context.dry_run:

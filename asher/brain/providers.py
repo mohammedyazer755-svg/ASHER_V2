@@ -370,6 +370,16 @@ class HybridPlanner:
     def plan(self, command: str, *, context: dict[str, Any] | None = None, on_token=None) -> ProposedPlan:
         self.last_error = ""
         context = context or {}
+        from asher.agent.routines import plan_local_routine
+        registry_get = getattr(self.registry, "get", None)
+        routine = plan_local_routine(command, available_tools={
+            name for name in ("routine.approve", "app.open", "browser.navigate", "system.set_volume", "memory.search")
+            if callable(registry_get) and registry_get(name) is not None
+        })
+        if routine is not None:
+            self.last_provider = routine.provider
+            self.offline = True
+            return routine
         deterministic = self.deterministic.plan(
             command,
             last_app=str(context.get("last_app", "")),

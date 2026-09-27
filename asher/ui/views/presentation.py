@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 from PySide6.QtGui import QColor
 from asher.core.state import AssistantState
+from asher.ui.recovery import recovery_actions
 from typing import Any
 
 
@@ -197,6 +198,7 @@ class PresentationMixin:
         self.emergency_stop_button.setEnabled(not status.emergency_stopped)
         self.home.refresh_status(status)
         self.home.home_status.setText(status.message)
+        self.home.show_recovery_actions(recovery_actions("", status.message) if status.state == AssistantState.ERROR else ())
         turns = self.controller.conversation()
         self.home.refresh_chat(turns)
         if self.stack.currentWidget() is self.activity_page:

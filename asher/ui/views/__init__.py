@@ -9,6 +9,7 @@ from .memory_view import MemoryPage, MemoryActions
 from .presentation import PresentationMixin
 from .safety_view import UsersPage, PermissionsPage, SafetyActions
 from .settings_view import SettingsPage, DiagnosticsPage, SettingsActions
+from .recovery_actions import RecoveryActions
 from .workspace import WorkspaceMixin
 
 __all__ = [
@@ -28,6 +29,7 @@ __all__ = [
     "MemoryActions",
     "SafetyActions",
     "SettingsActions",
+    "RecoveryActions",
     "WorkspaceMixin",
     "CompanionPresentationMixin",
     "PresentationMixin",

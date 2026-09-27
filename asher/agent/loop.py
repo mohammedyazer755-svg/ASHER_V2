@@ -125,7 +125,8 @@ class AgentLoop:
                 session=active.session,
                 cancellation=active.token,
                 dry_run=active.dry_run,
-                metadata={"plan_id": active.plan.plan_id, "step_index": index},
+                metadata={"plan_id": active.plan.plan_id, "step_index": index,
+                          "source": active.plan.source, "source_confidence": active.plan.source_confidence},
                 request_id=active.plan.request_id,
             )
             try:
@@ -229,6 +230,8 @@ class AgentLoop:
             plan_id=active.plan.plan_id,
             created_at=active.plan.created_at,
             request_id=active.plan.request_id,
+            source=active.plan.source,
+            source_confidence=active.plan.source_confidence,
         )
         self.states.transition(
             AssistantState.EXECUTING,

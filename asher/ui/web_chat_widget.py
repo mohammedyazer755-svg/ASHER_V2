@@ -12,6 +12,7 @@ from asher.core.cancellation import CancelledError
 from asher.core.requests import current_request_id
 from .privacy import privacy_snapshot
 from .theme_tokens import PALETTE, web_tokens
+from .recovery import recovery_actions
 from pathlib import Path
 
 from .web_orb_widget import WEBENGINE_AVAILABLE
@@ -88,6 +89,14 @@ if WEBENGINE_AVAILABLE:
         @Slot()
         def stopCurrentTask(self):
             self.host.window.stop_current_task()
+
+        @Slot(str, str)
+        def recover(self, action, payload):
+            self.host.window.perform_recovery(action, payload)
+
+        @Slot(str, str)
+        def memoryAction(self, action, memory_id):
+            self.host.window.open_referenced_memory(action, memory_id)
 
         @Slot()
         def startPushToTalk(self):
@@ -220,13 +229,14 @@ if WEBENGINE_AVAILABLE:
                 level = max(0.0, min(1.0, level)) if math.isfinite(level) else 0.0
                 data = {
                     'privacy': privacy_snapshot(status), 'designTokens': web_tokens(), 'microphoneLevel': level,
+                    'recovery': [item.to_dict() for item in recovery_actions('', status.message)],
                     'state': status.state.value, 'message': status.message,
                     'requestId': getattr(status, 'request_id', ''),
                     'stopped': bool(status.emergency_stopped), 'microphone': bool(status.microphone_active),
                     'offline': bool(status.offline), 'apiConfigured': bool(status.api_configured),
                     'sessionActive': bool(status.owner_session_active), 'busy': self.busy or getattr(status, 'busy', False), 'error': self.error,
                     'pending': self.window.controller.pending_action() is not None,
-                    'turns': [{'sender': t.sender, 'message': t.message, 'kind': getattr(t, 'kind', 'conversation'), 'toolName': getattr(t, 'tool_name', ''), 'status': getattr(t, 'status', ''), 'outcome': tool_outcome_label(t) if getattr(t, 'kind', '') == 'tool' else '', 'requestId': getattr(t, 'request_id', '')} for t in self.window.controller.conversation()[-100:]],
+                    'turns': [{'sender': t.sender, 'message': t.message, 'kind': getattr(t, 'kind', 'conversation'), 'toolName': getattr(t, 'tool_name', ''), 'status': getattr(t, 'status', ''), 'outcome': tool_outcome_label(t) if getattr(t, 'kind', '') == 'tool' else '', 'requestId': getattr(t, 'request_id', ''), 'errorCode': getattr(t, 'error_code', ''), 'errorTarget': getattr(t, 'error_target', ''), 'memoryRefs': getattr(t, 'memory_refs', ()), 'recoveryActions': [item.to_dict() for item in recovery_actions(getattr(t, 'error_code', ''), t.message)]} for t in self.window.controller.conversation()[-100:]],
                 }
                 raw = json.dumps(data, ensure_ascii=False)
             except Exception:

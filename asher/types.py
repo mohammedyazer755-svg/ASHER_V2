@@ -124,3 +124,5 @@ class ExecutionPlan:
     plan_id: str = field(default_factory=lambda: uuid4().hex)
     created_at: datetime = field(default_factory=utc_now)
     request_id: str = ""
+    source: str = "explicit text"
+    source_confidence: float = 1.0

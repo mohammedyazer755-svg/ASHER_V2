@@ -8,6 +8,7 @@ from pathlib import Path
 from asher.config import AsherConfig
 from asher.memory.retrieval import MemoryRetriever
 from asher.memory.store import MemoryStore
+from asher.agent.routines import RoutineApprovalTool
 from asher.security.audit import AuditLog
 from asher.security.confirmations import ConfirmationStore
 from asher.security.policy import PolicyEngine
@@ -35,6 +36,8 @@ def build_registry(config: AsherConfig, database: Database | None = None, *, con
     for definition in BrowserTools().definitions():
         registry.register(definition)
     for definition in SystemTools(config.runtime.screenshots).definitions():
+        registry.register(definition)
+    for definition in RoutineApprovalTool().definitions():
         registry.register(definition)
 
     roots = [config.runtime.root]

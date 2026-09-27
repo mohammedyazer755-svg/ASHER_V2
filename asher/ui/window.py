@@ -25,7 +25,7 @@ if not QT_AVAILABLE:
 else:
     from asher.ui.views import (
         WorkspaceMixin, CompanionPresentationMixin, PresentationMixin,
-        MemoryActions, SafetyActions, SettingsActions,
+        MemoryActions, SafetyActions, SettingsActions, RecoveryActions,
     )
     from asher.ui.views.workspace import NAV_ITEMS
 
@@ -39,6 +39,7 @@ else:
         MemoryActions,
         SafetyActions,
         SettingsActions,
+        RecoveryActions,
         QMainWindow,
     ):
         """Window lifecycle, routing, and worker dispatch; views own presentation."""
@@ -201,12 +202,28 @@ else:
             if not text:
                 return
             self.submit_text_from(text)
-            self.home.input.clear()
 
         def submit_text_from(self, text: str) -> None:
             text = str(text).strip()
             if text and not self.controller.status().emergency_stopped:
-                self._run(self.controller.submit_text, text, on_result=self._text_result)
+                def result(turn):
+                    self._text_result(turn)
+                    turns = self.controller.conversation()
+                    related = [item for item in turns if item.request_id == getattr(turn, "request_id", "")]
+                    failed = next((item for item in related if getattr(item, "error_code", "")), None)
+                    if failed:
+                        if not self.home.input.text().strip():
+                            self.home.input.setText(text)
+                        from asher.ui.recovery import recovery_actions
+                        self.home.show_recovery_actions(recovery_actions(failed.error_code, failed.message))
+                    elif self.home.input.text().strip() == text:
+                        self.home.input.clear()
+                def error(message):
+                    if not self.home.input.text().strip():
+                        self.home.input.setText(text)
+                    from asher.ui.recovery import recovery_actions
+                    self.home.show_recovery_actions(recovery_actions("", message))
+                self._run(self.controller.submit_text, text, on_result=result, on_error=error)
 
         def _text_result(self, turn: ConversationTurn) -> None:
             identity = getattr(turn, "request_id", "")

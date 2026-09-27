@@ -3,6 +3,8 @@ from __future__ import annotations
 import html
 import re
 import math
+from urllib.parse import quote
+from .recovery import recovery_actions
 from .theme_tokens import PALETTE, TYPE_SIZES, RADII, MONOSPACE_FAMILY
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QTextBrowser, QProgressBar, QButtonGroup
@@ -51,6 +53,28 @@ def format_tool_outcome_html(turn):
             f'<p style="color:{PALETTE["accent"]};">{name}</p><strong>{label}</strong></div>')
 
 
+def format_turn_extras_html(turn):
+    parts = []
+    for memory in getattr(turn, "memory_refs", ()):
+        key = html.escape(str(memory.get("key", "Referenced memory")))
+        identity = quote(str(memory.get("memory_id", "")), safe="")
+        if not identity:
+            continue
+        parts.append(f'<div style="margin-top:8px;color:{PALETTE["secondary"]};">Memory referenced: <strong>{key}</strong> '
+                     f'<a href="asher-memory://edit/{identity}">Correct this memory</a> · '
+                     f'<a href="asher-memory://delete/{identity}">Delete</a></div>')
+    for action in recovery_actions(getattr(turn, "error_code", ""), turn.message):
+        payload = getattr(turn, "error_target", "") or turn.message
+        encoded = quote(str(payload), safe="")
+        parts.append(f'<div style="margin-top:8px;"><a href="asher-recovery:{action.action}?payload={encoded}">{html.escape(action.label)}</a></div>')
+    return "".join(parts)
+
+
+def format_conversation_turn_html(turn):
+    base = format_tool_outcome_html(turn) if getattr(turn, "kind", "") == "tool" else format_message_html(turn.message)
+    return base + format_turn_extras_html(turn)
+
+
 def install(home) -> None:
     root = home.layout()
     root.removeWidget(home.scroll)
@@ -91,6 +115,7 @@ def install(home) -> None:
     home.chat_history.setObjectName('chatHistory')
     home.chat_history.setOpenExternalLinks(False)
     home.chat_history.setOpenLinks(False)
+    home.chat_history.anchorClicked.connect(home.window.handle_interactive_link)
     home.chat_history.setAccessibleName('Conversation with Asher')
     home.chat_history.setMaximumWidth(840)
     home.chat_history.hide()
@@ -174,6 +199,25 @@ def install(home) -> None:
     home.home_status.setAlignment(Qt.AlignmentFlag.AlignCenter)
     home.home_status.setWordWrap(True)
     box.addWidget(home.home_status)
+    home.recovery_widget = QWidget()
+    home.recovery_layout = QHBoxLayout(home.recovery_widget)
+    home.recovery_layout.setContentsMargins(0, 0, 0, 0)
+    home.recovery_layout.setSpacing(8)
+    home.recovery_widget.hide()
+    box.addWidget(home.recovery_widget)
+    def show_recovery_actions(actions):
+        while home.recovery_layout.count():
+            item = home.recovery_layout.takeAt(0)
+            widget = item.widget()
+            if widget:
+                widget.deleteLater()
+        for action in actions:
+            button = QPushButton(action.label)
+            button.setAccessibleName(action.label)
+            button.clicked.connect(lambda _checked=False, action=action: home.window.perform_recovery(action.action))
+            home.recovery_layout.addWidget(button)
+        home.recovery_widget.setVisible(bool(actions))
+    home.show_recovery_actions = show_recovery_actions
     box.addStretch(1)
     root.addWidget(home.chat_panel, 1)
     root.addWidget(home.scroll, 1)
@@ -215,7 +259,7 @@ def refresh_chat(home, turns) -> None:
     parts = []
     for turn in turns:
         who = turn.sender
-        formatted_body = format_tool_outcome_html(turn) if getattr(turn, "kind", "") == "tool" else format_message_html(turn.message)
+        formatted_body = format_conversation_turn_html(turn)
         is_user = who.casefold() in {'you', 'user'}
         badge_color = PALETTE['secondary'] if is_user else PALETTE['accent']
         bg_color = PALETTE['elevated'] if is_user else PALETTE['surface']

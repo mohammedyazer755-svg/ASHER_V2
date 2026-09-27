@@ -77,8 +77,8 @@ def validate_plan_payload(payload: dict[str, Any], registry: ToolRegistry, *, pr
     return ProposedPlan(goal=goal, steps=tuple(steps), response=response, provider=provider, offline=offline)
 
 
-def as_execution_plan(plan: ProposedPlan) -> ExecutionPlan:
-    return ExecutionPlan(goal=plan.goal, steps=plan.steps)
+def as_execution_plan(plan: ProposedPlan, *, source: str = "explicit text", source_confidence: float = 1.0) -> ExecutionPlan:
+    return ExecutionPlan(goal=plan.goal, steps=plan.steps, source=source, source_confidence=source_confidence)
 
 
 PLAN_JSON_SCHEMA = {

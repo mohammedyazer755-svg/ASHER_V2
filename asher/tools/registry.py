@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from contextvars import copy_context
+import math
 import time
 from asher.core.requests import traced_result, current_request_id
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
@@ -97,6 +98,13 @@ def validate_arguments(schema: dict[str, Any], arguments: dict[str, Any]) -> Non
                 raise SchemaValidationError(f"{key} is too short")
             if len(value) > rule.get("maxLength", 1_000_000):
                 raise SchemaValidationError(f"{key} is too long")
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            if not math.isfinite(float(value)):
+                raise SchemaValidationError(f"{key} must be a finite number")
+            if "minimum" in rule and value < rule["minimum"]:
+                raise SchemaValidationError(f"{key} is below the minimum")
+            if "maximum" in rule and value > rule["maximum"]:
+                raise SchemaValidationError(f"{key} is above the maximum")
         if isinstance(value, list):
             if len(value) > rule.get("maxItems", 10_000):
                 raise SchemaValidationError(f"{key} has too many items")

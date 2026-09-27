@@ -88,19 +88,27 @@ class FlagshipWorkflowTests(unittest.TestCase):
         self.assertFalse(self.outcome('app.open').tool_success)
         self.assertIn('no matching window', self.outcome('app.open').message)
 
-    def test_volume_system_execution_preserves_unverified_state(self):
-        press = Mock()
-        with patch.dict('sys.modules', {'pyautogui': SimpleNamespace(press=press)}):
-            for command, name, key in (
-                ('Hey Asher, volume up', 'system.volume_up', 'volumeup'),
-                ('Hey Asher, volume down', 'system.volume_down', 'volumedown'),
-                ('Hey Asher, mute', 'system.toggle_mute', 'volumemute'),
+    def test_volume_system_execution_reads_before_and_after_core_audio(self):
+        class FakeEndpoint:
+            volume = [0.35]
+            muted = [False]
+            def __enter__(self): return self
+            def __exit__(self, *_args): return None
+            def read(self): return SimpleNamespace(volume=self.volume[0], muted=self.muted[0])
+            def set_volume(self, value): self.volume[0] = value
+            def set_muted(self, value): self.muted[0] = value
+        with patch('asher.tools.system.WindowsCoreAudioEndpoint', FakeEndpoint):
+            for command, name, expected in (
+                ('Hey Asher, volume up', 'system.volume_up', 'Volume adjusted: 35% → 45%'),
+                ('Hey Asher, volume down', 'system.volume_down', 'Volume adjusted: 45% → 35%'),
+                ('Hey Asher, mute', 'system.toggle_mute', 'System audio muted'),
             ):
                 reply = self.submit(command)
-                self.assertEqual(press.call_args.args, (key,))
-                self.assertFalse(self.outcome(name).tool_success)
-                self.assertIn('could not be observed', self.outcome(name).message)
-                self.assert_audited(reply.request_id, 'tool_failed')
+                result = self.outcome(name)
+                self.assertTrue(result.tool_success)
+                self.assertEqual(result.message, expected)
+                self.assertTrue(any(item['kind'] == 'core_audio_endpoint' for item in result.evidence))
+                self.assert_audited(reply.request_id)
         reply = self.submit('Hey Asher, what time is it')
         self.assertTrue(self.outcome('system.local_time').tool_success)
         self.assert_audited(reply.request_id)
@@ -143,6 +151,9 @@ class FlagshipWorkflowTests(unittest.TestCase):
         self.assertTrue(self.adapter.approve_pending())
         record = self.adapter.list_memories()[0]
         self.assertEqual((record.key, record.value), ('project language', 'Python'))
+        self.assertEqual(record.source, 'explicit text')
+        self.assertEqual(record.confidence, 1.0)
+        self.assertIsNotNone(record.timestamp)
         found = self.submit('Hey Asher, recall project language')
         self.assertIn('Python', found.message)
         self.assertTrue(self.outcome('memory.search').tool_success)
@@ -150,6 +161,8 @@ class FlagshipWorkflowTests(unittest.TestCase):
         restored = CompanionController(self.config, strong_authenticator=_VerifiedDevice())
         stored = restored.memory_store.get(restored.owner, record.memory_id)
         self.assertEqual(stored.value, 'Python')
+        self.assertEqual(stored.source, 'explicit text')
+        self.assertEqual(stored.confidence, 1.0)
         self.assertNotEqual(reply.request_id, found.request_id)
 
     def test_cancel_mid_launch_terminates_owned_process_and_discards_late_outcome(self):

@@ -43,7 +43,10 @@ class MemoryTools:
         owner_id = context.session.actor.user_id
         results = self.retriever.retrieve(context.session.actor, owner_id=owner_id, query=arguments["query"], include_sensitive=False)
         # Values remain in the trusted response channel, never in audit evidence.
-        summaries = [{"memory_id": item.record.memory_id, "key": item.record.key, "type": item.record.memory_type, "score": round(item.score, 3)} for item in results]
+        summaries = [{"memory_id": item.record.memory_id, "key": item.record.key, "type": item.record.memory_type,
+                      "score": round(item.score, 3), "source": item.record.source,
+                      "confidence": item.record.confidence, "timestamp": item.record.updated_at.isoformat()}
+                     for item in results]
         return successful_result(context.metadata["call_id"], context.metadata["tool_name"], f"Found {len(results)} relevant memories.", (Evidence("memory_retrieval", "Relevant local records were selected", {"records": summaries}),), dry_run=context.dry_run)
 
     def put(self, arguments: dict[str, Any], context: ToolContext) -> ToolResult:
@@ -52,7 +55,9 @@ class MemoryTools:
                 context.session.actor,
                 owner_id=context.session.actor.user_id,
                 memory_type=arguments["memory_type"], key=arguments["key"], value=arguments["value"],
-                source="user_confirmed", sensitivity=arguments["sensitivity"],
+                source=str(context.metadata.get("source", "explicit text")),
+                confidence=max(0.0, min(1.0, float(context.metadata.get("source_confidence", 1.0)))),
+                sensitivity=arguments["sensitivity"],
                 consented=arguments["sensitivity"] == "normal", confirmed=True,
             )
             return successful_result(context.metadata["call_id"], context.metadata["tool_name"], f"Saved memory {record.key}.", (Evidence("memory_persisted", "The memory record was committed locally", {"memory_id": record.memory_id, "key": record.key}),))

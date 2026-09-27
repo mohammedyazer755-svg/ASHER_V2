@@ -11,6 +11,7 @@ import io
 import array
 import json
 import math
+import inspect
 import os
 import sys
 import tempfile
@@ -901,7 +902,16 @@ class VoiceRuntime:
         try:
             with request_scope(context):
                 self._emit("transcript", command, transcript, confidence=transcript.acoustic_confidence)
-                reply = self.controller.handle_text(command, session)
+                handle_text = self.controller.handle_text
+                try:
+                    parameters = inspect.signature(handle_text).parameters
+                except (TypeError, ValueError):
+                    parameters = {}
+                if "source" in parameters:
+                    reply = handle_text(command, session, source="speech",
+                                        source_confidence=float(getattr(transcript, "acoustic_confidence", 1.0)))
+                else:
+                    reply = handle_text(command, session)
                 context.cancellation.raise_if_cancelled()
                 self._emit("reply", reply.text, transcript, reply=reply)
                 self._speak(reply.text, return_state=AssistantState.AWAITING_CONFIRMATION if reply.confirmation_id else AssistantState.STANDBY if self._ptt_only else AssistantState.LISTENING)

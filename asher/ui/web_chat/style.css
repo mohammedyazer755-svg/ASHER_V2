@@ -116,6 +116,9 @@ textarea::placeholder { color: var(--secondary); }
 code, pre { font-family: var(--font-mono); }
 .notice { display: flex; justify-content: space-between; align-items: center; gap: var(--space-12); padding: var(--space-12); margin-bottom: var(--space-12); border: 1px solid var(--accent); border-radius: var(--radius-control); background: var(--surface); }
 .notice.error { border-color: var(--danger); }
+.notice-actions, .turn-actions { display:flex; flex-wrap:wrap; gap:var(--space-8); margin-top:var(--space-8); }
+.notice-actions button, .turn-actions button { font-size:var(--font-metadata); color:var(--accent); border-color:var(--accent); padding:var(--space-4) var(--space-8); }
+.memory-reference { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-8); color:var(--secondary); font-size:var(--font-metadata); padding-top:var(--space-8); }
 .jump { position: absolute; bottom: 260px; background: var(--elevated); }
 .footer { display: flex; align-items: center; justify-content: space-between; padding: var(--space-8) var(--space-24); border-top: 1px solid var(--elevated); color: var(--secondary); font-size: var(--font-metadata); }
 .footer button { display: flex; align-items: center; gap: var(--space-4); font-size: var(--font-metadata); }

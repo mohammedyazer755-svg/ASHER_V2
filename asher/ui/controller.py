@@ -78,6 +78,9 @@ class ConversationTurn:
     evidence: tuple[dict[str, Any], ...] = ()
     tool_success: bool | None = None
     dry_run: bool = False
+    error_code: str = ""
+    error_target: str = ""
+    memory_refs: tuple[dict[str, Any], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -109,6 +112,12 @@ class MemoryRecord:
     memory_type: str = "semantic"
     sensitivity: str = "private"
     updated_at: datetime = field(default_factory=utc_now)
+    source: str = "explicit text"
+    confidence: float = 1.0
+
+    @property
+    def timestamp(self) -> datetime:
+        return self.updated_at
 
 
 @dataclass(frozen=True, slots=True)
@@ -173,6 +182,7 @@ class DesktopControllerProtocol(Protocol):
     def toggle_listening(self) -> DesktopStatus: ...
 
     def submit_text(self, text: str, *, request_id: str | None = None, on_token=None) -> ConversationTurn: ...
+    def start_ollama_service(self) -> str: ...
 
     def stop_current_task(self) -> DesktopStatus: ...
 
@@ -340,6 +350,9 @@ class DesktopController:
                 self._message = "Listening for a command"
             self._record("listening", "updated", state=self._state.value)
             return self.status()
+
+    def start_ollama_service(self) -> str:
+        raise ControllerUnavailable("The safe local Ollama service adapter is not configured")
 
     @traced_request
     def submit_text(self, text: str, *, request_id: str | None = None, on_token=None) -> ConversationTurn:

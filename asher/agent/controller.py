@@ -38,6 +38,7 @@ class CompanionReply:
     provider: str = "deterministic"
     confirmation_id: str | None = None
     request_id: str = ""
+    memory_refs: tuple[dict[str, Any], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -398,7 +399,8 @@ class CompanionController:
         )
 
     @traced_request
-    def handle_text(self, text: str, session: SessionContext, *, on_token=None) -> CompanionReply:
+    def handle_text(self, text: str, session: SessionContext, *, on_token=None,
+                    source: str = "explicit text", source_confidence: float = 1.0) -> CompanionReply:
         check_request()
         if self.loop.active is not None and self.loop.active.token.cancelled:
             self.loop.cancel("Superseded by a new request")
@@ -438,6 +440,8 @@ class CompanionController:
         if preference_control is not None:
             return preference_control
         context: dict[str, Any] = {"session": session, "request_id": current_request_id()}
+        source = source if source in {"speech", "explicit text", "inferred"} else "explicit text"
+        source_confidence = max(0.0, min(1.0, float(source_confidence)))
         with self._context_lock:
             continuation = dict(self._session_context.get(session.session_id, {}))
         # Only send continuation context when the wording needs it. This keeps
@@ -460,6 +464,21 @@ class CompanionController:
         emotional = infer_emotional_context(text)
         if emotional is not None:
             context["emotional_guidance"] = emotional.response_guidance
+        candidate_memories = []
+        # Long-term values only enter a guaranteed local Ollama prompt. When a
+        # cloud planner is enabled, memory is available only through explicit
+        # local retrieval tools after normal policy checks.
+        local_only = self.planner.ollama is not None and not (self.planner.openai is not None and self.planner.online_enabled)
+        if local_only and self.memory_store.enabled:
+            candidate_memories = self.memory_retriever.retrieve(
+                session.actor, owner_id=session.actor.user_id, query=text,
+                include_sensitive=False, limit=3,
+            )
+            if candidate_memories:
+                context["local_memory"] = [
+                    {"key": item.record.key, "value": redact_text(item.record.value)[:1200], "type": item.record.memory_type}
+                    for item in candidate_memories
+                ]
         self.working_memory.append(session.session_id, "user", redact_text(text))
         self.loop.states.transition(
             AssistantState.THINKING,
@@ -532,17 +551,14 @@ class CompanionController:
                 offline=plan.offline,
             )
             return CompanionReply(response, offline=plan.offline, provider=plan.provider)
-        updates = tuple(self.loop.start(as_execution_plan(plan), session, dry_run=self.config.dry_run))
+        updates = tuple(self.loop.start(as_execution_plan(plan, source=source, source_confidence=source_confidence), session, dry_run=self.config.dry_run))
         self._update_context(updates, session)
         confirmation_id = next((item.confirmation_id for item in updates if item.confirmation_id), None)
         text_reply = next((item.message for item in reversed(updates) if item.message), plan.response or "Working on it.")
-        if (
-            confirmation_id is None
-            and plan.steps
-            and plan.steps[0].call.tool_name == "memory.search"
-            and session.actor.role in {Role.OWNER, Role.TRUSTED}
-        ):
-            query = str(plan.steps[0].call.arguments.get("query", ""))
+        referenced_memories = list(self._memory_reference(item.record) for item in candidate_memories) if plan.provider == "ollama" else []
+        memory_step = next((step for step in plan.steps if step.call.tool_name == "memory.search"), None)
+        if confirmation_id is None and memory_step is not None and session.actor.role in {Role.OWNER, Role.TRUSTED}:
+            query = str(memory_step.call.arguments.get("query", ""))
             records = self.memory_retriever.retrieve(
                 session.actor,
                 owner_id=self.owner.user_id,
@@ -551,6 +567,7 @@ class CompanionController:
                 limit=3,
             )
             if records:
+                referenced_memories.extend(self._memory_reference(item.record) for item in records)
                 text_reply = " ".join(
                     f"I remember {item.record.key}: {redact_text(item.record.value)}."
                     for item in records
@@ -569,7 +586,19 @@ class CompanionController:
             confirmation_required=confirmation_id is not None,
             tool_names=tuple(step.call.tool_name for step in plan.steps),
         )
-        return CompanionReply(text_reply, updates, offline=plan.offline, provider=plan.provider, confirmation_id=confirmation_id)
+        unique_refs = {item["memory_id"]: item for item in referenced_memories}
+        return CompanionReply(text_reply, updates, offline=plan.offline, provider=plan.provider,
+                              confirmation_id=confirmation_id, memory_refs=tuple(unique_refs.values()))
+
+    @staticmethod
+    def _memory_reference(record):
+        return {
+            "memory_id": record.memory_id,
+            "key": record.key,
+            "source": record.source,
+            "confidence": record.confidence,
+            "timestamp": record.updated_at.isoformat(),
+        }
 
     def stop_current_task(self, *, request_id: str | None = None):
         context = self._requests.cancel()

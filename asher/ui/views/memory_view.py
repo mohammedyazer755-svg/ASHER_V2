@@ -35,9 +35,9 @@ class MemoryPage(_Page):
         self.search.setAccessibleName('Search local memories')
         self.search.textChanged.connect(lambda _: self.refresh(self._records))
         layout.addWidget(self.search)
-        self.table = QTableWidget(0, 5)
+        self.table = QTableWidget(0, 7)
         self.table.setObjectName("memoryTable")
-        self.table.setHorizontalHeaderLabels(["Key", "Value", "Type", "Sensitivity", "Updated"])
+        self.table.setHorizontalHeaderLabels(["Key", "Value", "Type", "Sensitivity", "Source", "Confidence", "Updated"])
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.table.setEditTriggers(QTableWidget.EditTrigger.DoubleClicked | QTableWidget.EditTrigger.EditKeyPressed | QTableWidget.EditTrigger.SelectedClicked)
         self.table.setAccessibleName("Stored memory keys and content")
@@ -89,6 +89,8 @@ class MemoryPage(_Page):
                 record.value if self.reveal_sensitive.isChecked() or record.sensitivity != "sensitive" else "[protected]",
                 record.memory_type,
                 record.sensitivity,
+                record.source,
+                f"{record.confidence:.0%}",
                 record.updated_at.strftime("%Y-%m-%d %H:%M"),
             )
             item = QTableWidgetItem(record.memory_id)

@@ -352,7 +352,8 @@ class CompanionDesktopController:
                 self._append_tool_outcomes(reply)
                 text = redact_text(getattr(reply, "text", "")).strip()
                 if text:
-                    self._conversation.append(ConversationTurn("Asher", text, request_id=getattr(event, "request_id", "")))
+                    self._conversation.append(ConversationTurn("Asher", text, request_id=getattr(event, "request_id", ""),
+                                                                memory_refs=tuple(getattr(reply, "memory_refs", ()))))
                 for update in getattr(reply, "updates", ()):
                     status = str(getattr(update, "status", "step"))
                     self._steps.append(
@@ -363,6 +364,14 @@ class CompanionDesktopController:
                             request_id=getattr(event, "request_id", ""),
                         )
                     )
+            if getattr(event, "kind", "") == "clarification":
+                transcript_text = redact_text(getattr(transcript, "normalized_text", "")).strip() if transcript is not None else ""
+                if transcript_text:
+                    self._conversation.append(ConversationTurn("You", transcript_text, request_id=getattr(event, "request_id", ""),
+                                                                error_code="misunderstood_speech", error_target=transcript_text))
+                if message:
+                    self._conversation.append(ConversationTurn("Asher", message, request_id=getattr(event, "request_id", ""),
+                                                                error_code="misunderstood_speech", error_target=transcript_text))
 
     # --------------------------------------------------------------- requests
     def _active_owner_session(self):
@@ -539,8 +548,16 @@ class CompanionDesktopController:
             self._conversation.append(ConversationTurn("You", redact_text(clean), request_id=current_request_id()))
         try:
             session = self._active_owner_session()
-            reply = self.companion.handle_text(clean, session, on_token=on_token) if on_token is not None else self.companion.handle_text(clean, session)
-            response = ConversationTurn("Asher", redact_text(reply.text), request_id=current_request_id())
+            if on_token is not None:
+                reply = self.companion.handle_text(clean, session, on_token=on_token, source="explicit text")
+            else:
+                reply = self.companion.handle_text(clean, session, source="explicit text")
+            error_code = ""
+            last_error = str(getattr(self.companion.planner, "last_error", "")).casefold()
+            if reply.provider == "fallback" and ("ollama" in last_error or "connection refused" in last_error):
+                error_code = "ollama_unavailable"
+            response = ConversationTurn("Asher", redact_text(reply.text), request_id=current_request_id(),
+                                        error_code=error_code, memory_refs=reply.memory_refs)
             with self._requests.guard(), self._lock:
                 self._append_tool_outcomes(reply)
                 self._conversation.append(response)
@@ -566,6 +583,26 @@ class CompanionDesktopController:
                 self._message = "Request failed safely"
             raise
 
+    def start_ollama_service(self) -> str:
+        from urllib.error import URLError
+        from urllib.parse import urlparse
+        from urllib.request import urlopen
+        endpoint = self.companion.config.ollama_url
+        host = (urlparse(endpoint).hostname or "").casefold().strip("[]")
+        if host not in {"localhost", "127.0.0.1", "::1"}:
+            raise PermissionError("Starting Ollama is limited to a local Ollama endpoint")
+        self._active_owner_session()
+        try:
+            with urlopen(endpoint.rstrip("/") + "/api/tags", timeout=1):
+                return "Ollama is already running on this device. Retry your request."
+        except (URLError, OSError, TimeoutError):
+            from asher.brain.providers import _ensure_local_ollama_started
+            if not _ensure_local_ollama_started(endpoint):
+                raise RuntimeError("Could not start Ollama. Install Ollama and retry.")
+        self.companion.audit.append("ollama_service_start_requested", actor_id=self._owner_session.actor.user_id,
+                                    session_id=self._owner_session.session_id, outcome="started")
+        return "Ollama service start requested on this device. Retry your request in a few seconds."
+
     def _append_tool_outcomes(self, reply):
         seen = set()
         for update in getattr(reply, 'updates', ()):
@@ -574,12 +611,16 @@ class CompanionDesktopController:
                 continue
             seen.add(result.call_id)
             evidence = tuple({"kind": item.kind, "summary": redact_text(item.summary),
-                              "process_id": item.data.get("process_id")}
+                              "process_id": item.data.get("process_id"),
+                              "target": item.data.get("target"),
+                              "query": item.data.get("query")}
                              for item in result.evidence)
             self._conversation.append(ConversationTurn(
                 "Tool", redact_text(result.message), request_id=result.request_id or getattr(reply, 'request_id', ''),
                 kind="tool", tool_name=result.tool_name, status=result.status, evidence=evidence,
-                tool_success=result.success, dry_run=result.dry_run))
+                tool_success=result.success, dry_run=result.dry_run,
+                error_code=str(result.error_code or ""),
+                error_target=next((str(item.get("query") or item.get("target") or "") for item in evidence if item.get("query") or item.get("target")), "")))
 
     def is_request_current(self, identity, *, allow_cancelled=False):
         if not identity:
@@ -842,6 +883,8 @@ class CompanionDesktopController:
             memory_type=self._ui_memory_type(record.memory_type),
             sensitivity="sensitive" if record.sensitivity == "sensitive" else "private",
             updated_at=record.updated_at,
+            source=record.source,
+            confidence=record.confidence,
         )
 
     def list_memories(self) -> tuple[MemoryRecord, ...]:
@@ -892,7 +935,7 @@ class CompanionDesktopController:
             memory_type=self._storage_memory_type(memory_type),
             key=key,
             value=value,
-            source="desktop_ui",
+            source="explicit text",
             sensitivity=self._storage_sensitivity(sensitivity),
             consented=consented,
             confirmed=True,
@@ -925,7 +968,7 @@ class CompanionDesktopController:
             memory_id,
             memory_type=self._storage_memory_type(memory_type),
             value=value,
-            source="desktop_ui",
+            source="explicit text",
             sensitivity=self._storage_sensitivity(sensitivity),
             consented=consented,
             confirmed=True,

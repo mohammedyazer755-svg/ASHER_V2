@@ -24,6 +24,92 @@ from asher.types import Evidence, RiskLevel, ToolResult
 
 
 @dataclass(frozen=True)
+class CoreAudioState:
+    volume: float
+    muted: bool
+
+
+class WindowsCoreAudioEndpoint:
+    """Small IAudioEndpointVolume binding for the Windows default render endpoint."""
+
+    _CLSID_MMDEVICE_ENUMERATOR = "BCDE0395-E52F-467C-8E3D-C4579291692E"
+    _IID_MMDEVICE_ENUMERATOR = "A95664D2-9614-4F35-A746-DE8DB63617E6"
+    _IID_AUDIO_ENDPOINT_VOLUME = "5CDF2C82-841E-4546-9722-0CF74078229A"
+
+    class _Guid(ctypes.Structure):
+        _fields_ = [("data1", ctypes.c_uint32), ("data2", ctypes.c_uint16), ("data3", ctypes.c_uint16), ("data4", ctypes.c_ubyte * 8)]
+
+        @classmethod
+        def parse(cls, value: str):
+            import uuid
+            raw = uuid.UUID(value).bytes_le
+            return cls.from_buffer_copy(raw)
+
+    def __init__(self) -> None:
+        self._initialized = False
+        self._enumerator = ctypes.c_void_p()
+        self._device = ctypes.c_void_p()
+        self._endpoint = ctypes.c_void_p()
+
+    def __enter__(self):
+        if os.name != "nt":
+            raise OSError("Windows Core Audio is available only on Windows")
+        ole32 = ctypes.windll.ole32
+        result = ole32.CoInitializeEx(None, 0x2)  # COINIT_APARTMENTTHREADED
+        if result < 0 and result != -2147417850:  # RPC_E_CHANGED_MODE: caller already chose a valid apartment
+            raise OSError(result, "Could not initialize Windows Core Audio")
+        self._initialized = result in (0, 1)
+        try:
+            clsid = self._Guid.parse(self._CLSID_MMDEVICE_ENUMERATOR)
+            iid = self._Guid.parse(self._IID_MMDEVICE_ENUMERATOR)
+            self._check(ole32.CoCreateInstance(ctypes.byref(clsid), None, 0x17, ctypes.byref(iid), ctypes.byref(self._enumerator)))
+            self._invoke(self._enumerator, 4, ctypes.c_long, (ctypes.c_int, ctypes.c_int, ctypes.POINTER(ctypes.c_void_p)), 0, 1, ctypes.byref(self._device))
+            endpoint_iid = self._Guid.parse(self._IID_AUDIO_ENDPOINT_VOLUME)
+            self._invoke(self._device, 3, ctypes.c_long, (ctypes.POINTER(self._Guid), ctypes.c_ulong, ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)), ctypes.byref(endpoint_iid), 0x17, None, ctypes.byref(self._endpoint))
+            return self
+        except Exception:
+            self.__exit__(None, None, None)
+            raise
+
+    def __exit__(self, *_args):
+        for item in (self._endpoint, self._device, self._enumerator):
+            if item:
+                try:
+                    self._invoke(item, 2, ctypes.c_ulong, ())
+                except Exception:
+                    pass
+        if self._initialized:
+            ctypes.windll.ole32.CoUninitialize()
+
+    @staticmethod
+    def _check(result: int) -> None:
+        if result < 0:
+            raise OSError(result, "Windows Core Audio endpoint call failed")
+
+    @staticmethod
+    def _invoke(interface, index: int, result_type, argument_types, *arguments):
+        table = ctypes.cast(interface, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p))).contents
+        callback = ctypes.WINFUNCTYPE(result_type, ctypes.c_void_p, *argument_types)(table[index])
+        result = callback(interface, *arguments)
+        if result_type is ctypes.c_long:
+            WindowsCoreAudioEndpoint._check(result)
+        return result
+
+    def read(self) -> CoreAudioState:
+        volume = ctypes.c_float()
+        muted = ctypes.c_int()
+        self._invoke(self._endpoint, 9, ctypes.c_long, (ctypes.POINTER(ctypes.c_float),), ctypes.byref(volume))
+        self._invoke(self._endpoint, 15, ctypes.c_long, (ctypes.POINTER(ctypes.c_int),), ctypes.byref(muted))
+        return CoreAudioState(max(0.0, min(1.0, float(volume.value))), bool(muted.value))
+
+    def set_volume(self, value: float) -> None:
+        self._invoke(self._endpoint, 7, ctypes.c_long, (ctypes.c_float, ctypes.c_void_p), ctypes.c_float(value), None)
+
+    def set_muted(self, value: bool) -> None:
+        self._invoke(self._endpoint, 14, ctypes.c_long, (ctypes.c_int, ctypes.c_void_p), int(bool(value)), None)
+
+
+@dataclass(frozen=True)
 class AppEntry:
     name: str
     kind: str
@@ -217,7 +303,8 @@ class WindowsAppTools:
         if resolution.ambiguous:
             return _tool_failure(context, "ambiguous_target", f"Did you mean {' or '.join(resolution.alternatives)}?")
         if resolution.entry is None:
-            return _tool_failure(context, "not_found", f"I could not find {query} in the installed application catalog.")
+            return _tool_failure(context, "not_found", f"I could not find {query} in the installed application catalog.",
+                                 evidence=(Evidence("missing_application", "The requested app name was absent from the local catalog", {"query": query}),))
         entry = resolution.entry
         if context.dry_run:
             return successful_result(
@@ -305,7 +392,7 @@ class WindowsAppTools:
         )
 
 
-def _tool_failure(context: ToolContext, code: str, message: str) -> ToolResult:
+def _tool_failure(context: ToolContext, code: str, message: str, *, evidence: tuple[Evidence, ...] = ()) -> ToolResult:
     now = time.time()
     from datetime import UTC, datetime
 
@@ -317,6 +404,7 @@ def _tool_failure(context: ToolContext, code: str, message: str) -> ToolResult:
         status="failed",
         message=message,
         error_code=code,
+        evidence=evidence,
         started_at=timestamp,
         completed_at=timestamp,
     )

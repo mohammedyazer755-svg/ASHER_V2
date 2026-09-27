@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
@@ -186,7 +187,7 @@ class MemoryStore:
         source = source.strip() or "user"
         if not key or not value:
             raise ValueError("Memory key and value are required")
-        if not 0.0 <= confidence <= 1.0:
+        if isinstance(confidence, bool) or not math.isfinite(float(confidence)) or not 0.0 <= float(confidence) <= 1.0:
             raise ValueError("Confidence must be between 0 and 1")
         if sensitivity not in {"normal", "sensitive"}:
             raise ValueError("Sensitivity must be normal or sensitive")
@@ -281,7 +282,7 @@ class MemoryStore:
         source = source.strip() or "user"
         if not value:
             raise ValueError("Memory value is required")
-        if not 0.0 <= confidence <= 1.0:
+        if isinstance(confidence, bool) or not math.isfinite(float(confidence)) or not 0.0 <= float(confidence) <= 1.0:
             raise ValueError("Confidence must be between 0 and 1")
         if sensitivity not in {"normal", "sensitive"}:
             raise ValueError("Sensitivity must be normal or sensitive")
