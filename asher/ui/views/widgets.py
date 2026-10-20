@@ -159,48 +159,36 @@ class AmbientWorkspace(QWidget):
 
 
 class BrandMark(QWidget):
-    """ASHER's compact luminous ring mark, independent of platform glyph fonts."""
+    """ASHER's minimalist identity mark inspired by DROPTEST editorial design."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setFixedSize(42, 42)
+        self.setFixedSize(36, 36)
         self.setAccessibleName("ASHER brand mark")
 
     def paintEvent(self, _event: Any) -> None:  # noqa: N802
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        center = QPointF(self.width() / 2.0, self.height() / 2.0)
+        rect = QRectF(2.0, 2.0, 32.0, 32.0)
 
-        glow = QRadialGradient(center, 20.0)
-        glow.setColorAt(0.35, QColor(113, 103, 255, 54))
-        glow.setColorAt(0.70, QColor(200, 72, 241, 32))
-        glow.setColorAt(1.0, QColor(200, 72, 241, 0))
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(glow))
-        painter.drawEllipse(center, 20.0, 20.0)
+        # Deep black rounded square badge
+        painter.setPen(QPen(QColor("#e4e4e7"), 1.0))
+        painter.setBrush(QColor("#09090b"))
+        painter.drawRoundedRect(rect, 8.0, 8.0)
 
-        inner = QRadialGradient(QPointF(17.0, 15.0), 16.0)
-        inner.setColorAt(0.0, QColor(48, 63, 104, 245))
-        inner.setColorAt(0.58, QColor(17, 20, 38, 250))
-        inner.setColorAt(1.0, QColor(8, 10, 21, 255))
-        painter.setBrush(QBrush(inner))
-        painter.setPen(QPen(QColor(239, 233, 255, 155), 1.0))
-        painter.drawEllipse(center, 14.5, 14.5)
-
-        ring = QConicalGradient(center, -35.0)
-        ring.setColorAt(0.00, QColor("#92bdb2"))
-        ring.setColorAt(0.34, QColor("#7C5CFF"))
-        ring.setColorAt(0.68, QColor("#D94AEF"))
-        ring.setColorAt(1.00, QColor("#92bdb2"))
-        ring_pen = QPen(QBrush(ring), 3.2)
-        ring_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(ring_pen)
-        painter.drawEllipse(center, 12.0, 12.0)
+        # Crisp electric-blue lightning bolt
+        bolt = QPainterPath()
+        bolt.moveTo(QPointF(19.0, 8.0))
+        bolt.lineTo(QPointF(11.5, 18.0))
+        bolt.lineTo(QPointF(17.5, 18.0))
+        bolt.lineTo(QPointF(15.0, 26.5))
+        bolt.lineTo(QPointF(24.5, 15.5))
+        bolt.lineTo(QPointF(18.5, 15.5))
+        bolt.closeSubpath()
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(232, 249, 255, 225))
-        painter.drawEllipse(QPointF(17.4, 15.8), 1.7, 1.7)
+        painter.setBrush(QColor("#38bdf8"))
+        painter.drawPath(bolt)
 
 
 class GradientTitle(QWidget):
@@ -275,7 +263,7 @@ class StatusChipLabel(QLabel):
 
 
 class VectorNavButton(QPushButton):
-    """Navigation control with crisp vector line icons at every DPI."""
+    """React Bits BranchedMenu tree navigation button with curved connector lines."""
 
     def __init__(
         self,
@@ -294,19 +282,41 @@ class VectorNavButton(QPushButton):
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+
+        h = float(self.height())
+        y_mid = h / 2.0
+
+        # React Bits BranchedMenu: curved tree branch connector
+        branch_pen = QPen(QColor("#d4d4d8"), 1.5)
+        branch_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        painter.setPen(branch_pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+
+        branch = QPainterPath()
+        branch.moveTo(14.0, 0.0)
+        branch.lineTo(14.0, y_mid - 7.0)
+        branch.quadTo(14.0, y_mid, 22.0, y_mid)
+        branch.lineTo(26.0, y_mid)
+        painter.drawPath(branch)
+
+        # Draw active selection pill highlight
         if self.isChecked():
-            accent = QLinearGradient(0.0, 7.0, 0.0, float(self.height() - 7))
-            accent.setColorAt(0.0, QColor(PALETTE['accent']))
-            accent.setColorAt(0.52, QColor(PALETTE['accent']))
-            accent.setColorAt(1.0, QColor(PALETTE['accent']))
+            pill_rect = QRectF(26.0, 4.0, self.width() - 32.0, h - 8.0)
+            painter.setPen(QPen(QColor("#e4e4e7"), 1.0))
+            painter.setBrush(QColor("#f4f4f5"))
+            painter.drawRoundedRect(pill_rect, 6.0, 6.0)
+
+            # Active dot indicator
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QBrush(accent))
-            painter.drawRoundedRect(QRectF(4.0, 9.0, 2.5, self.height() - 18.0), 1.25, 1.25)
-        icon_color = QColor(PALETTE['accent'] if self.isChecked() else PALETTE['secondary'])
+            painter.setBrush(QColor("#0369a1"))
+            painter.drawEllipse(QPointF(29.0, y_mid), 2.5, 2.5)
+
+        # Draw icon
+        icon_color = QColor("#09090b" if self.isChecked() else "#71717a")
         _draw_line_icon(
             painter,
             self._icon_key,
-            QRectF(15.0, self.height() / 2.0 - 8.5, 17.0, 17.0),
+            QRectF(34.0, y_mid - 8.5, 17.0, 17.0),
             icon_color,
             1.4,
         )

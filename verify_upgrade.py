@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parent
 def main() -> int:
     failures: list[str] = []
     for path in ROOT.rglob("*.py"):
-        if any(part in {".venv", "__pycache__"} for part in path.parts):
+        if any(part.startswith(".venv") or part == "__pycache__" for part in path.parts):
             continue
         try:
             ast.parse(path.read_text(encoding="utf-8"), filename=str(path))

@@ -106,10 +106,15 @@ def install(home) -> None:
     box.setSpacing(16)
     home._chat_top_space = box.addStretch(0)
     
-    home.welcome_title = QLabel('Speak a command or type below.')
+    home.welcome_title = QLabel('What should we get done today?')
     home.welcome_title.setObjectName('welcomeTitle')
     home.welcome_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
     box.addWidget(home.welcome_title)
+
+    home.welcome_desc = QLabel('Private Windows voice assistant · Speak or type a command below.')
+    home.welcome_desc.setObjectName('heroDescription')
+    home.welcome_desc.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    box.addWidget(home.welcome_desc)
 
     home.chat_history = QTextBrowser()
     home.chat_history.setObjectName('chatHistory')
@@ -251,6 +256,8 @@ def refresh_chat(home, turns) -> None:
     home._chat_signature = signature
     active = bool(signature)
     home.welcome_title.setVisible(not active)
+    if hasattr(home, 'welcome_desc'):
+        home.welcome_desc.setVisible(not active)
     home.suggestions.setVisible(not active)
     home.chat_history.setVisible(active)
     layout = home.chat_panel.layout()

@@ -1511,7 +1511,7 @@ else:
                 radius * 1.56,
                 34.0,
             )
-            painter.fillRect(title_rect, QColor(PALETTE['canvas']))
+            painter.fillRect(title_rect, QColor(_GLASS_BACKGROUND))
             painter.drawText(title_rect, Qt.AlignmentFlag.AlignCenter, title)
 
             if message:
@@ -1526,7 +1526,7 @@ else:
                     radius * 1.44,
                     36.0,
                 )
-                painter.fillRect(message_rect, QColor(PALETTE['canvas']))
+                painter.fillRect(message_rect, QColor(_GLASS_BACKGROUND))
                 painter.drawText(message_rect, Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop, message[:96])
 
         def _draw_ambient_glow(self, painter: QPainter, center: QPointF, radius: float) -> None:

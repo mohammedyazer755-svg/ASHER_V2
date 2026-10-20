@@ -1,16 +1,28 @@
-"""Authoritative ASHER design tokens shared by native Qt and local web UI."""
+"""Authoritative ASHER design tokens shared by native Qt and local web UI.
+
+DROPTEST-inspired minimalist light editorial palette with electric blue accents.
+"""
 from types import MappingProxyType
 
 PALETTE = MappingProxyType({
-    "canvas": "#090d16", "surface": "#111726", "elevated": "#1a2236",
-    "accent": "#38bdf8", "secondary": "#94a3b8", "primary": "#f8fafc", "danger": "#ef4444",
-    "danger_text": "#f87171", "positive": "#86efac", "warning": "#fde68a",
+    "canvas": "#ffffff",
+    "surface": "#f8fafc",
+    "elevated": "#f1f5f9",
+    "accent": "#0369a1",
+    "accent_glow": "#38bdf8",
+    "secondary": "#52525b",
+    "primary": "#09090b",
+    "border": "#e4e4e7",
+    "danger": "#b91c1c",
+    "danger_text": "#b91c1c",
+    "positive": "#15803d",
+    "warning": "#b45309",
 })
 FONT_FAMILY = '"Segoe UI Variable Text", "Segoe UI", sans-serif'
 MONOSPACE_FAMILY = '"Consolas", "Cascadia Code", monospace'
 TYPE_SIZES = MappingProxyType({"metadata": 11, "body": 13, "card_header": 16, "page_title": 22})
 SPACING = (4, 8, 12, 16, 24)
-RADII = MappingProxyType({"control": 10, "card": 14})
+RADII = MappingProxyType({"control": 8, "card": 12})
 
 
 def web_tokens() -> dict[str, str]:

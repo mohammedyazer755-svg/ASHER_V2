@@ -43,7 +43,7 @@ class WorkspaceMixin:
         sidebar = QFrame()
         self.sidebar = sidebar
         sidebar.setObjectName("sidebar")
-        sidebar.setFixedWidth(190)
+        sidebar.setFixedWidth(230)
         side = QVBoxLayout(sidebar)
         self.sidebar_layout = side
         side.setContentsMargins(14, 19, 14, 16)
@@ -56,7 +56,7 @@ class WorkspaceMixin:
         brand_copy.setSpacing(1)
         self.brand_label = _label("ASHER", "brand")
         self.brand_label.setWordWrap(False)
-        self.brand_subtitle = _label("PRIVATE WINDOWS ASSISTANT", "brandSub")
+        self.brand_subtitle = _label("DESKTOP ASSISTANT", "brandSub")
         self.brand_subtitle.setWordWrap(False)
         brand_copy.addWidget(self.brand_label)
         brand_copy.addWidget(self.brand_subtitle)
@@ -148,10 +148,10 @@ class WorkspaceMixin:
         self.reauthenticate_button.clicked.connect(self.reauthenticate_owner)
         self.reauthenticate_button.setVisible(False)
         header_layout.addWidget(self.reauthenticate_button)
-        stop = QPushButton("EMERGENCY STOP")
+        stop = QPushButton("Emergency stop")
         stop.setObjectName("dangerButton")
-        stop.setMinimumHeight(38)
-        stop.setMaximumWidth(170)
+        stop.setMinimumHeight(32)
+        stop.setMaximumWidth(125)
         stop.clicked.connect(self.emergency_stop)
         self.emergency_stop_button = stop
         header_layout.addWidget(stop)
