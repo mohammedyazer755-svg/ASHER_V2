@@ -158,6 +158,8 @@ def install(home) -> None:
     home.listen_button.pressed.connect(home.window.begin_voice_action)
     home.listen_button.released.connect(home.window.end_voice_action)
     home.listen_button.setToolTip('Start hands-free listening' if home.window._voice_mode == 'hands_free' else 'Hold Space or this button to talk')
+    if hasattr(home, 'hero_action_row'):
+        home.hero_action_row.removeWidget(home.listen_button)
     voice_layout.addWidget(home.listen_button)
     home.ptt_button = home.listen_button  # Compatibility alias: one physical microphone action.
     home.companion_listen = home.listen_button  # Compatibility alias to the same action.
@@ -234,10 +236,12 @@ def select_view(home, enabled: bool) -> None:
     home.view_switch.setText('Back to chat' if enabled else 'Companion view')
     if enabled:
         home.chat_voice_layout.removeWidget(home.listen_button)
-        home.chat_top_layout.insertWidget(1, home.listen_button)
+        if hasattr(home, 'hero_action_row'):
+            home.hero_action_row.insertWidget(0, home.listen_button)
         home.listen_button.setVisible(True)
     else:
-        home.chat_top_layout.removeWidget(home.listen_button)
+        if hasattr(home, 'hero_action_row'):
+            home.hero_action_row.removeWidget(home.listen_button)
         home.chat_voice_layout.insertWidget(2, home.listen_button)
         home.listen_button.setVisible(True)
     home.chat_panel.setVisible(not enabled)

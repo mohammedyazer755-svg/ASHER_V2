@@ -182,6 +182,7 @@ class HomePage(QWidget):
 
         action_row = QHBoxLayout()
         action_row.setSpacing(8)
+        self.hero_action_row = action_row
         self.listen_button = QPushButton("Start listening")
         self.listen_button.setObjectName("primary")
         self.listen_button.setAccessibleName("Talk to Asher")

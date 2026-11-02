@@ -56,7 +56,7 @@ class WorkspaceMixin:
         brand_copy.setSpacing(1)
         self.brand_label = _label("ASHER", "brand")
         self.brand_label.setWordWrap(False)
-        self.brand_subtitle = _label("DESKTOP ASSISTANT", "brandSub")
+        self.brand_subtitle = _label("COMPANION", "brandSub")
         self.brand_subtitle.setWordWrap(False)
         brand_copy.addWidget(self.brand_label)
         brand_copy.addWidget(self.brand_subtitle)
