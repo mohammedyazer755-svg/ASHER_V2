@@ -286,6 +286,42 @@ class AgentLoop:
         )
         return self._run_until_pause(active)
 
+    def resume_paused(self, session: SessionContext) -> list[ExecutionUpdate]:
+        with self._lock:
+            active = self._active
+            if active is None:
+                return [ExecutionUpdate("error", "There is no active plan to resume.")]
+            if not active.paused:
+                return [ExecutionUpdate("error", "The active plan is not paused.", active.plan.plan_id, request_id=active.plan.request_id)]
+            if (
+                active.session.session_id != session.session_id
+                or active.session.actor.user_id != session.actor.user_id
+            ):
+                return [
+                    ExecutionUpdate(
+                        "denied",
+                        "That plan belongs to a different authenticated session.",
+                        active.plan.plan_id,
+                        request_id=active.plan.request_id,
+                    )
+                ]
+            active.paused = False
+        self.states.transition(
+            AssistantState.EXECUTING,
+            "Resuming paused plan",
+            plan_id=active.plan.plan_id,
+            request_id=active.plan.request_id,
+        )
+        self.audit.append(
+            "plan_resumed",
+            request_id=active.plan.request_id,
+            actor_id=session.actor.user_id,
+            session_id=session.session_id,
+            outcome="resumed",
+            details={"plan_id": active.plan.plan_id},
+        )
+        return self._run_until_pause(active)
+
     def reject(self, confirmation_id: str, session: SessionContext) -> list[ExecutionUpdate]:
         with self._lock:
             active = self._active

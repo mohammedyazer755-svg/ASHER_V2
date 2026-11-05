@@ -18,6 +18,7 @@ from asher.tools.browser import BrowserTools
 from asher.tools.computer import ComputerTools
 from asher.tools.files import FileTools
 from asher.tools.memory import MemoryTools
+from asher.tools.playwright_browser import PlaywrightConfig, PlaywrightTools
 from asher.tools.registry import ToolRegistry
 from asher.tools.system import SystemTools
 from asher.tools.whatsapp import WhatsAppTools
@@ -66,6 +67,22 @@ def build_registry(config: AsherConfig, database: Database | None = None, *, con
     for definition in FileTools(roots, protected_paths=protected_runtime).definitions():
         registry.register(definition)
     for definition in ComputerTools(roots).definitions():
+        registry.register(definition)
+
+    # Dedicated Playwright browser operator tools
+    browser_domains = ("localhost", "127.0.0.1")
+    configured_domains = os.getenv("ASHER_BROWSER_ALLOWED_DOMAINS", "").strip()
+    if configured_domains:
+        browser_domains = tuple(item.strip() for item in configured_domains.split(",") if item.strip())
+    playwright_cfg = PlaywrightConfig(
+        allowed_domains=browser_domains,
+        allowed_roots=tuple(roots),
+        protected_paths=tuple(protected_runtime),
+        headless=os.getenv("ASHER_BROWSER_HEADLESS", "1").strip() not in {"0", "false", "False"},
+        profiles_dir=config.runtime.root / "browser_profiles",
+        downloads_dir=config.runtime.root / "downloads",
+    )
+    for definition in PlaywrightTools(playwright_cfg).definitions():
         registry.register(definition)
 
     memory_store = MemoryStore(database)

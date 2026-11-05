@@ -140,3 +140,13 @@ This package is an enhanced, tested development release, not a finished or produ
   changes; duplicate and disabled controls were refused. Actual OS DPI and live
   secure/elevated-desktop qualification remain pending. See `UIA_P04.md` and
   `roadmap/handoffs/P04.md` for scope, commands and proof.
+
+
+# P05 Playwright browser operator and owner handoff (2026-11-05)
+
+- Added dedicated Playwright Python browser operator tools (`web.open`, `web.act`, `web.download`, `web.inspect`, `web.verify`, `web.screenshot`, `web.close`) while preserving existing `browser.search` and `browser.navigate`.
+- Implemented strict domain allowlist (`ASHER_BROWSER_ALLOWED_DOMAINS`) with embedded credential rejection, protocol guards (HTTP/HTTPS only), and scoped file download path confinement.
+- Added semantic locator resolution (`role`, `label`, `test_id`, `text`, `placeholder`), bounded waits, and independent DOM postcondition re-read verification on saved records.
+- Added automated checkpoint detection for CAPTCHA, Login, MFA, and Cloudflare bot blocks, pausing automation cleanly for owner handoff without secret scraping or bypass attempts. Added `resume_paused` support to `AgentLoop` and `CompanionController`.
+- Added deterministic local HTTP test fixture (`asher/testing/web_fixture.py`) with multi-step forms, delayed elements, file downloads, and simulated checkpoints.
+- All 20 new browser operator tests and 543 full regression tests passed on Windows (exit 0) with zero orphaned Chromium processes.

@@ -673,6 +673,18 @@ class CompanionController:
         return CompanionReply(next((item.message for item in reversed(updates) if item.message), "Approval processed."), updates, offline=self.planner.offline, provider=self.planner.last_provider)
 
     @traced_continuation
+    def resume_paused(self, session: SessionContext) -> CompanionReply:
+        active_session = self._resolve_session(session)
+        if active_session is None:
+            update = ExecutionUpdate(
+                "denied",
+                "Resume denied because the authenticated session is expired or invalid.",
+            )
+            return CompanionReply(update.message, (update,))
+        updates = tuple(self.loop.resume_paused(active_session))
+        return CompanionReply(next((item.message for item in reversed(updates) if item.message), "Plan resumed."), updates, offline=self.planner.offline, provider=self.planner.last_provider)
+
+    @traced_continuation
     def reject(self, confirmation_id: str, session: SessionContext) -> CompanionReply:
         active_session = self._resolve_session(session)
         if active_session is None:
