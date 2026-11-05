@@ -26,7 +26,7 @@ from uuid import uuid4
 
 from asher.agent.controller import CompanionController
 from asher.core.redaction import redact_text, redact_mapping
-from asher.core.state import AssistantState, StateEvent
+from asher.core.state import AssistantState, StateEvent, state_for_outcome
 from asher.memory.store import MemoryRecord as StoreMemoryRecord, MemoryStore
 from asher.security.strong_auth import DenyStrongAuthenticator, StrongAuthenticator
 from asher.types import AuthMethod, RiskLevel, Role, utc_now
@@ -338,6 +338,11 @@ class CompanionDesktopController:
             message = redact_text(getattr(event, "message", ""))
             self._message = message or self._message
             transcript = getattr(event, "transcript", None)
+            if getattr(event, "kind", "") == "partial_transcript":
+                # A provisional decoder preview is presentation only. It is
+                # never a conversation turn, planner input or saved transcript.
+                self._message = "Hearing (provisional): " + message
+                return
             if getattr(event, "kind", "") == "transcript":
                 # VoiceRuntime emits this event only for one accepted final
                 # command. Prefer its canonical post-wake/post-normalization
@@ -355,7 +360,8 @@ class CompanionDesktopController:
                     self._conversation.append(ConversationTurn("Asher", text, request_id=getattr(event, "request_id", ""),
                                                                 memory_refs=tuple(getattr(reply, "memory_refs", ()))))
                 for update in getattr(reply, "updates", ()):
-                    status = str(getattr(update, "status", "step"))
+                    outcome = getattr(update, "outcome", None)
+                    status = outcome.value if outcome is not None else str(getattr(update, "status", "step"))
                     self._steps.append(
                         LiveStep(
                             uuid4().hex,
@@ -365,7 +371,7 @@ class CompanionDesktopController:
                         )
                     )
             if getattr(event, "kind", "") == "clarification":
-                transcript_text = redact_text(getattr(transcript, "normalized_text", "")).strip() if transcript is not None else ""
+                transcript_text = redact_text(getattr(transcript, "normalized_text", "")).strip() if transcript is not None and getattr(transcript, "is_final", True) else ""
                 if transcript_text:
                     self._conversation.append(ConversationTurn("You", transcript_text, request_id=getattr(event, "request_id", ""),
                                                                 error_code="misunderstood_speech", error_target=transcript_text))
@@ -557,21 +563,18 @@ class CompanionDesktopController:
             if reply.provider == "fallback" and ("ollama" in last_error or "connection refused" in last_error):
                 error_code = "ollama_unavailable"
             response = ConversationTurn("Asher", redact_text(reply.text), request_id=current_request_id(),
-                                        error_code=error_code, memory_refs=reply.memory_refs)
+                                        error_code=error_code, memory_refs=reply.memory_refs,
+                                        outcome=reply.outcome.value if reply.outcome else "")
             with self._requests.guard(), self._lock:
                 self._append_tool_outcomes(reply)
                 self._conversation.append(response)
-                detail = "Confirmation required" if reply.confirmation_id else "Request processed"
-                status = "awaiting_confirmation" if reply.confirmation_id else "complete"
+                detail = reply.text
+                status = "awaiting_confirmation" if reply.confirmation_id else reply.outcome.value if reply.outcome else "complete"
                 self._replace_step(step_id, status, detail)
                 self._message = reply.text
             self._speak_reply(
                 reply.text,
-                return_state=(
-                    AssistantState.AWAITING_CONFIRMATION
-                    if reply.confirmation_id
-                    else AssistantState.SUCCESS
-                ),
+                return_state=state_for_outcome(reply.outcome),
             )
             return response
         except CancelledError:
@@ -604,12 +607,12 @@ class CompanionDesktopController:
         return "Ollama service start requested on this device. Retry your request in a few seconds."
 
     def _append_tool_outcomes(self, reply):
-        seen = set()
+        results = {}
         for update in getattr(reply, 'updates', ()):
             result = getattr(update, 'result', None)
-            if result is None or result.call_id in seen:
-                continue
-            seen.add(result.call_id)
+            if result is not None:
+                results[result.call_id] = result
+        for result in results.values():
             evidence = tuple({"kind": item.kind, "summary": redact_text(item.summary),
                               "process_id": item.data.get("process_id"),
                               "target": item.data.get("target"),
@@ -617,8 +620,10 @@ class CompanionDesktopController:
                              for item in result.evidence)
             self._conversation.append(ConversationTurn(
                 "Tool", redact_text(result.message), request_id=result.request_id or getattr(reply, 'request_id', ''),
-                kind="tool", tool_name=result.tool_name, status=result.status, evidence=evidence,
+                kind="tool", tool_name=result.tool_name, status=result.outcome.value, evidence=evidence,
                 tool_success=result.success, dry_run=result.dry_run,
+                outcome=result.outcome.value,
+                verification_grade=result.verification.grade.value if result.verification else "not_observed",
                 error_code=str(result.error_code or ""),
                 error_target=next((str(item.get("query") or item.get("target") or "") for item in evidence if item.get("query") or item.get("target")), "")))
 
@@ -1350,6 +1355,8 @@ class CompanionDesktopController:
         }
         checks["Speaker access"] = "Shared microphone (no identity check)" if os.getenv("ASHER_SHARED_VOICE", "0") == "1" else "VoiceGuard required for private access"
         checks["Conversation model"] = self.companion.config.ollama_model
+        checks["Voice execution gate"] = "Finalized utterances only; provisional previews never execute"
+        checks["Speech interruption"] = "Push-to-talk/Stop; TTS audio and echo tail are suppressed"
         checks["Last planner error"] = getattr(self.companion.planner, "last_error", "") or "None recorded"
         runtime = self._voice_runtime
         if runtime is not None:
@@ -1358,6 +1365,8 @@ class CompanionDesktopController:
             if tracker is not None:
                 for stage, values in tracker.snapshot().items():
                     checks["Timing: " + stage] = f"last {values['last_ms']} ms; p95 {values['p95_ms']} ms ({values['count']} samples)"
+                for name, count in tracker.counters().items():
+                    checks["Voice counter: " + name] = str(count) + " (observed events, not accuracy)"
         healthy = checks["Desktop UI"] == "available" and checks["Offline TTS"] != "not registered"
         return DiagnosticReport(checks, "Core desktop services are ready" if healthy else "One or more optional services need attention", healthy)
 

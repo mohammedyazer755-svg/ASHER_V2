@@ -296,7 +296,7 @@ class Phase3ReliabilityTests(unittest.TestCase):
 
     def test_tool_cards_escape_text_and_show_only_verified_pid(self):
         from asher.ui.conversation_home import format_tool_outcome_html, tool_outcome_label
-        turn = ConversationTurn('Tool','Opened Spotify <script>',kind='tool',tool_name='app.open',status='verified',evidence=({'kind':'window_observed','process_id':14208},))
+        turn = ConversationTurn('Tool','Opened Spotify <script>',kind='tool',tool_name='app.open',status='verified',evidence=({'kind':'window_observed','process_id':14208},),outcome='verified')
         self.assertIn('[PID 14208]', tool_outcome_label(turn))
         self.assertNotIn('<script>', format_tool_outcome_html(turn))
         dry = ConversationTurn('Tool','Would open Spotify',kind='tool',status='verified',evidence=({'kind':'dry_run','process_id':14208},))

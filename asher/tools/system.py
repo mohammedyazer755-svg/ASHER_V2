@@ -10,7 +10,7 @@ from typing import Any
 from asher.security.policy import ToolPolicy
 from asher.tools.registry import ToolContext, ToolDefinition, successful_result
 from asher.tools.windows import CoreAudioState, WindowsCoreAudioEndpoint
-from asher.types import Evidence, RiskLevel, ToolResult
+from asher.types import Evidence, EvidenceGrade, RiskLevel, ToolResult, VerificationResult
 
 
 class SystemTools:
@@ -26,7 +26,20 @@ class SystemTools:
 
     def definitions(self) -> tuple[ToolDefinition, ...]:
         empty = {"type": "object", "properties": {}, "required": [], "additionalProperties": False}
+        audio_verification = {
+            "verifier": self.verify_audio,
+            "expected_postcondition": "The requested master volume or mute state is observed.",
+            "verification_method": "windows.core_audio.read",
+        }
         return (
+            ToolDefinition(
+                name="system.audio_state", description="Read Windows master output volume and mute without changing them.",
+                input_schema=empty, policy=ToolPolicy("media", RiskLevel.HARMLESS_LOCAL), timeout_seconds=10,
+                handler=self.audio_state, preview=lambda args: ("Windows master volume", "Read output volume and mute", {}),
+                verifier=self.verify_audio_state, idempotent=True,
+                expected_postcondition="Master volume and mute state were independently read.",
+                verification_method="windows.core_audio.read",
+            ),
             ToolDefinition(
                 name="system.local_time", description="Read the local system date, time and timezone.",
                 input_schema=empty, policy=ToolPolicy("public_clock", RiskLevel.CONVERSATION),
@@ -38,18 +51,21 @@ class SystemTools:
                 policy=ToolPolicy("media", RiskLevel.HARMLESS_LOCAL), timeout_seconds=10,
                 handler=lambda args, ctx: self._adjust_volume(ctx, 0.10),
                 preview=lambda args: ("Windows master volume", "Increase master volume", {}),
+                **audio_verification,
             ),
             ToolDefinition(
                 name="system.volume_down", description="Decrease Windows master volume.", input_schema=empty,
                 policy=ToolPolicy("media", RiskLevel.HARMLESS_LOCAL), timeout_seconds=10,
                 handler=lambda args, ctx: self._adjust_volume(ctx, -0.10),
                 preview=lambda args: ("Windows master volume", "Decrease master volume", {}),
+                **audio_verification,
             ),
             ToolDefinition(
                 name="system.toggle_mute", description="Toggle Windows master mute.", input_schema=empty,
                 policy=ToolPolicy("media", RiskLevel.HARMLESS_LOCAL), timeout_seconds=10,
                 handler=lambda args, ctx: self._toggle_mute(ctx),
                 preview=lambda args: ("Windows master volume", "Toggle master mute", {}),
+                **audio_verification,
             ),
             ToolDefinition(
                 name="system.set_volume", description="Set Windows master output volume to an exact percentage from 0 to 100.",
@@ -57,6 +73,7 @@ class SystemTools:
                 policy=ToolPolicy("media", RiskLevel.HARMLESS_LOCAL), timeout_seconds=10,
                 handler=lambda args, ctx: self._set_volume(ctx, args["percent"] / 100.0),
                 preview=lambda args: ("Windows master volume", f"Set master volume to {args['percent']}%", dict(args)),
+                **audio_verification,
             ),
             ToolDefinition(
                 name="system.screenshot", description="Capture a screenshot and verify the image file.", input_schema=empty,
@@ -74,6 +91,50 @@ class SystemTools:
                 preview=lambda args: ("Windows workstation", "Lock the workstation and require sign-in to resume", {}),
             ),
         )
+
+    def verify_audio(self, arguments: dict[str, Any], context: ToolContext, result: ToolResult) -> VerificationResult:
+        context.cancellation.raise_if_cancelled()
+        before = next(item.data for item in result.evidence if item.kind == "core_audio_endpoint")
+        with self._audio_endpoint() as endpoint:
+            observed = endpoint.read()
+        name = context.metadata["tool_name"]
+        if name == "system.toggle_mute":
+            matches = observed.muted == (not before["before_muted"])
+        else:
+            target = (arguments["percent"] / 100.0 if name == "system.set_volume" else
+                      max(0.0, min(1.0, before["before_volume"] + (0.10 if name == "system.volume_up" else -0.10))))
+            matches = abs(observed.volume - target) <= 0.015
+        return VerificationResult(
+            EvidenceGrade.CONFIRMED if matches else EvidenceGrade.CONTRADICTED,
+            "The requested master volume or mute state is observed.", "windows.core_audio.read",
+            (Evidence("core_audio_reobserved", "Default render endpoint independently read after dispatch",
+                      {"volume": observed.volume, "muted": observed.muted, "matches": matches},
+                      source="windows.core_audio.read"),),
+            "Requested audio state observed." if matches else "The audio endpoint does not match the requested state.",
+        )
+
+    def audio_state(self, arguments, context):
+        context.cancellation.raise_if_cancelled()
+        try:
+            with self._audio_endpoint() as endpoint:
+                observed = endpoint.read()
+            return successful_result(context.metadata['call_id'], context.metadata['tool_name'],
+                                     f"Master output volume is {round(observed.volume * 100)}%; mute is {'on' if observed.muted else 'off'}.",
+                                     (Evidence('audio_state', 'Default output endpoint inspected',
+                                               {'volume': observed.volume, 'muted': observed.muted}),), dry_run=context.dry_run)
+        except Exception as error:
+            return _failure(context, 'core_audio_failed', f'Output state unavailable: {type(error).__name__}')
+
+    def verify_audio_state(self, arguments, context, result):
+        context.cancellation.raise_if_cancelled()
+        before = result.evidence[0].data
+        with self._audio_endpoint() as endpoint:
+            observed = endpoint.read()
+        stable = abs(observed.volume - before['volume']) <= .015 and observed.muted == before['muted']
+        return VerificationResult(EvidenceGrade.CONFIRMED if stable else EvidenceGrade.PARTIAL,
+                                  'Master volume and mute state were independently read.', 'windows.core_audio.read',
+                                  (Evidence('audio_state_reobserved', 'Output endpoint independently read again',
+                                            {'volume': observed.volume, 'muted': observed.muted}, source='windows.core_audio.read'),))
 
     def local_time(self, arguments: dict[str, Any], context: ToolContext) -> ToolResult:
         context.cancellation.raise_if_cancelled()

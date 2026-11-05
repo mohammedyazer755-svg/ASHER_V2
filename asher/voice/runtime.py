@@ -13,6 +13,7 @@ import json
 import math
 import inspect
 import os
+import queue
 import sys
 import tempfile
 import threading
@@ -27,7 +28,8 @@ from typing import Any, Callable, Protocol
 from asher.agent.controller import CompanionController, CompanionReply
 from asher.config import AsherConfig
 from asher.core.cancellation import CancellationToken, CancelledError
-from asher.core.state import AssistantState, StateStore
+from asher.core.state import AssistantState, StateStore, state_for_outcome
+from asher.types import ActionOutcome
 from asher.voice.capture import AudioFrame, TurnCapture, VadConfig, VoiceActivityDetector
 from asher.voice.pipeline import PipelineStatus, VoiceAccuracyPipeline
 from asher.voice.transcription import FasterWhisperTranscriber, TranscriptionConfig
@@ -85,6 +87,14 @@ class AudioBackend(Protocol):
     def frames(self, cancellation: CancellationToken | None = None): ...
 
 
+class AudioDeviceError(RuntimeError):
+    """Sanitized capture failure; incomplete audio must never be dispatched."""
+
+    def __init__(self, code: str) -> None:
+        self.code = code
+        super().__init__(code)
+
+
 class SoundDeviceBackend:
     """16 kHz mono PCM stream with no recording retained beyond the turn."""
 
@@ -98,44 +108,60 @@ class SoundDeviceBackend:
         self.sample_rate = sample_rate
         self.block_samples = block_samples
         self.device = device
+        self._queue: queue.Queue[bytes] = queue.Queue(maxsize=32)
+        self._fault = threading.Event()
 
     def frames(self, cancellation: CancellationToken | None = None):
         try:
             import sounddevice as sd  # type: ignore[import-not-found]
         except ImportError as error:
             raise RuntimeError("sounddevice is required for voice mode") from error
-        with sd.RawInputStream(
-            samplerate=self.sample_rate,
-            blocksize=self.block_samples,
-            channels=1,
-            dtype="int16",
-            device=self.device,
-        ) as stream:
-            self._active_stream = stream
-            def abort(reason):
-                try:
-                    stream.abort()
-                except Exception:
-                    pass
-            unlink = cancellation.add_callback(abort) if cancellation else lambda: None
+        self.flush()
+        self._fault.clear()
+        def audio_callback(data, frames, time_info, status):
+            if status:
+                self._fault.set()
+                return
             try:
+                self._queue.put_nowait(bytes(data))
+            except queue.Full:
+                # Lost frames invalidate the whole turn, not just the meter.
+                self._fault.set()
+        try:
+            with sd.RawInputStream(
+                samplerate=self.sample_rate, blocksize=self.block_samples,
+                channels=1, dtype="int16", device=self.device, callback=audio_callback,
+            ) as stream:
+                self._active_stream = stream
+                last_frame = time.monotonic()
                 while cancellation is None or not cancellation.cancelled:
-                    data, _overflowed = stream.read(self.block_samples)
-                    yield AudioFrame(bytes(data), self.sample_rate)
-            finally:
-                unlink()
-                self._active_stream = None
+                    if self._fault.is_set():
+                        raise AudioDeviceError("input_overflow_or_status_error")
+                    try:
+                        data = self._queue.get(timeout=.05)
+                    except queue.Empty:
+                        if not stream.active or time.monotonic() - last_frame > 2.0:
+                            raise AudioDeviceError("input_stream_stalled_or_disconnected")
+                        continue
+                    last_frame = time.monotonic()
+                    yield AudioFrame(data, self.sample_rate)
+        except AudioDeviceError:
+            raise
+        except Exception as error:
+            if cancellation is not None and cancellation.cancelled:
+                cancellation.raise_if_cancelled()
+            raise AudioDeviceError("input_open_or_stream_failed") from error
+        finally:
+            self._active_stream = None
+            self.flush()
 
     def flush(self) -> None:
-        stream = getattr(self, "_active_stream", None)
-        if stream is not None:
+        for _ in range(self._queue.maxsize):
             try:
-                while stream.read_available > 0:
-                    frames_to_read = min(stream.read_available, 1024)
-                    if frames_to_read > 0:
-                        stream.read(frames_to_read)
-            except Exception:
-                pass
+                self._queue.get_nowait()
+            except queue.Empty:
+                break
+        self._fault.clear()
 
 
 class CloudTranscriber:
@@ -779,7 +805,7 @@ class VoiceRuntime:
             contacts_path=project_root / "data" / "voice_contacts.json",
             applications_path=project_root / "data" / "apps.json",
         )
-        self.backend = backend or SoundDeviceBackend()
+        self.backend = backend or SoundDeviceBackend(device=getattr(self.config, "microphone_index", None))
         self.transcriber = transcriber or FasterWhisperTranscriber(
             TranscriptionConfig(
                 model_size=self.config.whisper_model,
@@ -815,6 +841,10 @@ class VoiceRuntime:
         self._ptt_requested = threading.Event()
         self._ptt_held = threading.Event()
         self._ptt_only = False
+        self._recovery_stop = threading.Event()
+        self._speech_generation = 0
+        self._capture_timing = None
+        self._utterance_finalized_at = None
         self._last_tts_speak_time = float('-inf')
         self._microphone_level_lock = threading.Lock()
         self._microphone_level = 0.0
@@ -858,6 +888,8 @@ class VoiceRuntime:
             self._microphone_level = 0.0
 
     def cancel_current_turn(self):
+        self._speech_generation += 1
+        self._ptt_requested.clear()
         self._capture_cancel.cancel("Cancelled by user")
         if self._turn_request:
             self._turn_request.cancellation.cancel("Cancelled by user")
@@ -866,7 +898,15 @@ class VoiceRuntime:
         self.tts.stop()
 
     def start_push_to_talk(self):
-        self.tts.stop()
+        if self._ptt_held.is_set() or self._stop.cancelled:
+            return
+        speaking = self._tts_is_speaking()
+        with self.latency.measure("interruption"):
+            self.cancel_current_turn()
+        if speaking:
+            self._last_tts_speak_time = self._clock()
+            self.latency.count("ptt_interruptions")
+            self._emit("barge_in", "Speech interrupted by push-to-talk; wait for the echo tail before speaking.")
         self._ptt_held.set()
         self._ptt_requested.set()
 
@@ -877,27 +917,45 @@ class VoiceRuntime:
         from asher.voice.capture import CapturedTurn
         pcm = bytearray()
         sample_rate = 16000
+        started = self.latency.now()
+        self._capture_cancel = CancellationToken()
+        echo_discarded = False
+        released = False
+        flush = getattr(self.backend, "flush", lambda: None)
+        flush()
         try:
             for frame in frames:
                 self._stop.raise_if_cancelled()
+                self._capture_cancel.raise_if_cancelled()
                 if not self._ptt_held.is_set():
+                    released = True
                     break
                 if self._ingestion_suspended():
+                    echo_discarded = True
                     self._reset_microphone_level()
                     continue
+                if echo_discarded:
+                    flush()
+                    echo_discarded = False
+                    self._emit("ptt_ready", "Ready for a fresh push-to-talk command.")
+                    continue
+                if frame.sample_rate != 16000 or len(frame.pcm16) % 2:
+                    raise AudioDeviceError("unsupported_sample_rate_or_pcm")
                 sample_rate = frame.sample_rate
                 pcm.extend(frame.pcm16)
                 self._observe_microphone_frame(frame.pcm16, speech_detected=True)
                 if len(pcm) >= sample_rate * 2 * 15:
                     break
         finally:
+            self._capture_timing = (started, self.latency.now())
+            self._utterance_finalized_at = self.latency.now()
             self._ptt_held.clear()
             self._reset_microphone_level()
-        return CapturedTurn(bytes(pcm), sample_rate, len(pcm)//640, True, False)
+        return CapturedTurn(bytes(pcm), sample_rate, len(pcm)//640, bool(pcm), False, finalized=released)
 
     def _dispatch_command(self, command, session, transcript):
         context = self._turn_request
-        if context is None or context.cancellation.cancelled:
+        if context is None or context.cancellation.cancelled or not transcript.is_final:
             return None
         try:
             with request_scope(context):
@@ -907,26 +965,38 @@ class VoiceRuntime:
                     parameters = inspect.signature(handle_text).parameters
                 except (TypeError, ValueError):
                     parameters = {}
-                if "source" in parameters:
-                    reply = handle_text(command, session, source="speech",
-                                        source_confidence=float(getattr(transcript, "acoustic_confidence", 1.0)))
-                else:
-                    reply = handle_text(command, session)
+                with self.latency.measure("controller"):
+                    if "source" in parameters:
+                        reply = handle_text(command, session, source="speech",
+                                            source_confidence=float(getattr(transcript, "acoustic_confidence", 1.0)))
+                    else:
+                        reply = handle_text(command, session)
                 context.cancellation.raise_if_cancelled()
+                if self._utterance_finalized_at is not None:
+                    self.latency.record("finalized_to_reply", self._utterance_finalized_at, self.latency.now())
+                self.latency.count("final_commands")
                 self._emit("reply", reply.text, transcript, reply=reply)
-                self._speak(reply.text, return_state=AssistantState.AWAITING_CONFIRMATION if reply.confirmation_id else AssistantState.STANDBY if self._ptt_only else AssistantState.LISTENING)
+                outcome = getattr(reply, "outcome", None)
+                return_state = (state_for_outcome(outcome) if outcome in {
+                    ActionOutcome.WAITING_OWNER, ActionOutcome.PAUSED, ActionOutcome.CANCELLED,
+                    ActionOutcome.FAILED, ActionOutcome.DISPATCHED_UNVERIFIED,
+                } else AssistantState.STANDBY if self._ptt_only else AssistantState.LISTENING)
+                self._speak(reply.text, return_state=return_state)
                 return reply
         except (CancelledError, RequestBusyError):
             return None
 
     def _run_push_to_talk(self, frames):
-        turn = self._capture_push_to_talk(frames)
-        if not turn.pcm16:
-            return
-        session = self._authenticate_speaker(turn)
         try:
+            turn = self._capture_push_to_talk(frames)
+            if not turn.pcm16:
+                return
+            if not turn.finalized:
+                self._emit("clarification", "The utterance was not finalized. Release push-to-talk and try again.")
+                return
+            session = self._authenticate_speaker(turn)
             result = self._transcribe_turn(turn)
-            if result.status is PipelineStatus.ACCEPTED and result.executable_command:
+            if result.may_execute:
                 self._dispatch_command(result.executable_command, session, result.transcript)
             else:
                 self._emit("clarification", result.clarification or "Please repeat that.", result.transcript)
@@ -942,6 +1012,7 @@ class VoiceRuntime:
         """
 
         self.cancel_current_turn()
+        self._recovery_stop.set()
         self._stop.cancel("Voice runtime stopped")
         self._reset_microphone_level()
         try:
@@ -950,11 +1021,39 @@ class VoiceRuntime:
             pass
 
     def run_forever(self) -> None:
+        """Reopen a failed stream at most twice, with no partial-turn replay."""
+        try:
+            self._prepare_voice()
+            for attempt in range(3):
+                self._stop.raise_if_cancelled()
+                try:
+                    self._run_stream()
+                    return
+                except AudioDeviceError as error:
+                    self.cancel_current_turn()
+                    self._reset_microphone_level()
+                    self.latency.count("device_failures")
+                    self._transition(AssistantState.OFFLINE, "Microphone unavailable; typed input remains available.", reason=error.code)
+                    self._emit("device_error", error.code)
+                    if attempt == 2:
+                        self._emit("voice_unavailable", "Microphone recovery exhausted. Check the selected device and 16 kHz mono support; then restart voice input.")
+                        return
+                    self.latency.count("device_reopens")
+                    with self.latency.measure("device_recovery"):
+                        if self._recovery_stop.wait(.15):
+                            return
+        except (KeyboardInterrupt, CancelledError):
+            self.stop()
+
+    def _run_stream(self) -> None:
         """Run until stop or KeyboardInterrupt; all hardware is opened here."""
         frames = None
         try:
-            self._prepare_voice()
             self._stop.raise_if_cancelled()
+            if self._ptt_only and not self._ptt_requested.is_set():
+                # A release/cancel during model preparation must not turn a
+                # one-shot PTT request into unsolicited standby listening.
+                return
             frames = self.backend.frames(self._stop)
             active_session = None
             active_until = 0.0
@@ -985,12 +1084,11 @@ class VoiceRuntime:
                         active_until = self._clock() + self.active_window_seconds
                         self._emit("listening", "Listening for your command")
                     continue
-                with self.latency.measure("capture"):
-                    turn = self._capture_trigger(
-                        frames,
-                        deadline=active_until if active else None,
-                        vad_config=self._command_turn_vad if active else self._wake_turn_vad,
-                    )
+                turn = self._capture_trigger(
+                    frames,
+                    deadline=active_until if active else None,
+                    vad_config=self._command_turn_vad if active else self._wake_turn_vad,
+                )
                 if turn is None:
                     if active and not self._stop.cancelled:
                         active_session = None
@@ -1089,7 +1187,7 @@ class VoiceRuntime:
 
                     # A low-confidence inline command may wake ASHER, but it is
                     # never executed. Capture a fresh command turn instead.
-                    if result.status is not PipelineStatus.ACCEPTED:
+                    if not result.may_execute:
                         self._transition(AssistantState.LISTENING, "Listening for your command")
                         self._emit("listening", "Yes?", result.transcript)
                         self._speak("Yes?", return_state=AssistantState.LISTENING)
@@ -1103,7 +1201,7 @@ class VoiceRuntime:
                         continue
                 else:
                     result = self._transcribe_turn(turn)
-                    if result.status is not PipelineStatus.ACCEPTED:
+                    if not result.may_execute:
                         self._emit(
                             "clarification",
                             result.clarification or "Please repeat that.",
@@ -1205,14 +1303,23 @@ class VoiceRuntime:
             self.stop()
         except CancelledError:
             raise
+        except AudioDeviceError:
+            raise
         except Exception as error:
             self._streaming_wake = None
             self._emit("wake_model_unavailable", f"Streaming model stopped ({type(error).__name__}); retaining transcript fallback")
         return None
 
     def _transcribe_turn(self, turn: Any):
+        if not getattr(turn, "finalized", True):
+            from asher.voice.pipeline import VoicePipelineResult
+            return VoicePipelineResult(PipelineStatus.PARTIAL, TranscriptResult("", "", is_final=False),
+                                       clarification="The utterance ended before finalization; please try again.")
         context = RequestContext(str(uuid4()), CancellationToken())
         self._turn_request = context
+        if self._capture_timing is not None:
+            self.latency.record("capture", *self._capture_timing, request_id=context.request_id)
+            self._capture_timing = None
         unlink = self._stop.add_callback(context.cancellation.cancel)
         def work():
             with request_scope(context):
@@ -1241,9 +1348,17 @@ class VoiceRuntime:
                     turn_path,
                     allow_remote_fallback=self.cloud_transcriber is not None,
                     cancellation=current_request().cancellation,
+                    on_partial=self._partial_transcript,
                 )
         finally:
             turn_path.unlink(missing_ok=True)
+
+    def _partial_transcript(self, transcript: TranscriptResult) -> None:
+        context = current_request()
+        if context is None or context is not self._turn_request or context.cancellation.cancelled:
+            return
+        partial = replace(transcript, is_final=False, request_id=context.request_id)
+        self._emit("partial_transcript", partial.normalized_text, partial)
 
     def _announce_wake_fallback(self) -> None:
         if self._wake_fallback_announced:
@@ -1341,6 +1456,7 @@ class VoiceRuntime:
 
     def _capture_trigger(self, frames, *, deadline=None, vad_config=None):
         self._capture_cancel = CancellationToken()
+        started = self.latency.now()
         unlink = self._stop.add_callback(self._capture_cancel.cancel)
         try:
             return self._capture_trigger_active(frames, deadline=deadline, vad_config=vad_config)
@@ -1348,6 +1464,8 @@ class VoiceRuntime:
             self._stop.raise_if_cancelled()
             return None
         finally:
+            self._capture_timing = (started, self.latency.now())
+            self._utterance_finalized_at = self.latency.now()
             unlink()
 
     def _capture_trigger_active(
@@ -1386,6 +1504,9 @@ class VoiceRuntime:
             except StopIteration:
                 self.stop()
                 return None
+
+            if frame.sample_rate != config.sample_rate or len(frame.pcm16) % 2:
+                raise AudioDeviceError("unsupported_sample_rate_or_pcm")
 
             is_speaking = self._tts_is_speaking()
             if tts_was_speaking and not is_speaking:
@@ -1448,6 +1569,8 @@ class VoiceRuntime:
                         next_frame = next(frames)
                     except StopIteration:
                         return
+                    if next_frame.sample_rate != config.sample_rate or len(next_frame.pcm16) % 2:
+                        raise AudioDeviceError("unsupported_sample_rate_or_pcm")
                     if self._ingestion_suspended() or self._ptt_requested.is_set():
                         interrupted = True
                         self._reset_microphone_level()
@@ -1478,6 +1601,9 @@ class VoiceRuntime:
         clean = str(text).strip()
         if not clean or self._stop.cancelled:
             return
+        self._speech_generation += 1
+        generation = self._speech_generation
+        submitted_at = self.latency.now()
         self._transition(
             AssistantState.SPEAKING,
             "Speaking",
@@ -1485,7 +1611,8 @@ class VoiceRuntime:
         )
         self._emit("speaking", clean)
         try:
-            handle = self.tts.speak_async(clean, interrupt=True)
+            with self.latency.measure("tts_submit"):
+                handle = self.tts.speak_async(clean, interrupt=True)
         except Exception as error:
             # Speech failure must not discard the text reply or stop listening.
             self._transition(
@@ -1500,7 +1627,7 @@ class VoiceRuntime:
         if callable(wait):
             watcher = threading.Thread(
                 target=copy_context().run,
-                args=(self._watch_speech, handle, return_state),
+                args=(self._watch_speech, handle, return_state, generation, submitted_at),
                 name="asher-tts-state",
                 daemon=True,
             )
@@ -1510,10 +1637,12 @@ class VoiceRuntime:
             # handle. The next real runtime event will advance the state.
             self._transition(return_state, "Ready")
 
-    def _watch_speech(self, handle: Any, return_state: AssistantState) -> None:
+    def _watch_speech(self, handle: Any, return_state: AssistantState, generation=None, submitted_at=None) -> None:
         try:
             result = handle.wait()
         except Exception as error:
+            if self._stop.cancelled or (generation is not None and generation != self._speech_generation):
+                return
             self._transition(
                 AssistantState.ERROR,
                 "Speech output failed",
@@ -1521,7 +1650,10 @@ class VoiceRuntime:
             )
             self._emit("speech_error", f"Speech output unavailable: {type(error).__name__}")
             return
-        if self._stop.cancelled:
+        if submitted_at is not None:
+            outcome = "cancelled" if getattr(result, "cancelled", False) else "completed" if getattr(result, "success", False) else "failed"
+            self.latency.record("tts_completion", submitted_at, self.latency.now(), outcome=outcome)
+        if self._stop.cancelled or (generation is not None and generation != self._speech_generation):
             return
         if result is not None and not getattr(result, "success", False):
             if getattr(result, "cancelled", False):
@@ -1558,6 +1690,8 @@ class VoiceRuntime:
         context = current_request()
         if context and context.cancellation.cancelled:
             return
+        if kind in {"wake_detected", "wake_rejected", "clarification", "partial_transcript"}:
+            self.latency.count(kind)
         self.on_event(VoiceRuntimeEvent(kind, message, transcript, reply, confidence, current_request_id() or (transcript.request_id if transcript else "")))
 
 

@@ -7,10 +7,14 @@ from typing import Any
 
 from asher.security.policy import ToolPolicy
 from asher.tools.registry import ToolContext, ToolDefinition, successful_result
+from asher.tools.files import FileTools
 from asher.types import Evidence, RiskLevel, ToolResult
 
 
 class ComputerTools:
+    def __init__(self, allowed_roots=()) -> None:
+        self.paths = FileTools(list(allowed_roots))
+
     def definitions(self) -> tuple[ToolDefinition, ...]:
         return (
             ToolDefinition(
@@ -28,7 +32,7 @@ class ComputerTools:
             ToolDefinition(
                 name="computer.ocr", description="Run optional OCR on a local screenshot without sending it to a model.",
                 input_schema={"type":"object", "properties":{"image_path":{"type":"string","minLength":1,"maxLength":4096}}, "required":["image_path"], "additionalProperties":False},
-                policy=ToolPolicy("screenshot", RiskLevel.HARMLESS_LOCAL), timeout_seconds=20,
+                policy=ToolPolicy("screenshot", RiskLevel.SENSITIVE), timeout_seconds=20,
                 handler=self.ocr, preview=lambda args: (args["image_path"], f"Read text from the local screenshot {args['image_path']}", {"path": args["image_path"]}), idempotent=True,
             ),
         )
@@ -48,7 +52,10 @@ class ComputerTools:
             pyautogui.hotkey(*[part for part in keys.split("+") if part]) if "+" in keys else pyautogui.press(keys)
         except Exception as error:
             return _failure(context, "keypress_failed", f"Keypress failed: {type(error).__name__}")
-        return _failure(context, "unverified_state", "The keypress was dispatched, but its application state was not verified.")
+        return successful_result(context.metadata['call_id'], context.metadata['tool_name'],
+                                 'The keypress was dispatched, but its application state was not verified.',
+                                 (Evidence('input_dispatched', 'Key dispatch returned; application outcome was not observed'),),
+                                 status='dispatched_unverified')
 
     def click(self, arguments: dict[str, Any], context: ToolContext) -> ToolResult:
         if not 0 <= arguments["x"] <= 10000 or not 0 <= arguments["y"] <= 10000:
@@ -62,12 +69,18 @@ class ComputerTools:
             pyautogui.click(arguments["x"], arguments["y"])
         except Exception as error:
             return _failure(context, "click_failed", f"Click failed: {type(error).__name__}")
-        return _failure(context, "unverified_state", "The click was dispatched, but its effect was not verified.")
+        return successful_result(context.metadata['call_id'], context.metadata['tool_name'],
+                                 'The click was dispatched, but its effect was not verified.',
+                                 (Evidence('input_dispatched', 'Click dispatch returned; application outcome was not observed'),),
+                                 status='dispatched_unverified')
 
     def ocr(self, arguments: dict[str, Any], context: ToolContext) -> ToolResult:
         from pathlib import Path
 
-        path = Path(arguments["image_path"]).expanduser().resolve()
+        try:
+            path = self.paths._resolve(arguments['image_path'])
+        except (OSError, PermissionError):
+            return _failure(context, 'path_denied', 'The OCR image is outside allowed local roots or uses a blocked link.')
         if not path.is_file():
             return _failure(context, "image_not_found", "The screenshot file does not exist.")
         if context.dry_run:

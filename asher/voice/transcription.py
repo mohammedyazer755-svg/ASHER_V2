@@ -217,6 +217,8 @@ def normalize_transcript_surface(text: str) -> str:
 class FasterWhisperTranscriber:
     """Thread-safe lazy wrapper around ``faster_whisper.WhisperModel``."""
 
+    supports_partial = True
+
     def __init__(
         self,
         config: TranscriptionConfig | None = None,
@@ -311,6 +313,8 @@ class FasterWhisperTranscriber:
         audio: str | Path | Any,
         *,
         prompt: str,
+        cancellation: CancellationLike | None = None,
+        on_partial: Callable[[TranscriptResult], None] | None = None,
     ) -> tuple[list[Any], Any]:
         assert self._model is not None
         kwargs: dict[str, Any] = {
@@ -330,7 +334,20 @@ class FasterWhisperTranscriber:
             segments, info = decoded
         else:
             segments, info = decoded, None
-        return list(segments or ()), info
+        collected = []
+        for segment in segments or ():
+            if cancellation is not None:
+                cancellation.raise_if_cancelled()
+            collected.append(segment)
+            if on_partial is not None:
+                text = "".join(str(_read(item, "text", "") or "") for item in collected).strip()
+                if text:
+                    on_partial(TranscriptResult(
+                        raw_text=text, normalized_text=normalize_transcript_surface(text),
+                        provider="faster-whisper", model=self.config.model_size,
+                        device=self._active_device or "cpu", is_final=False,
+                    ))
+        return collected, info
 
     @traced_result
     def transcribe(
@@ -340,6 +357,7 @@ class FasterWhisperTranscriber:
         vocabulary: Sequence[str] = (),
         initial_prompt: str = "",
         cancellation: CancellationLike | None = None,
+        on_partial: Callable[[TranscriptResult], None] | None = None,
     ) -> TranscriptResult:
         if cancellation is not None:
             cancellation.raise_if_cancelled()
@@ -358,8 +376,10 @@ class FasterWhisperTranscriber:
 
         started = self._clock()
         try:
-            raw_segments, info = self._decode(audio, prompt=prompt)
+            raw_segments, info = self._decode(audio, prompt=prompt, cancellation=cancellation, on_partial=on_partial)
         except Exception as error:
+            if cancellation is not None:
+                cancellation.raise_if_cancelled()
             if self._active_device != "cuda" or not self.config.allow_cpu_fallback:
                 raise TranscriptionError(f"Speech transcription failed: {error}") from error
             with self._load_lock:
@@ -372,7 +392,7 @@ class FasterWhisperTranscriber:
                     raise TranscriptionError(
                         "Speech transcription failed on CUDA and CPU"
                     ) from cpu_error
-            raw_segments, info = self._decode(audio, prompt=prompt)
+            raw_segments, info = self._decode(audio, prompt=prompt, cancellation=cancellation, on_partial=on_partial)
         latency_ms = (self._clock() - started) * 1000.0
         if cancellation is not None:
             cancellation.raise_if_cancelled()

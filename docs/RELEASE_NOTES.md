@@ -1,3 +1,41 @@
+# P03 verified Windows and file operations
+
+- Added process-matched window focus/enumeration and independent graceful-close verification.
+  UWP Calculator waits for its hosted process; unsuccessful focus remains unverified.
+- Added output-volume/mute inspection using the existing Core Audio read-back interface.
+- File paths reject root escapes, links/reparse points, alternate streams and Windows device names.
+  New folder/copy/move tools retain device authentication and refuse destination overwrite.
+- Text writes now create new files exclusively; existing files are refused. This intentionally removes
+  implicit replacement and fixed staging-file writes. Cross-volume moves are also refused.
+- Key/click dispatch stays unverified; OCR now requires strong authentication and allowed-root paths.
+- Added the missing pinned WinRT Foundation 3.2.1 projection, required by Windows Hello's async API.
+- Proof, compatibility limits and owner checks: [P03 handoff](roadmap/handoffs/P03.md).
+
+# P02 voice reliability slice
+
+- Provisional decoder previews are presentation only; utterance finalization is required before
+  intent/tool execution. Cancelled captures and capped utterances are discarded.
+- PTT stops prior speech and preserves the echo tail guard. Pending native TTS stops keep microphone
+  ingestion suppressed; slow stop calls no longer block the caller indefinitely.
+- Microphone callback capture has bounded buffering, stall detection and at most two reopen attempts.
+  Unsupported formats pause voice with text fallback available; devices are not silently switched.
+- Added bounded, request-correlated stage timings and read-only device/readiness diagnostics.
+  Diagnostic logs omit transcript/reply text and raw audio.
+- Windows speech quality gate remains open: [owner trial procedure](VOICE_VALIDATION_P02.md)
+  and [P02 handoff](roadmap/handoffs/P02.md). No WER, false-wake rate or audible interruption latency is claimed.
+
+# P01 canonical action outcomes
+
+- Tool dispatch acceptance is separate from verified user outcomes. Consumers should use
+  `ToolResult.outcome` / `ExecutionUpdate.outcome`; the legacy `success` boolean and
+  `complete` event remain compatible and do not prove a live postcondition.
+- Added graded verification with sourced evidence, step postconditions, request/step/attempt
+  identity, and independent observers for app opening, audio controls and text-file writes.
+- Unverified dependencies and unknown non-idempotent timeouts pause execution. Automatic
+  retries require registry-declared idempotency and re-enter the existing policy boundary.
+- Existing desktop cards show canonical outcomes; dry runs remain explicitly simulated.
+- Scope, checks and remaining verifier/shutdown limitations: [P01 handoff](roadmap/handoffs/P01.md).
+
 # Local web interface revision
 
 - Rebuilt the main workspace in HTML/CSS/JavaScript, rendered inside QtWebEngine.
@@ -91,3 +129,14 @@ Linux offscreen rendering emitted graphics/profile warnings during hidden view s
 - Windows Hello, SAPI device voices, real desktop actions, microphone timing, CUDA contention, restart recovery and a sustained live session require acceptance testing on the Windows laptop.
 
 This package is an enhanced, tested development release, not a finished or production-certified multimodal assistant. Existing safety and privacy boundaries remain authoritative.
+# P04 semantic UIA slice (2026-11-05)
+
+- Added opt-in exact application/window/control profiles and bounded UIA inspection
+  and checkbox Toggle tools through the existing registry/device-auth policy.
+- Independent observations determine outcomes; foreground/process/desktop guards,
+  password-subtree exclusion and worker cancellation fail closed. No UIA keyboard
+  or coordinate fallback and no mutation auto-retry.
+- Native disposable WPF demo passed across window/control movement and label
+  changes; duplicate and disabled controls were refused. Actual OS DPI and live
+  secure/elevated-desktop qualification remain pending. See `UIA_P04.md` and
+  `roadmap/handoffs/P04.md` for scope, commands and proof.

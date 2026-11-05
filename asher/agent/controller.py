@@ -27,7 +27,7 @@ from asher.security.strong_auth import StrongAuthenticator, WindowsHelloAuthenti
 from asher.security.users import UserStore, guest_actor
 from asher.storage import Database
 from asher.tools.catalog import build_registry
-from asher.types import Actor, AuthMethod, Role, SessionContext
+from asher.types import ActionOutcome, Actor, AuthMethod, Role, SessionContext
 
 
 @dataclass(frozen=True)
@@ -39,6 +39,10 @@ class CompanionReply:
     confirmation_id: str | None = None
     request_id: str = ""
     memory_refs: tuple[dict[str, Any], ...] = ()
+
+    @property
+    def outcome(self) -> ActionOutcome | None:
+        return self.updates[-1].outcome if self.updates else None
 
 
 @dataclass(frozen=True)

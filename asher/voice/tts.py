@@ -265,6 +265,7 @@ class TTSManager:
         self._lock = threading.RLock()
         self._active: tuple[SpeechHandle, SpeechProvider] | None = None
         self._handles: set[SpeechHandle] = set()
+        self._stop_workers: dict[SpeechHandle, threading.Event] = {}
         self._closed = False
         self._executor: ThreadPoolExecutor | None = None
         from asher.voice.playback import PlaybackMeter
@@ -284,7 +285,9 @@ class TTSManager:
     @property
     def is_speaking(self) -> bool:
         with self._lock:
-            return any(not handle.stop_event.is_set() for handle in self._handles)
+            # Cancellation requests are not proof that the device has stopped.
+            return self._active is not None or bool(self._stop_workers) or any(
+                not handle.stop_event.is_set() for handle in self._handles)
 
     @property
     def active_handle(self) -> SpeechHandle | None:
@@ -370,15 +373,36 @@ class TTSManager:
         self.playback.reset()
         with self._lock:
             handles = tuple(self._handles)
+            for handle in handles:
+                handle.stop_event.set()
             active = self._active
-        for handle in handles:
-            handle.stop_event.set()
         if active is not None:
+            self._interrupt_provider(*active)
+        return len(handles)
+
+    def _interrupt_provider(self, handle: SpeechHandle, provider: SpeechProvider) -> None:
+        """Bound the stop caller even if a native provider stop call hangs."""
+        with self._lock:
+            if self._active is not None and self._active[0] is not handle:
+                return
+            done = self._stop_workers.get(handle)
+            if done is not None:
+                return
+            done = threading.Event()
+            self._stop_workers[handle] = done
+        def interrupt():
             try:
-                active[1].stop()
+                # The pending-stop barrier blocks another provider invocation
+                # until this call returns, even if the old speak call finished.
+                provider.stop()
             except Exception:
                 pass
-        return len(handles)
+            finally:
+                with self._lock:
+                    self._stop_workers.pop(handle, None)
+                done.set()
+        threading.Thread(target=interrupt, name="asher-tts-stop", daemon=True).start()
+        done.wait(.05)
 
     def close(self, *, wait: bool = False) -> None:
         with self._lock:
@@ -394,10 +418,7 @@ class TTSManager:
         with self._lock:
             active = self._active
         if active is not None and active[0] is handle:
-            try:
-                active[1].stop()
-            except Exception:
-                pass
+            self._interrupt_provider(*active)
 
     def _run(self, handle: SpeechHandle, text: str, profile: VoiceProfile) -> None:
         started = time.monotonic()
@@ -408,6 +429,8 @@ class TTSManager:
             if handle.stop_event.is_set():
                 return
             with self._lock:
+                if self._stop_workers:
+                    raise TTSUnavailableError("The previous speech provider is still stopping; text remains available")
                 provider = self._providers.get(profile.provider)
                 if provider is None:
                     raise TTSUnavailableError(

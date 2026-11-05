@@ -68,6 +68,7 @@ class CapturedTurn:
     frame_count: int
     speech_started: bool
     ended_on_silence: bool
+    finalized: bool = True
 
 
 def pcm16_rms(pcm16: bytes) -> float:
@@ -200,5 +201,6 @@ class TurnCapture:
             frame_count=len(selected),
             speech_started=started,
             ended_on_silence=ended_on_silence,
+            finalized=ended_on_silence,
         )
 

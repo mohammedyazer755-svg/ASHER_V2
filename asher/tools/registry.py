@@ -15,7 +15,7 @@ from asher.core.cancellation import CancelledError, CancellationToken
 from asher.security.audit import AuditLog
 from asher.security.confirmations import ConfirmationStore
 from asher.security.policy import DecisionKind, PolicyEngine, ToolPolicy
-from asher.types import Evidence, SessionContext, ToolCall, ToolResult
+from asher.types import Evidence, EvidenceGrade, SessionContext, ToolCall, ToolResult, VerificationResult
 
 
 @dataclass(frozen=True)
@@ -29,7 +29,7 @@ class ToolContext:
 
 ToolHandler = Callable[[dict[str, Any], ToolContext], ToolResult]
 PreviewBuilder = Callable[[dict[str, Any]], tuple[str, str, dict[str, Any]]]
-Verifier = Callable[[dict[str, Any], ToolContext, ToolResult], ToolResult]
+Verifier = Callable[[dict[str, Any], ToolContext, ToolResult], VerificationResult | ToolResult]
 
 
 @dataclass(frozen=True)
@@ -45,6 +45,8 @@ class ToolDefinition:
     # Automatic retry is safe only when repeating the operation cannot create
     # another side effect (for example, a local read/list operation).
     idempotent: bool = False
+    expected_postcondition: str = ""
+    verification_method: str = ""
 
     def function_schema(self) -> dict[str, Any]:
         return {
@@ -148,6 +150,16 @@ class ToolRegistry:
 
     @traced_result
     def execute(self, call: ToolCall, context: ToolContext) -> ToolResult:
+        result = self._execute(call, context)
+        context.cancellation.raise_if_cancelled()
+        definition = self.get(call.tool_name)
+        return replace(result, call_id=call.call_id, tool_name=call.tool_name,
+                       request_id=context.request_id or current_request_id(),
+                       step_id=str(context.metadata.get("step_id", "")),
+                       attempt=int(context.metadata.get("attempt", 1)),
+                       retryable=result.retryable and definition is not None and definition.idempotent)
+
+    def _execute(self, call: ToolCall, context: ToolContext) -> ToolResult:
         started = datetime.now(UTC)
         definition = self._tools.get(call.tool_name)
         if definition is None:
@@ -251,7 +263,7 @@ class ToolRegistry:
             # ``__exit__`` waits for a non-cooperative handler, defeating the
             # advertised timeout and making emergency stop feel frozen.
             executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix=f"asher-{definition.name}")
-            future = executor.submit(copy_context().run, definition.handler, call.arguments, execution_context)
+            future = executor.submit(copy_context().run, self._invoke, definition, call, execution_context)
             try:
                 deadline = time.monotonic() + definition.timeout_seconds
                 while True:
@@ -281,6 +293,8 @@ class ToolRegistry:
                     started,
                     retryable=definition.idempotent,
                 )
+                if not definition.idempotent:
+                    result = replace(result, status="paused")
         except CancelledError as error:
             timed_out = True
             operation_token.cancel(str(error))
@@ -293,14 +307,21 @@ class ToolRegistry:
                 executor.shutdown(wait=not timed_out, cancel_futures=True)
 
         context.cancellation.raise_if_cancelled()
-        if result.success and definition.verifier is not None:
-            try:
-                result = definition.verifier(call.arguments, execution_context, result)
-            except Exception as error:
-                result = _failure(call, "verification_error", f"Verification failed: {type(error).__name__}", started)
-
         if result.success and not result.evidence:
             result = _failure(call, "unverified", "The action was attempted but produced no verification evidence", started)
+
+        # A handler cannot authorize its own replay, invent result identity, or
+        # turn an API acknowledgement into verified completion.
+        result = replace(result, call_id=call.call_id, tool_name=definition.name,
+                         request_id=context.request_id or current_request_id(),
+                         step_id=str(context.metadata.get("step_id", "")),
+                         attempt=int(context.metadata.get("attempt", 1)),
+                         retryable=result.retryable and definition.idempotent)
+        if result.success and not result.dry_run and (
+            result.verification is None or result.verification.grade is not EvidenceGrade.CONFIRMED
+        ):
+            result = replace(result, status="dispatched_unverified",
+                             message="Dispatched; the requested postcondition is not verified. " + result.message)
 
         target, _, _ = definition.preview(call.arguments)
         self.audit.append(
@@ -309,9 +330,70 @@ class ToolRegistry:
             session_id=context.session.session_id,
             tool_name=definition.name,
             target=target,
-            outcome=result.status,
-            details={"error_code": result.error_code, "dry_run": result.dry_run},
+            outcome=result.outcome.value,
+            request_id=result.request_id,
+            details={"error_code": result.error_code, "dry_run": result.dry_run,
+                     "step_id": result.step_id, "attempt": result.attempt,
+                     "evidence_grade": result.verification.grade.value if result.verification else "not_observed"},
         )
+        return result
+
+    def _invoke(self, definition: ToolDefinition, call: ToolCall, context: ToolContext) -> ToolResult:
+        """The handler and observer share one bounded, cancellable operation."""
+        result = definition.handler(call.arguments, context)
+        context.cancellation.raise_if_cancelled()
+        if result.call_id != call.call_id or result.tool_name != call.tool_name or (
+            result.request_id and result.request_id != (context.request_id or current_request_id())
+        ):
+            return _failure(call, "stale_result", "A result from a different operation was discarded.", datetime.now(UTC))
+        # Only the registered observer may supply confirmed verification.
+        result = replace(result, verification=None, dry_run=context.dry_run or result.dry_run)
+        if not result.success or result.dry_run:
+            return result
+        verification = VerificationResult(
+            grade=EvidenceGrade.PARTIAL if result.evidence else EvidenceGrade.NOT_OBSERVED,
+            expected_postcondition=definition.expected_postcondition,
+            method=definition.verification_method,
+        )
+        if definition.verifier is not None:
+            try:
+                observed = definition.verifier(call.arguments, context, result)
+                if isinstance(observed, ToolResult):
+                    # Preserve the old hook signature, but it must now supply
+                    # an explicit verification contract to claim confirmation.
+                    result = observed
+                    verification = observed.verification or verification
+                elif isinstance(observed, VerificationResult):
+                    verification = observed
+                else:
+                    raise TypeError("Verifier must return a typed result")
+                context.cancellation.raise_if_cancelled()
+                expected = context.metadata.get("expected_postcondition") or definition.expected_postcondition
+                method = context.metadata.get("verification_method") or definition.verification_method
+                if verification.grade is EvidenceGrade.CONFIRMED and (
+                    not definition.expected_postcondition or not definition.verification_method
+                    or verification.expected_postcondition != expected
+                    or verification.method != method
+                    or expected != definition.expected_postcondition
+                    or method != definition.verification_method
+                ):
+                    verification = replace(verification, grade=EvidenceGrade.PARTIAL,
+                                           summary="The observation does not cover the expected postcondition.")
+            except CancelledError:
+                raise
+            except Exception as error:
+                verification = VerificationResult(
+                    EvidenceGrade.INACCESSIBLE, definition.expected_postcondition,
+                    definition.verification_method,
+                    summary=f"Postcondition observation unavailable: {type(error).__name__}",
+                )
+        verification = replace(verification, request_id=context.request_id or current_request_id(),
+                               step_id=str(context.metadata.get("step_id", "")), call_id=call.call_id)
+        result = replace(result, verification=verification,
+                         evidence=result.evidence + tuple(item for item in verification.evidence if item not in result.evidence))
+        if verification.grade is EvidenceGrade.CONTRADICTED:
+            result = replace(result, success=False, status="failed", retryable=False,
+                             error_code="postcondition_contradicted", message=verification.summary)
         return result
 
 

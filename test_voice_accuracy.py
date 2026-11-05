@@ -1,6 +1,15 @@
 """Offline text-normalization tests for the Asher v0.8.1 voice upgrade."""
 
+from unittest.mock import patch
+
 from voice.text_normalizer import normalise_contact_name, normalise_voice_command
+
+
+# Explicit test data: never depend on the owner's optional private vocabulary.
+VOICE_VOCABULARY = (
+    ("Tharika", "Malleshwaran", "Manikandan"),
+    {"tarika": "Tharika", "my lesson": "Malleshwaran", "money kandan": "Manikandan"},
+)
 
 
 TESTS = {
@@ -29,17 +38,18 @@ COMMAND_TESTS = {
 def main() -> None:
     failures = []
 
-    for source, expected in TESTS.items():
-        actual = normalise_contact_name(source)
-        print(f"CONTACT: {source!r} -> {actual!r}")
-        if actual != expected:
-            failures.append((source, expected, actual))
+    with patch("voice.text_normalizer.load_voice_vocabulary", return_value=VOICE_VOCABULARY):
+        for source, expected in TESTS.items():
+            actual = normalise_contact_name(source)
+            print(f"CONTACT: {source!r} -> {actual!r}")
+            if actual != expected:
+                failures.append((source, expected, actual))
 
-    for source, expected in COMMAND_TESTS.items():
-        actual = normalise_voice_command(source)
-        print(f"COMMAND: {source!r} -> {actual!r}")
-        if actual != expected:
-            failures.append((source, expected, actual))
+        for source, expected in COMMAND_TESTS.items():
+            actual = normalise_voice_command(source)
+            print(f"COMMAND: {source!r} -> {actual!r}")
+            if actual != expected:
+                failures.append((source, expected, actual))
 
     if failures:
         print("\n[FAILED] Voice normalization tests:")

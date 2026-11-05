@@ -20,7 +20,7 @@ from typing import Any
 
 from asher.security.policy import ToolPolicy
 from asher.tools.registry import ToolContext, ToolDefinition, successful_result
-from asher.types import Evidence, RiskLevel, ToolResult
+from asher.types import Evidence, EvidenceGrade, RiskLevel, ToolResult, VerificationResult
 
 
 @dataclass(frozen=True)
@@ -244,6 +244,84 @@ def visible_windows() -> list[tuple[int, str]]:
     return windows
 
 
+def window_process_id(handle: int) -> int:
+    if os.name != 'nt':
+        return 0
+    pid = ctypes.c_ulong()
+    function = ctypes.windll.user32.GetWindowThreadProcessId
+    function.argtypes = (ctypes.c_void_p, ctypes.POINTER(ctypes.c_ulong))
+    function.restype = ctypes.c_ulong
+    function(ctypes.c_void_p(handle), ctypes.byref(pid))
+    return pid.value
+
+
+def process_image(pid: int) -> str | None:
+    if os.name != 'nt' or not pid:
+        return None
+    kernel = ctypes.windll.kernel32
+    kernel.OpenProcess.argtypes = (ctypes.c_ulong, ctypes.c_bool, ctypes.c_ulong)
+    kernel.OpenProcess.restype = ctypes.c_void_p
+    handle = kernel.OpenProcess(0x1000, False, pid)  # Query-limited access only.
+    if not handle:
+        return None
+    try:
+        value, size = ctypes.create_unicode_buffer(32768), ctypes.c_ulong(32768)
+        query = kernel.QueryFullProcessImageNameW
+        query.argtypes = (ctypes.c_void_p, ctypes.c_ulong, ctypes.c_wchar_p, ctypes.POINTER(ctypes.c_ulong))
+        query.restype = ctypes.c_bool
+        return value.value if query(handle, 0, value, ctypes.byref(size)) else None
+    finally:
+        kernel.CloseHandle.argtypes = (ctypes.c_void_p,)
+        kernel.CloseHandle(handle)
+
+
+def foreground_window() -> int:
+    if os.name != 'nt':
+        return 0
+    function = ctypes.windll.user32.GetForegroundWindow
+    function.restype = ctypes.c_void_p
+    return function() or 0
+
+
+def child_process_ids(handle: int) -> tuple[int, ...]:
+    """Inspect UWP frame children without reading controls or sending input."""
+    if os.name != 'nt':
+        return ()
+    found = set()
+    callback_type = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_ssize_t)
+    @callback_type
+    def callback(child, parameter):
+        pid = window_process_id(child)
+        if pid:
+            found.add(pid)
+        return len(found) < 256
+    function = ctypes.windll.user32.EnumChildWindows
+    function.argtypes = (ctypes.c_void_p, callback_type, ctypes.c_ssize_t)
+    function(ctypes.c_void_p(handle), callback, 0)
+    return tuple(found)
+
+
+def focus_window(handle: int) -> bool:
+    if os.name != 'nt':
+        return False
+    user = ctypes.windll.user32
+    user.IsWindow.argtypes = (ctypes.c_void_p,)
+    if not user.IsWindow(ctypes.c_void_p(handle)):
+        return False
+    user.ShowWindow.argtypes = (ctypes.c_void_p, ctypes.c_int)
+    user.ShowWindow(ctypes.c_void_p(handle), 9)  # Restore; no focus-stealing bypass.
+    user.SetForegroundWindow.argtypes = (ctypes.c_void_p,)
+    return bool(user.SetForegroundWindow(ctypes.c_void_p(handle)))
+
+
+def request_window_close(handle: int) -> bool:
+    if os.name != 'nt':
+        return False
+    function = ctypes.windll.user32.PostMessageW
+    function.argtypes = (ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ctypes.c_ssize_t)
+    return bool(function(ctypes.c_void_p(handle), 0x0010, 0, 0))
+
+
 class WindowsAppTools:
     def __init__(self, catalog: AppCatalog) -> None:
         self.catalog = catalog
@@ -255,6 +333,8 @@ class WindowsAppTools:
             "required": ["app_name"],
             "additionalProperties": False,
         }
+        window_schema = {**base_schema, 'properties': {**base_schema['properties'],
+                         'window_handle': {'type': 'integer', 'minimum': 1}}}
         return (
             ToolDefinition(
                 name="app.open",
@@ -264,15 +344,35 @@ class WindowsAppTools:
                 timeout_seconds=20,
                 handler=self.open_app,
                 preview=lambda args: (args["app_name"], f"Open {args['app_name']}", dict(args)),
+                verifier=self.verify_open,
+                expected_postcondition="A matching application window is present after launch.",
+                verification_method="win32.visible_windows",
             ),
             ToolDefinition(
                 name="app.close",
                 description="Gracefully request that matching Windows application windows close, then verify disappearance.",
-                input_schema=base_schema,
+                input_schema=window_schema,
                 policy=ToolPolicy("close_app", RiskLevel.HARMLESS_LOCAL),
                 timeout_seconds=15,
                 handler=self.close_app,
                 preview=lambda args: (args["app_name"], f"Close visible {args['app_name']} windows gracefully", dict(args)),
+                verifier=self.verify_closed, expected_postcondition="The targeted window is absent after a graceful close request.",
+                verification_method="win32.visible_windows",
+            ),
+            ToolDefinition(
+                name="app.focus", description="Focus exactly one catalog-matched application window and read the foreground handle.",
+                input_schema=window_schema, policy=ToolPolicy("open_app", RiskLevel.HARMLESS_LOCAL), timeout_seconds=10,
+                handler=self.focus_app, preview=lambda args: (args["app_name"], f"Focus {args['app_name']}", dict(args)),
+                verifier=self.verify_focus, expected_postcondition="The selected application window is foreground.",
+                verification_method="win32.foreground_window",
+            ),
+            ToolDefinition(
+                name="app.windows", description="Enumerate visible window handles on this desktop without controlling them.",
+                input_schema={"type":"object","properties":{},"required":[],"additionalProperties":False},
+                policy=ToolPolicy("open_app", RiskLevel.HARMLESS_LOCAL), timeout_seconds=5, idempotent=True,
+                handler=self.list_windows, preview=lambda args: ("visible windows", "Inspect visible window handles", {}),
+                verifier=self.verify_windows, expected_postcondition="The reported window handles were independently reobserved.",
+                verification_method="win32.visible_windows",
             ),
             ToolDefinition(
                 name="app.discover",
@@ -334,20 +434,136 @@ class WindowsAppTools:
             while time.monotonic() < deadline:
                 context.cancellation.raise_if_cancelled()
                 for handle, title in visible_windows():
-                    if handle not in before and (target in _normalise(title) or _normalise(title) in target):
+                    if (handle not in before and (target in _normalise(title) or _normalise(title) in target)
+                            and self._matching_process(entry, handle)):
                         observed = (handle, title)
                         break
                 if observed:
                     break
                 time.sleep(0.2)
             if not observed:
-                return _tool_failure(context, "unverified_launch", f"{entry.name} was launched but no matching window was observed.")
+                return successful_result(context.metadata['call_id'], context.metadata['tool_name'],
+                                         f"{entry.name} was launched but no matching window was observed.",
+                                         (Evidence('launch_dispatched', 'Process launch returned; application readiness was not observed'),))
             return successful_result(
                 context.metadata["call_id"], context.metadata["tool_name"], f"Opened {entry.name}.",
-                (Evidence("window_observed", "Matching application window appeared", {"window_title": observed[1], "process_id": process.pid}),),
+                (Evidence("window_observed", "Matching application window appeared", {"window_handle": observed[0], "window_title": observed[1], "process_id": self._matching_process(entry, observed[0]) or None}),),
             )
         finally:
             unlink()
+
+    def verify_open(self, arguments: dict[str, Any], context: ToolContext, result: ToolResult) -> VerificationResult:
+        context.cancellation.raise_if_cancelled()
+        postcondition = "A matching application window is present after launch."
+        method = "win32.visible_windows"
+        launched = next((item for item in result.evidence if item.kind == "window_observed"), None)
+        resolution = self.catalog.resolve(arguments["app_name"])
+        if launched is None or resolution.entry is None:
+            return VerificationResult(EvidenceGrade.NOT_OBSERVED, postcondition, method)
+        target = _normalise(resolution.entry.name)
+        for handle, title in visible_windows():
+            pid = self._matching_process(resolution.entry, handle)
+            if (handle == launched.data.get("window_handle") and target in _normalise(title)
+                    and pid):
+                return VerificationResult(
+                    EvidenceGrade.CONFIRMED, postcondition, method,
+                    (Evidence("window_reobserved", "Matching window remains present after launch",
+                              {"window_handle": handle, "process_id": pid},
+                              source=method),),
+                    "The matching window was independently observed after dispatch.",
+                )
+        return VerificationResult(EvidenceGrade.NOT_OBSERVED, postcondition, method,
+                                  summary="The matching window was not present at verification.")
+
+    @staticmethod
+    def _expected_images(entry):
+        if entry.kind == 'start_app':
+            identifier = entry.command[0].casefold()
+            if identifier.startswith('microsoft.windowscalculator_'):
+                return {'calc.exe', 'calculator.exe', 'calculatorapp.exe'}
+            if identifier.startswith('microsoft.windowsnotepad_'):
+                return {'notepad.exe'}
+            return set()
+        expected = Path(entry.command[0]).name.casefold()
+        return {'calc.exe', 'calculator.exe', 'calculatorapp.exe'} if expected == 'calc.exe' else {expected}
+
+    def _one_window(self, query, expected_handle=None):
+        resolution = self.catalog.resolve(query)
+        if resolution.entry is None or resolution.ambiguous:
+            return None, 'A unique installed application must be selected.'
+        entry = resolution.entry
+        matches = []
+        for handle, title in visible_windows():
+            if expected_handle is not None and handle != expected_handle:
+                continue
+            if _normalise(entry.name) not in _normalise(title):
+                continue
+            if self._matching_process(entry, handle):
+                matches.append((handle, title))
+        if len(matches) != 1:
+            return None, 'No unique process-matched window was found; no window was controlled.'
+        return matches[0], ''
+
+    def _matching_process(self, entry, handle):
+        allowed = self._expected_images(entry)
+        pid = window_process_id(handle)
+        image = process_image(pid) if pid else None
+        if image and Path(image).name.casefold() in allowed:
+            return pid
+        if image and Path(image).name.casefold() == 'applicationframehost.exe':
+            for child_pid in child_process_ids(handle):
+                child_image = process_image(child_pid)
+                if child_image and Path(child_image).name.casefold() in allowed:
+                    return child_pid
+        return 0
+
+    def list_windows(self, arguments, context):
+        context.cancellation.raise_if_cancelled()
+        handles = tuple(handle for handle, _title in visible_windows())
+        return successful_result(context.metadata['call_id'], context.metadata['tool_name'],
+                                 f'Observed {len(handles)} visible windows.',
+                                 (Evidence('window_inventory', 'Visible handles inspected; titles are not retained', {'handles': handles}),),
+                                 dry_run=context.dry_run)
+
+    def verify_windows(self, arguments, context, result):
+        context.cancellation.raise_if_cancelled()
+        before = set(result.evidence[0].data['handles'])
+        after = {handle for handle, _ in visible_windows()}
+        matches = before.issubset(after)
+        return VerificationResult(EvidenceGrade.CONFIRMED if matches else EvidenceGrade.PARTIAL,
+                                  'The reported window handles were independently reobserved.', 'win32.visible_windows',
+                                  (Evidence('window_inventory_observed', 'Window handles re-enumerated', {'stable': matches}, source='win32.visible_windows'),))
+
+    def focus_app(self, arguments, context):
+        if context.dry_run:
+            return successful_result(context.metadata['call_id'], context.metadata['tool_name'], 'Would focus a uniquely identified application window.',
+                                     (Evidence('dry_run', 'No window was focused'),), dry_run=True)
+        selected, error = self._one_window(arguments['app_name'], arguments.get('window_handle'))
+        if selected is None:
+            return _tool_failure(context, 'ambiguous_or_unverified_window', error)
+        context.cancellation.raise_if_cancelled()
+        accepted = focus_window(selected[0])
+        if not accepted:
+            return _tool_failure(context, 'focus_refused', 'Windows refused the foreground request; no bypass was attempted.')
+        return successful_result(context.metadata['call_id'], context.metadata['tool_name'], 'Foreground request dispatched.',
+                                 (Evidence('focus_dispatched', 'SetForegroundWindow accepted', {'handle': selected[0]}),))
+
+    def verify_focus(self, arguments, context, result):
+        context.cancellation.raise_if_cancelled()
+        handle = result.evidence[0].data['handle']
+        selected, _ = self._one_window(arguments['app_name'], arguments.get('window_handle'))
+        matches = selected is not None and selected[0] == handle and foreground_window() == handle
+        return VerificationResult(EvidenceGrade.CONFIRMED if matches else EvidenceGrade.NOT_OBSERVED,
+                                  'The selected application window is foreground.', 'win32.foreground_window',
+                                  (Evidence('foreground_observed', 'Foreground handle read back', {'matches': matches}, source='win32.foreground_window'),))
+
+    def verify_closed(self, arguments, context, result):
+        context.cancellation.raise_if_cancelled()
+        handles = set(result.evidence[0].data['handles'])
+        absent = not handles.intersection(handle for handle, _ in visible_windows())
+        return VerificationResult(EvidenceGrade.CONFIRMED if absent else EvidenceGrade.NOT_OBSERVED,
+                                  'The targeted window is absent after a graceful close request.', 'win32.visible_windows',
+                                  (Evidence('close_observed', 'Target handle inspected after WM_CLOSE', {'absent': absent}, source='win32.visible_windows'),))
 
     def close_app(self, arguments: dict[str, Any], context: ToolContext) -> ToolResult:
         query = arguments["app_name"].strip()
@@ -363,19 +579,13 @@ class WindowsAppTools:
                 (Evidence("dry_run", "No window was closed", {"resolved_app": resolved_name}),),
                 dry_run=True,
             )
-        matches = [(handle, title) for handle, title in visible_windows() if normalized in _normalise(title)]
-        if not matches:
-            return _tool_failure(context, "not_open", f"No visible {resolved_name} window was found.")
-        if os.name != "nt":
-            return _tool_failure(context, "unsupported_platform", "Windows application control is only available on Windows.")
-        failed_posts: list[str] = []
-        for handle, title in matches:
-            context.cancellation.raise_if_cancelled()
-            if not ctypes.windll.user32.PostMessageW(handle, 0x0010, 0, 0):
-                failed_posts.append(title)
-        if failed_posts:
-            return _tool_failure(context, "close_request_failed", "Windows rejected one or more graceful close requests.")
-        handles = {handle for handle, _ in matches}
+        selected, error = self._one_window(query, arguments.get('window_handle'))
+        if selected is None:
+            return _tool_failure(context, "ambiguous_or_unverified_window", error)
+        context.cancellation.raise_if_cancelled()
+        if not request_window_close(selected[0]):
+            return _tool_failure(context, "close_request_failed", "Windows rejected the graceful close request.")
+        handles = {selected[0]}
         deadline = time.monotonic() + 8
         remaining = handles
         while time.monotonic() < deadline:
@@ -384,11 +594,11 @@ class WindowsAppTools:
             if not remaining:
                 break
             time.sleep(0.2)
-        if remaining:
-            return _tool_failure(context, "unverified_close", "The close request was sent, but one or more windows remain visible.")
         return successful_result(
-            context.metadata["call_id"], context.metadata["tool_name"], f"Closed {resolved_name}.",
-            (Evidence("window_disappeared", "All targeted windows disappeared", {"count": len(matches)}),),
+            context.metadata["call_id"], context.metadata["tool_name"],
+            ("Close was dispatched; the window remains. A save dialog or owner decision may be pending. No process was terminated."
+             if remaining else f"The targeted {resolved_name} window disappeared after graceful close."),
+            (Evidence("close_dispatched", "WM_CLOSE sent to the uniquely process-matched target", {"handles": tuple(handles)}),),
         )
 
 

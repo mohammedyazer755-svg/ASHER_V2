@@ -22,6 +22,7 @@ from asher.tools.registry import ToolRegistry
 from asher.tools.system import SystemTools
 from asher.tools.whatsapp import WhatsAppTools
 from asher.tools.windows import AppCatalog, WindowsAppTools
+from asher.tools.uia import UIATools, load_profiles
 
 
 def build_registry(config: AsherConfig, database: Database | None = None, *, contact_resolver=None) -> ToolRegistry:
@@ -50,9 +51,21 @@ def build_registry(config: AsherConfig, database: Database | None = None, *, con
         Path(str(config.runtime.database) + "-shm"),
         config.runtime.audit_log,
     ]
+    profile_path = os.getenv('ASHER_UIA_PROFILES', '').strip()
+    resolved_profile = None
+    configuration_error = False
+    try:
+        resolved_profile = Path(profile_path).resolve() if profile_path else None
+        uia_profiles = load_profiles(profile_path)
+    except (OSError, ValueError, TypeError):
+        uia_profiles, configuration_error = (), True
+    if resolved_profile is not None:
+        protected_runtime.append(resolved_profile)
+    for definition in UIATools(uia_profiles, configuration_error=configuration_error).definitions():
+        registry.register(definition)
     for definition in FileTools(roots, protected_paths=protected_runtime).definitions():
         registry.register(definition)
-    for definition in ComputerTools().definitions():
+    for definition in ComputerTools(roots).definitions():
         registry.register(definition)
 
     memory_store = MemoryStore(database)

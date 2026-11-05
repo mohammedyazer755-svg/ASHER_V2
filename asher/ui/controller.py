@@ -81,6 +81,8 @@ class ConversationTurn:
     error_code: str = ""
     error_target: str = ""
     memory_refs: tuple[dict[str, Any], ...] = ()
+    outcome: str = ""
+    verification_grade: str = ""
 
 
 @dataclass(frozen=True, slots=True)

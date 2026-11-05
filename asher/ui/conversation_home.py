@@ -40,8 +40,11 @@ def tool_outcome_label(turn):
     status = str(getattr(turn, 'status', 'unknown'))
     evidence = getattr(turn, 'evidence', ())
     dry = getattr(turn, 'dry_run', False) or any(item.get('kind') == 'dry_run' for item in evidence)
-    verified = getattr(turn, 'tool_success', None) is not False and status in {'verified', 'success', 'completed', 'ok'} and bool(evidence) and not dry
-    prefix = 'Dry run' if dry else '\u2714' if verified else 'Failed' if getattr(turn, 'tool_success', None) is False and status == 'verified' else status.replace('_', ' ').capitalize()
+    outcome = getattr(turn, 'outcome', '')
+    verified = outcome == 'verified' and getattr(turn, 'tool_success', None) is not False and not dry
+    prefix = ('Dry run' if dry else '\u2714 Verified' if verified else
+              'Failed' if getattr(turn, 'tool_success', None) is False and status == 'verified' else
+              (outcome or ('dispatched_unverified' if status in {'verified', 'success', 'completed', 'ok'} else status)).replace('_', ' ').capitalize())
     pid = next((item.get('process_id') for item in evidence if item.get('process_id')), None)
     return f"{prefix} {turn.message}" + (f" [PID {pid}]" if pid and verified else '')
 

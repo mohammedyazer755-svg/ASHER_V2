@@ -9,7 +9,7 @@ from datetime import datetime
 from enum import Enum
 from typing import Any
 
-from asher.types import utc_now
+from asher.types import ActionOutcome, utc_now
 from .requests import current_request, current_request_id
 
 
@@ -37,6 +37,8 @@ class AssistantState(str, Enum):
     OFFLINE = "offline"
     STOPPED = "stopped"
     LOCKED = "locked"
+    DISPATCHED_UNVERIFIED = "dispatched_unverified"
+    PAUSED = "paused"
 
     # Backward-compatible legacy states used by the isolated UI test/fallback
     # controller. The real CompanionController now emits the precise states
@@ -44,6 +46,19 @@ class AssistantState(str, Enum):
     UNDERSTANDING = "understanding"
     ACTING = "acting"
     COMPLETE = "complete"
+
+
+def state_for_outcome(outcome: ActionOutcome | None) -> AssistantState:
+    """Presentation mapping; action truth comes from the execution outcome."""
+    return {
+        ActionOutcome.VERIFIED: AssistantState.SUCCESS,
+        ActionOutcome.DRY_RUN: AssistantState.SUCCESS,
+        ActionOutcome.DISPATCHED_UNVERIFIED: AssistantState.DISPATCHED_UNVERIFIED,
+        ActionOutcome.WAITING_OWNER: AssistantState.AWAITING_CONFIRMATION,
+        ActionOutcome.PAUSED: AssistantState.PAUSED,
+        ActionOutcome.CANCELLED: AssistantState.STOPPED,
+        ActionOutcome.FAILED: AssistantState.ERROR,
+    }.get(outcome, AssistantState.SUCCESS)
 
 
 @dataclass(frozen=True)

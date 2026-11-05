@@ -21,6 +21,7 @@ pyperclip==1.11.0
 pywinauto==0.6.9
 comtypes==1.4.16
 winrt-Windows.Security.Credentials.UI==3.2.1
+winrt-Windows.Foundation==3.2.1
 pyttsx3==2.99
 SpeechRecognition==3.17.0
 

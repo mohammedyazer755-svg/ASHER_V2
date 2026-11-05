@@ -6,6 +6,7 @@ not measurements of recognition accuracy or live hardware performance.
 from __future__ import annotations
 
 from dataclasses import replace
+from itertools import count
 import io
 import json
 import os
@@ -71,11 +72,12 @@ class FlagshipWorkflowTests(unittest.TestCase):
     def test_app_launch_observation_reaches_tool_card_with_pid(self):
         from asher.ui.conversation_home import tool_outcome_label
         process = Mock(pid=14208); process.poll.return_value = None
-        with patch('asher.tools.windows.subprocess.Popen', return_value=process) as launch, patch('asher.tools.windows.visible_windows', side_effect=[[], [(27, 'Calculator')]]):
+        with patch('asher.tools.windows.subprocess.Popen', return_value=process) as launch, patch('asher.tools.windows.visible_windows', side_effect=[[], [(27, 'Calculator')], [(27, 'Calculator')]]), patch('asher.tools.windows.window_process_id', return_value=14208), patch('asher.tools.windows.process_image', return_value='calc.exe'):
             reply = self.submit('Hey Asher, open calculator')
         launch.assert_called_once_with(['calc.exe'], shell=False)
         turn = self.outcome('app.open')
         self.assertTrue(turn.tool_success)
+        self.assertEqual(turn.outcome, 'verified')
         self.assertIn('PID 14208', tool_outcome_label(turn))
         self.assertEqual(turn.request_id, reply.request_id)
         self.assert_audited(reply.request_id)
@@ -83,9 +85,9 @@ class FlagshipWorkflowTests(unittest.TestCase):
     def test_launch_without_observed_window_never_claims_success(self):
         process = Mock(pid=14208); process.poll.return_value = 0
         # Deterministically expire the verification loop without an eight-second wait.
-        with patch('asher.tools.windows.subprocess.Popen', return_value=process), patch('asher.tools.windows.visible_windows', return_value=[]), patch('asher.tools.windows.time', SimpleNamespace(monotonic=Mock(side_effect=[0., 10.]), sleep=Mock(), time=lambda: 0.)):
+        with patch('asher.tools.windows.subprocess.Popen', return_value=process), patch('asher.tools.windows.visible_windows', return_value=[]), patch('asher.tools.windows.time', SimpleNamespace(monotonic=Mock(side_effect=count(0., 10.)), sleep=Mock(), time=lambda: 0.)):
             self.submit('Hey Asher, open calculator')
-        self.assertFalse(self.outcome('app.open').tool_success)
+        self.assertEqual(self.outcome('app.open').outcome, 'dispatched_unverified')
         self.assertIn('no matching window', self.outcome('app.open').message)
 
     def test_volume_system_execution_reads_before_and_after_core_audio(self):
@@ -106,6 +108,7 @@ class FlagshipWorkflowTests(unittest.TestCase):
                 reply = self.submit(command)
                 result = self.outcome(name)
                 self.assertTrue(result.tool_success)
+                self.assertEqual(result.outcome, 'verified')
                 self.assertEqual(result.message, expected)
                 self.assertTrue(any(item['kind'] == 'core_audio_endpoint' for item in result.evidence))
                 self.assert_audited(reply.request_id)
@@ -120,6 +123,7 @@ class FlagshipWorkflowTests(unittest.TestCase):
         self.assertEqual(urlparse(url).hostname, 'www.google.com')
         self.assertEqual(parse_qs(urlparse(url).query)['q'], ['binary search in python'])
         self.assertTrue(self.outcome('browser.search').tool_success)
+        self.assertEqual(self.outcome('browser.search').outcome, 'dispatched_unverified')
         self.assert_audited(reply.request_id)
 
     def test_reasoning_runs_provider_validation_and_escaped_code_formatting(self):

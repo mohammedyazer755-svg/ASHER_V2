@@ -35,6 +35,24 @@ class AuthMethod(str, Enum):
     DEVICE_CREDENTIAL = "device_credential"
 
 
+class ActionOutcome(str, Enum):
+    VERIFIED = "verified"
+    DISPATCHED_UNVERIFIED = "dispatched_unverified"
+    WAITING_OWNER = "waiting_owner"
+    PAUSED = "paused"
+    CANCELLED = "cancelled"
+    FAILED = "failed"
+    DRY_RUN = "dry_run"
+
+
+class EvidenceGrade(str, Enum):
+    CONFIRMED = "confirmed"
+    PARTIAL = "partial"
+    NOT_OBSERVED = "not_observed"
+    CONTRADICTED = "contradicted"
+    INACCESSIBLE = "inaccessible"
+
+
 @dataclass(frozen=True)
 class Actor:
     user_id: str
@@ -83,6 +101,27 @@ class Evidence:
     summary: str
     data: dict[str, Any] = field(default_factory=dict)
     observed_at: datetime = field(default_factory=utc_now)
+    source: str = ""
+    evidence_id: str = field(default_factory=lambda: uuid4().hex)
+
+
+@dataclass(frozen=True)
+class VerificationResult:
+    grade: EvidenceGrade = EvidenceGrade.NOT_OBSERVED
+    expected_postcondition: str = ""
+    method: str = ""
+    evidence: tuple[Evidence, ...] = ()
+    summary: str = "No independent postcondition observation is available."
+    request_id: str = ""
+    step_id: str = ""
+    call_id: str = ""
+
+    def __post_init__(self) -> None:
+        if self.grade is EvidenceGrade.CONFIRMED and not (
+            self.expected_postcondition.strip() and self.method.strip()
+            and self.evidence and all(item.source.strip() for item in self.evidence)
+        ):
+            raise ValueError("Confirmed verification requires a postcondition, method and sourced evidence")
 
 
 @dataclass(frozen=True)
@@ -99,6 +138,25 @@ class ToolResult:
     started_at: datetime = field(default_factory=utc_now)
     completed_at: datetime = field(default_factory=utc_now)
     request_id: str = ""
+    verification: VerificationResult | None = None
+    step_id: str = ""
+    attempt: int = 1
+
+    @property
+    def outcome(self) -> ActionOutcome:
+        if self.status == "cancelled" or self.error_code == "cancelled":
+            return ActionOutcome.CANCELLED
+        if self.status in {"awaiting_confirmation", "awaiting_strong_auth"}:
+            return ActionOutcome.WAITING_OWNER
+        if self.status == "paused":
+            return ActionOutcome.PAUSED
+        if not self.success:
+            return ActionOutcome.FAILED
+        if self.dry_run:
+            return ActionOutcome.DRY_RUN
+        if self.verification and self.verification.grade is EvidenceGrade.CONFIRMED:
+            return ActionOutcome.VERIFIED
+        return ActionOutcome.DISPATCHED_UNVERIFIED
 
     def to_dict(self) -> dict[str, Any]:
         value = asdict(self)
@@ -106,6 +164,10 @@ class ToolResult:
             value[key] = value[key].isoformat()
         for item in value["evidence"]:
             item["observed_at"] = item["observed_at"].isoformat()
+        if value["verification"] is not None:
+            for item in value["verification"]["evidence"]:
+                item["observed_at"] = item["observed_at"].isoformat()
+        value["outcome"] = self.outcome.value
         return value
 
 
@@ -115,6 +177,8 @@ class PlanStep:
     description: str
     depends_on: tuple[str, ...] = ()
     step_id: str = field(default_factory=lambda: uuid4().hex)
+    expected_postcondition: str = ""
+    verification_method: str = ""
 
 
 @dataclass(frozen=True)
@@ -126,3 +190,18 @@ class ExecutionPlan:
     request_id: str = ""
     source: str = "explicit text"
     source_confidence: float = 1.0
+
+
+@dataclass(frozen=True)
+class TaskRequest:
+    """Execution snapshot bound by the controller; this grants no permissions."""
+
+    request_id: str
+    principal: Actor
+    session_id: str
+    goal: str
+    source: str
+    scope: tuple[str, ...]
+    cancellation_id: str
+    dry_run: bool
+    created_at: datetime = field(default_factory=utc_now)

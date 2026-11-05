@@ -20,6 +20,7 @@ class PipelineStatus(str, Enum):
     NO_SPEECH = "no_speech"
     LOW_CONFIDENCE = "low_confidence"
     CLARIFICATION_REQUIRED = "clarification_required"
+    PARTIAL = "partial"
 
 
 @dataclass(frozen=True)
@@ -33,7 +34,7 @@ class VoicePipelineResult:
 
     @property
     def may_execute(self) -> bool:
-        return self.status == PipelineStatus.ACCEPTED and bool(self.executable_command)
+        return self.transcript.is_final and self.status == PipelineStatus.ACCEPTED and bool(self.executable_command)
 
 
 class VoiceAccuracyPipeline:
@@ -68,13 +69,15 @@ class VoiceAccuracyPipeline:
         *,
         allow_remote_fallback: bool,
         cancellation: Any | None,
+        on_partial: Any | None = None,
     ) -> tuple[TranscriptResult, bool]:
         vocabulary = self.vocabulary.prompt_terms()
-        result = self.transcriber.transcribe(
-            audio,
-            vocabulary=vocabulary,
-            cancellation=cancellation,
-        )
+        options = {"vocabulary": vocabulary, "cancellation": cancellation}
+        if on_partial is not None and getattr(self.transcriber, "supports_partial", False):
+            options["on_partial"] = on_partial
+        result = self.transcriber.transcribe(audio, **options)
+        if not result.is_final:
+            return result, False
         if (
             allow_remote_fallback
             and self.fallback_transcriber is not None
@@ -107,12 +110,18 @@ class VoiceAccuracyPipeline:
         allow_remote_fallback: bool = False,
         security_sensitive: bool = False,
         cancellation: Any | None = None,
+        on_partial: Any | None = None,
     ) -> VoicePipelineResult:
         transcript, used_fallback = self._transcribe(
             audio,
             allow_remote_fallback=(allow_remote_fallback and not security_sensitive),
             cancellation=cancellation,
+            on_partial=on_partial,
         )
+        if cancellation is not None:
+            cancellation.raise_if_cancelled()
+        if not transcript.is_final:
+            return VoicePipelineResult(PipelineStatus.PARTIAL, transcript)
         if (
             not transcript.normalized_text.strip()
             or transcript.no_speech_probability >= self.no_speech_threshold
