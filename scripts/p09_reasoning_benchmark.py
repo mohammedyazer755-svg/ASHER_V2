@@ -15,6 +15,7 @@ import sys
 import tempfile
 import threading
 import time
+import wave
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from asher.agent.controller import CompanionController
@@ -25,6 +26,22 @@ from benchmark_flagship import local_json, synthetic_audio
 PROMPT = 'Explain why binary search is faster than linear search in two concise sentences.'
 
 
+def public_pcm(path):
+    """Use the existing ASR array interface, independent of file-decoder plugins."""
+    import numpy as np
+    with wave.open(str(path), 'rb') as source:
+        if source.getsampwidth() != 2:
+            raise ValueError('Benchmark requires PCM16 WAV')
+        rate, channels = source.getframerate(), source.getnchannels()
+        samples = np.frombuffer(source.readframes(source.getnframes()), dtype='<i2').astype(np.float32) / 32768
+    if channels > 1:
+        samples = samples.reshape(-1, channels).mean(axis=1)
+    if rate != 16000:
+        positions = np.arange(round(len(samples) * 16000 / rate)) * rate / 16000
+        samples = np.interp(positions, np.arange(len(samples)), samples).astype(np.float32)
+    return samples
+
+
 def summary(values):
     if not values:
         return None
@@ -32,6 +49,14 @@ def summary(values):
     return {'samples': values, 'p50': round(statistics.median(values), 3),
             'p95': round(ordered[max(0, math.ceil(.95 * len(ordered)) - 1)], 3),
             'p95_method': 'nearest rank; small sample, not a reliability guarantee'}
+
+
+def result_code(report, speech_requested):
+    if not all(entry.get('status') == 'measured' for entry in report['models']):
+        return 1
+    if speech_requested and not all(entry.get('speech_contention', {}).get('status') == 'measured' for entry in report['models']):
+        return 2
+    return 0
 
 
 def resources():
@@ -118,7 +143,10 @@ def run_model(model, registry, repetitions, audio, speech, timeout):
             started = time.perf_counter()
             transcriber.load()
             load_ms = round((time.perf_counter() - started) * 1000, 3)
-            baseline = transcriber.transcribe(str(audio))
+            pcm = public_pcm(audio)
+            baseline = transcriber.transcribe(pcm)
+            if not baseline.normalized_text.strip():
+                raise RuntimeError('Synthetic speech produced no transcript')
             times, errors = [], []
             stop = threading.Event()
             entered = threading.Event()
@@ -129,7 +157,9 @@ def run_model(model, registry, repetitions, audio, speech, timeout):
                             break
                         entered.set()
                         started = time.perf_counter()
-                        transcriber.transcribe(str(audio))
+                        result = transcriber.transcribe(pcm)
+                        if not result.normalized_text.strip():
+                            raise RuntimeError('Synthetic speech produced no transcript')
                         times.append(round((time.perf_counter() - started) * 1000, 3))
                 except Exception as error:
                     errors.append(type(error).__name__)
@@ -145,7 +175,8 @@ def run_model(model, registry, repetitions, audio, speech, timeout):
                 raise RuntimeError('Speech worker did not stop within budget')
             report['speech_contention'] = {'status': 'measured' if times and not errors else 'partial',
                 'speech_model': 'distil-large-v3', 'device': transcriber.active_device,
-                'speech_model_load_ms': load_ms, 'speech_warm_baseline_ms': baseline.latency_ms,
+                'input': 'Public WAV decoded by stdlib wave, linear-resampled to mono float32 PCM at 16 kHz',
+                'speech_model_load_ms': load_ms, 'speech_first_decode_ms': baseline.latency_ms,
                 'simultaneous_ollama': contention, 'speech_decode_ms': summary(times), 'errors': errors,
                 'scope': 'Synthetic cached ASR overlapping reasoning; no microphone/wake/WER or live TTS playback trial'}
         except Exception as error:
@@ -198,7 +229,7 @@ def main():
             args.output.parent.mkdir(parents=True, exist_ok=True)
             args.output.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
     print('Report: ' + str(args.output), flush=True)
-    return 0 if all(entry['status'] == 'measured' for entry in report['models']) else 1
+    return result_code(report, args.speech)
 
 
 if __name__ == '__main__':
