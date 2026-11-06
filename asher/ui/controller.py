@@ -64,6 +64,8 @@ class DesktopStatus:
     busy: bool = False
     cloud_provider_configured: bool = False
     privacy_description: str = "Local processing; no cloud provider is configured."
+    reasoning_mode: str = 'offline_only'
+    last_reasoning_route: Any = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,6 +85,7 @@ class ConversationTurn:
     memory_refs: tuple[dict[str, Any], ...] = ()
     outcome: str = ""
     verification_grade: str = ""
+    reasoning_route: Any = None
 
 
 @dataclass(frozen=True, slots=True)

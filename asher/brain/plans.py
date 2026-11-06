@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import re
+import copy
 from typing import Any
 
 from asher.tools.registry import SchemaValidationError, ToolRegistry, validate_arguments
@@ -18,18 +19,23 @@ class ProposedPlan:
     response: str = ""
     provider: str = "deterministic"
     offline: bool = True
+    route: Any = None
 
 
 class PlanValidationError(ValueError):
     pass
 
 
-def validate_plan_payload(payload: dict[str, Any], registry: ToolRegistry, *, provider: str, offline: bool) -> ProposedPlan:
+def validate_plan_payload(payload: dict[str, Any], registry: ToolRegistry, *, provider: str, offline: bool, allowed_tools=None) -> ProposedPlan:
     if not isinstance(payload, dict):
         raise PlanValidationError("Plan must be an object")
-    goal = redact_text(str(payload.get("goal", "")).strip())
-    response = redact_text(str(payload.get("response", "")).strip())
-    raw_steps = payload.get("steps", [])
+    if set(payload) != {'goal', 'response', 'steps'} or not isinstance(payload['goal'], str) or not isinstance(payload['response'], str):
+        raise PlanValidationError('Plan fields must match the strict schema')
+    if len(payload['goal']) > 8000 or len(payload['response']) > 32768:
+        raise PlanValidationError('Plan text budget exceeded')
+    goal = redact_text(payload['goal'].strip())
+    response = redact_text(payload['response'].strip())
+    raw_steps = payload['steps']
     if not isinstance(raw_steps, list) or len(raw_steps) > 8:
         raise PlanValidationError("A plan must contain between zero and eight steps")
     steps: list[PlanStep] = []
@@ -37,7 +43,9 @@ def validate_plan_payload(payload: dict[str, Any], registry: ToolRegistry, *, pr
     for index, raw in enumerate(raw_steps):
         if not isinstance(raw, dict):
             raise PlanValidationError(f"Step {index + 1} is not an object")
-        name = raw.get("tool") or raw.get("name")
+        if set(raw) != {'id', 'tool', 'arguments', 'description', 'depends_on'} or not isinstance(raw['description'], str):
+            raise PlanValidationError('Step fields must match the strict schema')
+        name = raw.get("tool")
         arguments = raw.get("arguments", {})
         if not isinstance(name, str) or not name.strip():
             raise PlanValidationError(f"Step {index + 1} has no tool")
@@ -51,6 +59,8 @@ def validate_plan_payload(payload: dict[str, Any], registry: ToolRegistry, *, pr
         definition = registry.get(name.strip())
         if definition is None:
             raise PlanValidationError(f"Unknown tool: {name}")
+        if allowed_tools is not None and name.strip() not in allowed_tools:
+            raise PlanValidationError('Provider proposed an unauthorized tool')
         try:
             validate_arguments(definition.input_schema, arguments)
         except SchemaValidationError as error:
@@ -106,3 +116,43 @@ PLAN_JSON_SCHEMA = {
     },
     "required": ["goal", "response", "steps"],
 }
+
+
+def schema_for_tools(tool_schemas):
+    """Close argument objects per session tool instead of a free-form object.
+
+    Optional arguments remain optional in local validation. The structured-output
+    contract supports the subset with all object fields required; other tools
+    stay available via deterministic handlers and their normal policy path.
+    """
+    schema = copy.deepcopy(PLAN_JSON_SCHEMA)
+    template = schema['properties']['steps']['items']
+    variants = []
+    selected = []
+    def closed(value):
+        if not isinstance(value, dict):
+            return False
+        if value.get('type') == 'object':
+            props = value.get('properties', {})
+            if set(value.get('required', [])) != set(props) or value.get('additionalProperties') is not False:
+                return False
+            return all(closed(child) for child in props.values())
+        if value.get('type') == 'array':
+            return closed(value.get('items', {}))
+        return value.get('type') in {'string', 'number', 'integer', 'boolean'}
+    for tool in tool_schemas:
+        parameters = tool.get('parameters', {})
+        if not closed(parameters):
+            continue
+        variant = copy.deepcopy(template)
+        variant['properties']['tool'] = {'type': 'string', 'enum': [tool['name']]}
+        variant['properties']['arguments'] = copy.deepcopy(parameters)
+        variants.append(variant)
+        selected.append(tool)
+    if variants:
+        schema['properties']['steps']['items'] = {'anyOf': variants}
+    else:
+        # All-conversation contract: empty plan only, still a closed item shape.
+        template['properties']['arguments'] = {'type': 'object', 'properties': {}, 'required': [], 'additionalProperties': False}
+        schema['properties']['steps']['maxItems'] = 0
+    return schema, selected

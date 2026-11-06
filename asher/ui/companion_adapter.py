@@ -15,6 +15,7 @@ import math
 import os
 import threading
 from dataclasses import replace
+from asher.brain.routing import ReasoningPolicy, ReasoningMode
 from contextvars import copy_context
 from asher.core.cancellation import CancelledError
 from asher.core.requests import RequestManager, traced_request, current_request_id, current_request, check_request
@@ -99,8 +100,8 @@ class CompanionDesktopController:
             voice_profile=self._tts.selected_profile_name,
             speech_speed=self._tts.selected_profile.speed,
             speech_style=self._tts.selected_profile.style,
-            offline_only=not companion.config.openai_enabled,
-            api_enabled=companion.config.openai_enabled,
+            offline_only=companion.planner.policy.mode is ReasoningMode.OFFLINE_ONLY,
+            api_enabled=companion.config.openai_enabled and companion.planner.policy.cloud_approved,
             microphone_index=(
                 companion.config.microphone_index
                 if isinstance(companion.config.microphone_index, int)
@@ -178,6 +179,8 @@ class CompanionDesktopController:
                 microphone_level=microphone_level,
                 cloud_provider_configured=bool(self.companion.config.openai_enabled or not self.companion.config.ollama_local or getattr(self._tts.selected_profile, "provider", "sapi") == "openai" or getattr(runtime, "cloud_transcriber", None) is not None),
                 privacy_description="Provider configuration is shown even when cloud use is disabled. Local memories stay on this device; external search or communication tools can use the network after policy checks.",
+                reasoning_mode=self.companion.planner.policy.mode.value,
+                last_reasoning_route=self.companion.planner.last_route,
                 busy=self._requests.busy or self.companion._requests.busy,
                 request_id=self.companion._requests.latest.request_id if self.companion._requests.latest else "",
                 playback_level=self._tts.playback.level if hasattr(self._tts, "playback") else 0.0,
@@ -564,7 +567,7 @@ class CompanionDesktopController:
                 error_code = "ollama_unavailable"
             response = ConversationTurn("Asher", redact_text(reply.text), request_id=current_request_id(),
                                         error_code=error_code, memory_refs=reply.memory_refs,
-                                        outcome=reply.outcome.value if reply.outcome else "")
+                                        outcome=reply.outcome.value if reply.outcome else "", reasoning_route=reply.route)
             with self._requests.guard(), self._lock:
                 self._append_tool_outcomes(reply)
                 self._conversation.append(response)
@@ -1328,9 +1331,13 @@ class CompanionDesktopController:
             # This is a global privacy control, not just a speech preference:
             # an offline-only/API-disabled UI must not route unsupported text
             # requests to the remote planner either.
-            self.companion.planner.online_enabled = bool(
-                updated.api_enabled and not updated.offline_only
-            )
+            if 'offline_only' in changes or 'api_enabled' in changes:
+                self.companion.planner.online_enabled = bool(
+                    updated.api_enabled and not updated.offline_only
+                )
+                self.companion.planner.policy = replace(self.companion.planner.policy,
+                    mode=ReasoningMode.LOCAL_FIRST if self.companion.planner.online_enabled else ReasoningMode.OFFLINE_ONLY,
+                    cloud_approved=self.companion.planner.online_enabled)
             if 'low_resource_mode' in changes:
                 with self.companion.database.connect() as connection:
                     connection.execute("INSERT INTO app_settings(setting_key,setting_value,updated_at) VALUES(?,?,?) ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value,updated_at=excluded.updated_at",
@@ -1372,6 +1379,11 @@ class CompanionDesktopController:
         checks["Voice execution gate"] = "Finalized utterances only; provisional previews never execute"
         checks["Speech interruption"] = "Push-to-talk/Stop; TTS audio and echo tail are suppressed"
         checks["Last planner error"] = getattr(self.companion.planner, "last_error", "") or "None recorded"
+        checks['Reasoning privacy mode'] = self.companion.planner.policy.mode.value
+        from asher.ui.privacy import route_label
+        checks['Last reasoning route'] = route_label(self.companion.planner.last_route) or 'No reasoning turn observed'
+        for provider in self.companion.planner.capabilities(probe_local=True):
+            checks['Reasoning provider: ' + provider['provider']] = provider['model'] + ' · ' + provider['status']
         runtime = self._voice_runtime
         if runtime is not None:
             checks["Wake mode"] = "Streaming WakeNet" if getattr(runtime, "_streaming_wake", None) else "Transcript / registry-bound fallback"

@@ -133,7 +133,7 @@ class FlagshipWorkflowTests(unittest.TestCase):
         answer = 'Binary search halves the search space.\n```python\ndef halve(items):\n    return items[:len(items) // 2]\n```\n<script>literal example</script>'
         plan = {'goal': 'Explain binary search', 'steps': [], 'response': answer}
         transport = io.BytesIO((json.dumps({'message': {'content': json.dumps(plan)}, 'done': True}) + '\n').encode())
-        with patch('asher.brain.providers.urllib.request.urlopen', return_value=transport) as request:
+        with patch('asher.brain.providers._urlopen', return_value=transport) as request, patch.object(OllamaProvider, '_verify_local_model'):
             reply = self.submit('Hey Asher, explain why binary search is faster and show Python code')
         body = json.loads(request.call_args.args[0].data)
         self.assertEqual(body['model'], 'qwen3.5:9b')

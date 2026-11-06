@@ -90,7 +90,8 @@
    if(!user){const name=document.createElement('div');name.className='assistant-name';name.textContent=turn.sender;content.append(name);}
    const body=document.createElement('div');body.className='message-body';body.innerHTML=turn.kind==='tool' ? escapeHtml(turn.outcome) : renderMarkdown(turn.message);content.append(body);
    if(turn.kind==='tool'){article.classList.add('tool-outcome');const tool=document.createElement('small');tool.textContent=turn.toolName+' \u00b7 '+turn.status;content.prepend(tool);}
-   article.append(content);
+   if(turn.reasoningRoute){const route=document.createElement('small');route.className='reasoning-route';route.textContent=turn.reasoningRoute;content.append(route);}
+     article.append(content);
    const extras=document.createElement('div');extras.className='turn-actions';
    (turn.memoryRefs || []).forEach(memory => {
     const reference=document.createElement('div');reference.className='memory-reference';
@@ -141,8 +142,8 @@
   document.body.classList.toggle('mic-active',snapshot.microphone);
   $('state-label').textContent=snapshot.stopped?'Stopped':(['idle','standby','ready'].includes(snapshot.state)?'Ready to help':snapshot.state.replaceAll('_',' ').replace(/^./,c=>c.toUpperCase()));
   $('state-label').title=snapshot.message;
-  $('mode-name').textContent=snapshot.apiConfigured?'API configured':snapshot.offline?'Offline voice mode':'Local first';
-  $('mode-detail').textContent=snapshot.apiConfigured?'Configured API requests are enabled':snapshot.offline?'Speech provider is offline-only':'Voice and memory stay on this device';
+  $('mode-name').textContent=snapshot.reasoningMode==='offline_only'?'Local reasoning only':snapshot.reasoningMode==='cloud_first'?'Cloud first':'Local first';
+  $('mode-detail').textContent=snapshot.reasoningMode==='offline_only'?'Cloud reasoning is blocked; explicit web tools use their own policy':'Configured cloud reasoning is approved; each reply shows the route used';
   setVoiceMode(voiceMode);
   const active = Boolean(snapshot.busy || snapshot.microphone || ['listening','transcribing','thinking','executing','observing','speaking','authenticating','wake_detected'].includes(snapshot.state));
   $('cancel-task').classList.toggle('idle', !active);

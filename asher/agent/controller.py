@@ -12,6 +12,7 @@ from asher.agent.jobs import JobStore, JobBlocked
 from asher.brain.deterministic import ContactResolver, DeterministicPlanner
 from asher.brain.plans import as_execution_plan
 from asher.brain.providers import HybridPlanner, OllamaProvider, OpenAIResponsesProvider
+from asher.brain.routing import ReasoningPolicy, ReasoningRoute, ReasoningMode
 from asher.config import AsherConfig
 from asher.core.cancellation import EmergencyStop, CancellationToken
 from asher.core.requests import RequestManager, RequestContext, request_scope, traced_request, current_request_id, check_request, cancellable_call, traced_continuation
@@ -40,6 +41,7 @@ class CompanionReply:
     confirmation_id: str | None = None
     request_id: str = ""
     memory_refs: tuple[dict[str, Any], ...] = ()
+    route: ReasoningRoute | None = None
 
     @property
     def outcome(self) -> ActionOutcome | None:
@@ -103,6 +105,8 @@ class CompanionController:
                 self.config.ollama_model,
                 offline=self.config.ollama_local,
             ),
+            policy=ReasoningPolicy(mode=self.config.reasoning_mode, cloud_approved=self.config.allow_cloud_reasoning),
+            online_enabled=self.config.allow_cloud_reasoning,
         )
         # Continuation hints are authentication-session scoped. A controller-
         # global "last contact" could otherwise leak a private name from an
@@ -479,7 +483,8 @@ class CompanionController:
         # Long-term values only enter a guaranteed local Ollama prompt. When a
         # cloud planner is enabled, memory is available only through explicit
         # local retrieval tools after normal policy checks.
-        local_only = self.planner.ollama is not None and not (self.planner.openai is not None and self.planner.online_enabled)
+        local_only = (self.planner.ollama is not None and self.planner.ollama.offline
+                      and self.planner.policy.mode is ReasoningMode.OFFLINE_ONLY)
         if local_only and self.memory_store.enabled:
             candidate_memories = self.memory_retriever.retrieve(
                 session.actor, owner_id=session.actor.user_id, query=text,
@@ -542,7 +547,7 @@ class CompanionController:
                 provider=plan.provider,
                 offline=plan.offline,
             )
-            return CompanionReply(response, offline=plan.offline, provider=plan.provider)
+            return CompanionReply(response, offline=plan.offline, provider=plan.provider, route=plan.route)
         if not plan.steps:
             response = plan.response or "I’m not sure how to help with that yet."
             check_request()
@@ -561,7 +566,7 @@ class CompanionController:
                 provider=plan.provider,
                 offline=plan.offline,
             )
-            return CompanionReply(response, offline=plan.offline, provider=plan.provider)
+            return CompanionReply(response, offline=plan.offline, provider=plan.provider, route=plan.route)
         updates = tuple(self.loop.start(as_execution_plan(plan, source=source, source_confidence=source_confidence), session, dry_run=self.config.dry_run))
         self._update_context(updates, session)
         confirmation_id = next((item.confirmation_id for item in updates if item.confirmation_id), None)
@@ -599,7 +604,7 @@ class CompanionController:
         )
         unique_refs = {item["memory_id"]: item for item in referenced_memories}
         return CompanionReply(text_reply, updates, offline=plan.offline, provider=plan.provider,
-                              confirmation_id=confirmation_id, memory_refs=tuple(unique_refs.values()))
+                              confirmation_id=confirmation_id, memory_refs=tuple(unique_refs.values()), route=plan.route)
 
     @staticmethod
     def _memory_reference(record):

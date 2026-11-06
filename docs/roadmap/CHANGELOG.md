@@ -1,5 +1,15 @@
 # Roadmap change log
 
+## P09 — 2026-11-06
+
+- Defaulted reasoning to offline-only; both OpenAI and remote Ollama require
+  explicit cloud consent and follow the selected local/cloud failover order.
+- Bounded/redacted context and provider output, closed tool argument schemas,
+  rejected unauthorized plans, and blocked Ollama redirects/environment proxies.
+- Added per-turn provider/model/timing/usage and truthful mode/diagnostic labels.
+- Measured both installed Qwen models on Windows; cached Whisper contention is
+  blocked by missing weights. See [P09 handoff](handoffs/P09.md) for proof/gates.
+
 ## P08 — 2026-11-06
 
 - Added a version-gated Codex structured-proposal adapter and explicit Antigravity

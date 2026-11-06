@@ -246,7 +246,8 @@ class Phase4QtTests(unittest.TestCase):
                 if isinstance(control, INTERACTIVE) and not isinstance(control, QHeaderView):
                     self.assertTrue(control.accessibleName(), control.objectName())
                     self.assertTrue(control.accessibleDescription(), control.accessibleName())
-            self.assertIn('Local Processing', window.privacy_badge.text())
+            self.assertIn('Local reasoning only', window.privacy_badge.text())
+            self.assertNotIn('100%', window.privacy_badge.text())
             pending = PendingAction('confirm', 'delete_file', r'D:\Private\notes.txt', 'Delete selected file', {},
                                     RiskLevel.SENSITIVE, arguments={'path': r'D:\Private\notes.txt', 'token': 'do-not-publish'})
             controller.stage_confirmation(pending); window._refresh_views()

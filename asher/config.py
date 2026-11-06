@@ -96,6 +96,8 @@ class AsherConfig:
     whisper_device: str = "auto"
     whisper_compute_type: str = "int8_float16"
     microphone_index: int | str | None = None
+    reasoning_mode: str = 'offline_only'
+    allow_cloud_reasoning: bool = False
 
     @property
     def openai_enabled(self) -> bool:
@@ -116,6 +118,9 @@ class AsherConfig:
             raise ValueError("ASHER_WHISPER_DEVICE must be auto, cpu, or cuda")
 
         ollama_url, ollama_local = _ollama_endpoint()
+        from asher.brain.routing import ReasoningPolicy
+        reasoning = ReasoningPolicy(mode=os.getenv('ASHER_REASONING_MODE', 'offline_only').strip(),
+                                    cloud_approved=_boolean('ASHER_ALLOW_CLOUD_REASONING', False))
 
         return cls(
             owner_name=owner_name,
@@ -135,4 +140,6 @@ class AsherConfig:
             whisper_device=device,
             whisper_compute_type=os.getenv("ASHER_WHISPER_COMPUTE_TYPE", "int8_float16").strip(),
             microphone_index=_microphone_index(),
+            reasoning_mode=reasoning.mode.value,
+            allow_cloud_reasoning=reasoning.cloud_approved,
         )

@@ -1,0 +1,322 @@
+{
+  "schema_version": 1,
+  "measured_at_utc": "2026-11-06T12:06:05.610773+00:00",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "python": "3.12.3",
+  "hardware": {
+    "machine_ram_total_mb": 24299.9,
+    "machine_ram_used_mb": 13553.2,
+    "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+    "gpu_total_mb": 8188,
+    "gpu_used_mb": 0,
+    "driver": "610.62"
+  },
+  "prompt": "Explain why binary search is faster than linear search in two concise sentences.",
+  "scope": "Synthetic isolated provider schema/latency and optional ASR contention; no general quality score",
+  "repetitions": 3,
+  "ollama_version": "0.40.14",
+  "models": [
+    {
+      "model": "qwen3.5:9b",
+      "status": "measured",
+      "capabilities": {
+        "provider": "ollama",
+        "model": "qwen3.5:9b",
+        "reachable": true,
+        "model_installed": true,
+        "local_weights": true,
+        "status": "ready"
+      },
+      "context": 8192,
+      "max_generated_tokens": 700,
+      "think": false,
+      "warm": [
+        {
+          "wall_ms": 2433.415,
+          "resource_samples": 6,
+          "whole_machine_peak": {
+            "machine_ram_used_mb": 14606.7,
+            "gpu_used_mb": 6331
+          },
+          "stages_ms": {
+            "provider_ms": 2433.149,
+            "validation_ms": 0.2
+          },
+          "usage": {
+            "prompt_eval_count": 383,
+            "eval_count": 68,
+            "load_duration": 32513600,
+            "prompt_eval_duration": 127145000,
+            "eval_duration": 2051635000
+          },
+          "response_sha256": "fb88ed212ed02b26940f675e0bbee9e358cdc73383b856823b2b1c1f2182f658",
+          "response_chars": 238,
+          "schema_valid": true
+        },
+        {
+          "wall_ms": 2373.786,
+          "resource_samples": 6,
+          "whole_machine_peak": {
+            "machine_ram_used_mb": 14657.3,
+            "gpu_used_mb": 6331
+          },
+          "stages_ms": {
+            "provider_ms": 2373.611,
+            "validation_ms": 0.115
+          },
+          "usage": {
+            "prompt_eval_count": 383,
+            "eval_count": 68,
+            "load_duration": 19472500,
+            "prompt_eval_duration": 116282000,
+            "eval_duration": 2050670000
+          },
+          "response_sha256": "fb88ed212ed02b26940f675e0bbee9e358cdc73383b856823b2b1c1f2182f658",
+          "response_chars": 238,
+          "schema_valid": true
+        },
+        {
+          "wall_ms": 2374.37,
+          "resource_samples": 6,
+          "whole_machine_peak": {
+            "machine_ram_used_mb": 14690.6,
+            "gpu_used_mb": 6331
+          },
+          "stages_ms": {
+            "provider_ms": 2374.123,
+            "validation_ms": 0.183
+          },
+          "usage": {
+            "prompt_eval_count": 383,
+            "eval_count": 68,
+            "load_duration": 22250800,
+            "prompt_eval_duration": 108953000,
+            "eval_duration": 2043178000
+          },
+          "response_sha256": "fb88ed212ed02b26940f675e0bbee9e358cdc73383b856823b2b1c1f2182f658",
+          "response_chars": 238,
+          "schema_valid": true
+        }
+      ],
+      "cold_confirmed_unloaded": true,
+      "cold": {
+        "wall_ms": 13064.321,
+        "resource_samples": 25,
+        "whole_machine_peak": {
+          "machine_ram_used_mb": 14584.6,
+          "gpu_used_mb": 6331
+        },
+        "stages_ms": {
+          "provider_ms": 13064.086,
+          "validation_ms": 0.174
+        },
+        "usage": {
+          "prompt_eval_count": 383,
+          "eval_count": 68,
+          "load_duration": 10286420800,
+          "prompt_eval_duration": 566557000,
+          "eval_duration": 2054576000
+        },
+        "response_sha256": "fb88ed212ed02b26940f675e0bbee9e358cdc73383b856823b2b1c1f2182f658",
+        "response_chars": 238,
+        "schema_valid": true
+      },
+      "warm_wall_ms": {
+        "samples": [
+          2433.415,
+          2373.786,
+          2374.37
+        ],
+        "p50": 2374.37,
+        "p95": 2433.415,
+        "p95_method": "nearest rank; small sample, not a reliability guarantee"
+      },
+      "loaded_model_allocation": [
+        {
+          "name": "qwen3.5:9b",
+          "size": 6386069009,
+          "size_vram": 5597917347,
+          "context_length": 8192
+        }
+      ],
+      "speech_contention": {
+        "status": "unavailable",
+        "error_type": "TranscriptionError",
+        "reason": "Cached speech model/runtime or resource gate; no downloads or engine replacement"
+      }
+    },
+    {
+      "model": "qwen2.5:3b",
+      "status": "measured",
+      "capabilities": {
+        "provider": "ollama",
+        "model": "qwen2.5:3b",
+        "reachable": true,
+        "model_installed": true,
+        "local_weights": true,
+        "status": "ready"
+      },
+      "context": 8192,
+      "max_generated_tokens": 700,
+      "think": false,
+      "warm": [
+        {
+          "wall_ms": 1685.607,
+          "resource_samples": 5,
+          "whole_machine_peak": {
+            "machine_ram_used_mb": 14412.3,
+            "gpu_used_mb": 2409
+          },
+          "stages_ms": {
+            "provider_ms": 1685.226,
+            "validation_ms": 0.278
+          },
+          "usage": {
+            "prompt_eval_count": 370,
+            "eval_count": 66,
+            "load_duration": 30639600,
+            "prompt_eval_duration": 66958000,
+            "eval_duration": 1348647000
+          },
+          "response_sha256": "61f89757014eb6f0435084313a4e242f7c032bbe8caf3ea41f894d6105bf5666",
+          "response_chars": 171,
+          "schema_valid": true
+        },
+        {
+          "wall_ms": 1581.374,
+          "resource_samples": 4,
+          "whole_machine_peak": {
+            "machine_ram_used_mb": 14467.2,
+            "gpu_used_mb": 2409
+          },
+          "stages_ms": {
+            "provider_ms": 1581.026,
+            "validation_ms": 0.225
+          },
+          "usage": {
+            "prompt_eval_count": 370,
+            "eval_count": 66,
+            "load_duration": 19594900,
+            "prompt_eval_duration": 77494000,
+            "eval_duration": 1242332000
+          },
+          "response_sha256": "61f89757014eb6f0435084313a4e242f7c032bbe8caf3ea41f894d6105bf5666",
+          "response_chars": 171,
+          "schema_valid": true
+        },
+        {
+          "wall_ms": 1591.589,
+          "resource_samples": 4,
+          "whole_machine_peak": {
+            "machine_ram_used_mb": 14553.5,
+            "gpu_used_mb": 2409
+          },
+          "stages_ms": {
+            "provider_ms": 1591.301,
+            "validation_ms": 0.208
+          },
+          "usage": {
+            "prompt_eval_count": 370,
+            "eval_count": 66,
+            "load_duration": 22263500,
+            "prompt_eval_duration": 72593000,
+            "eval_duration": 1225578000
+          },
+          "response_sha256": "61f89757014eb6f0435084313a4e242f7c032bbe8caf3ea41f894d6105bf5666",
+          "response_chars": 171,
+          "schema_valid": true
+        }
+      ],
+      "cold_confirmed_unloaded": true,
+      "cold": {
+        "wall_ms": 5030.818,
+        "resource_samples": 10,
+        "whole_machine_peak": {
+          "machine_ram_used_mb": 14515.1,
+          "gpu_used_mb": 2409
+        },
+        "stages_ms": {
+          "provider_ms": 5030.563,
+          "validation_ms": 0.18
+        },
+        "usage": {
+          "prompt_eval_count": 370,
+          "eval_count": 67,
+          "load_duration": 3572565300,
+          "prompt_eval_duration": 189962000,
+          "eval_duration": 1041265000
+        },
+        "response_sha256": "61f89757014eb6f0435084313a4e242f7c032bbe8caf3ea41f894d6105bf5666",
+        "response_chars": 171,
+        "schema_valid": true
+      },
+      "warm_wall_ms": {
+        "samples": [
+          1685.607,
+          1581.374,
+          1591.589
+        ],
+        "p50": 1591.589,
+        "p95": 1685.607,
+        "p95_method": "nearest rank; small sample, not a reliability guarantee"
+      },
+      "loaded_model_allocation": [
+        {
+          "name": "qwen2.5:3b",
+          "size": 2411577999,
+          "size_vram": 2411577999,
+          "context_length": 8192
+        }
+      ],
+      "speech_contention": {
+        "status": "unavailable",
+        "error_type": "TranscriptionError",
+        "reason": "Cached speech model/runtime or resource gate; no downloads or engine replacement"
+      }
+    }
+  ],
+  "deterministic_planning_only": [
+    {
+      "task": "open Calculator",
+      "provider": "deterministic",
+      "ms": 1.557,
+      "tools": [
+        "app.open"
+      ]
+    },
+    {
+      "task": "what time is it",
+      "provider": "deterministic",
+      "ms": 0.042,
+      "tools": [
+        "system.local_time"
+      ]
+    },
+    {
+      "task": "volume up",
+      "provider": "deterministic",
+      "ms": 0.022,
+      "tools": [
+        "system.volume_up"
+      ]
+    },
+    {
+      "task": "search Google for binary search",
+      "provider": "deterministic",
+      "ms": 0.043,
+      "tools": [
+        "browser.search"
+      ]
+    },
+    {
+      "task": "list windows",
+      "provider": "deterministic",
+      "ms": 0.031,
+      "tools": [
+        "app.windows"
+      ]
+    }
+  ],
+  "synthetic_voice": "Microsoft David Desktop - English (United States)",
+  "audio_sha256": "ea3e36563c57f0e04c7bee4038c39038e3e89ea984652bd00b19e5b1de972d2a"
+}

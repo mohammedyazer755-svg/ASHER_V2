@@ -75,7 +75,10 @@ def format_turn_extras_html(turn):
 
 def format_conversation_turn_html(turn):
     base = format_tool_outcome_html(turn) if getattr(turn, "kind", "") == "tool" else format_message_html(turn.message)
-    return base + format_turn_extras_html(turn)
+    from html import escape
+    from asher.ui.privacy import route_label
+    route = route_label(getattr(turn, 'reasoning_route', None))
+    return base + (f'<p style="color:#9ca9bf;font-size:11px">{escape(route)}</p>' if route else '') + format_turn_extras_html(turn)
 
 
 def install(home) -> None:

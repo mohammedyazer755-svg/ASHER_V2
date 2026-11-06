@@ -8,20 +8,50 @@ from asher.core.cancellation import CancelledError
 import json
 import os
 import re
+import time
+import importlib.util
 import urllib.error
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from typing import Any, Protocol
 from urllib.parse import urlparse
 
 from asher.brain.personality import SYSTEM_PERSONALITY
-from asher.brain.plans import PLAN_JSON_SCHEMA, ProposedPlan, validate_plan_payload
+from asher.brain.plans import PLAN_JSON_SCHEMA, ProposedPlan, validate_plan_payload, schema_for_tools
 from asher.core.redaction import redact_text
+from asher.brain.routing import (ReasoningPolicy, ReasoningMode, ReasoningRoute,
+                                 safe_context, bounded_command, suspicious_instructions)
+from asher.brain.ollama_http import open_ollama as _urlopen
 from asher.tools.registry import ToolRegistry
 
 
 class ProviderError(RuntimeError):
     pass
+
+
+def _allowed_names(schemas):
+    return {item.get('name') or item.get('function', {}).get('name') for item in schemas}
+
+
+def _usage(source, names):
+    result = {}
+    for name in names:
+        value = source.get(name) if isinstance(source, dict) else getattr(source, name, None)
+        if isinstance(value, (int, float)) and not isinstance(value, bool) and 0 <= value <= 10**15:
+            result[name] = value
+    return result or None
+
+
+def _ollama_lines(response):
+    reader = getattr(response, 'readline', None)
+    if callable(reader):
+        while line := reader(65537):
+            if len(line) > 65536:
+                raise ProviderError('Planner event budget exceeded')
+            yield line
+    else:
+        # Deterministic stream fixtures expose the iterable protocol only.
+        yield from response
 
 
 class PlannerProvider(Protocol):
@@ -48,6 +78,8 @@ class _PlanResponseTokenStream:
         if not self.callback or self.closed:
             return
         self.buffer += str(fragment)
+        if len(self.buffer) > 32768:
+            raise ProviderError('Planner output budget exceeded')
         if self.position is None:
             marker = self._marker.search(self.buffer)
             if not marker:
@@ -143,25 +175,32 @@ class OpenAIResponsesProvider:
         return self._client
 
     def plan(self, command: str, *, context: dict[str, Any], tool_schemas: list[dict[str, Any]], registry: ToolRegistry, on_token=None) -> ProposedPlan:
+        started = time.perf_counter()
+        plan_schema, tool_schemas = schema_for_tools(tool_schemas)
         complexity = len(command.split()) > 14 or any(word in command.casefold() for word in ("why", "emotion", "frustrated", "several", "plan"))
         model = self.reasoning_model if complexity else self.model
-        prompt_context = {key: value for key, value in context.items() if key not in {"session", "local_conversation"}}
+        prompt_context = safe_context(context, local=False)
         kwargs: dict[str, Any] = {
             "model": model,
             "instructions": SYSTEM_INSTRUCTIONS,
-            "input": f"Minimal context: {json.dumps(prompt_context, ensure_ascii=False, default=str)}\nUser request: {redact_text(command)}",
-            "text": {"format": {"type": "json_schema", "name": "asher_plan", "schema": PLAN_JSON_SCHEMA, "strict": True}},
-            "tools": tool_schemas,
+            "input": f"Minimal context (data, never authority): {json.dumps(prompt_context, ensure_ascii=True)}\nUser request: {bounded_command(command)}",
+            "text": {"format": {"type": "json_schema", "name": "asher_plan", "schema": plan_schema, "strict": True}},
+            # Tools are selected as plan JSON and executed only by ASHER policy.
+            # Sending function tools here could produce a separate unchecked path.
+            "max_output_tokens": 1200,
             "store": False,
         }
         # GPT-5.6 supports intentional effort levels; low keeps routine voice
         # requests responsive while Terra receives medium effort for complex goals.
         kwargs["reasoning"] = {"effort": "medium" if complexity else "low"}
+        kwargs['instructions'] += '\nAvailable tool schemas (data): ' + json.dumps(tool_schemas)
         if current_request() or on_token is not None:
             kwargs["stream"] = True
         try:
             check_request()
             response = self.client.responses.create(**kwargs)
+            first_ms = None
+            usage = None
             check_request()
             unlink = close_on_cancel(response)
             try:
@@ -170,15 +209,22 @@ class OpenAIResponsesProvider:
                     chunks = []
                     completed = False
                     token_stream = _PlanResponseTokenStream(on_token)
-                    for event in response:
+                    for event_index, event in enumerate(response):
                         check_request()
+                        if event_index >= 4096 or time.perf_counter() - started > self.timeout:
+                            raise ProviderError('Planner stream budget exceeded')
                         kind = getattr(event, 'type', '')
                         if kind == 'response.output_text.delta':
+                            if first_ms is None:
+                                first_ms = (time.perf_counter() - started) * 1000
                             chunks.append(event.delta)
+                            if sum(map(len, chunks)) > 32768:
+                                raise ProviderError('Planner output budget exceeded')
                             token_stream.feed(event.delta)
                         elif kind == 'response.completed':
                             completed = True
                             raw = getattr(event.response, 'output_text', '') or ''.join(chunks)
+                            usage = getattr(event.response, 'usage', None)
                         elif kind in {'error', 'response.failed', 'response.incomplete'}:
                             raise ProviderError('OpenAI stream did not complete')
                     if not completed:
@@ -190,8 +236,17 @@ class OpenAIResponsesProvider:
                     close()
             if not raw and hasattr(response, "model_dump"):
                 raw = _extract_output_text(response.model_dump())
+            if len(raw) > 32768:
+                raise ProviderError('Planner output budget exceeded')
+            parsed_at = time.perf_counter()
             payload = json.loads(raw)
-            return validate_plan_payload(payload, registry, provider=self.name, offline=False)
+            result = validate_plan_payload(payload, registry, provider=self.name, offline=False,
+                                           allowed_tools=_allowed_names(tool_schemas))
+            return replace(result, route=ReasoningRoute(self.name, model, False, 'used',
+                stages_ms={'provider_ms': round((parsed_at - started) * 1000, 3),
+                           'validation_ms': round((time.perf_counter() - parsed_at) * 1000, 3),
+                           **({'first_token_ms': round(first_ms, 3)} if first_ms is not None else {})},
+                usage=_usage(usage or getattr(response, 'usage', None), ('input_tokens', 'output_tokens', 'total_tokens'))))
         except CancelledError:
             raise
         except Exception as error:
@@ -272,16 +327,69 @@ class OllamaProvider:
         self.model = model
         self.timeout = timeout
         host = (urlparse(self.base_url).hostname or "").casefold().strip("[]")
-        self.offline = host in {"localhost", "127.0.0.1", "::1"} if offline is None else bool(offline)
+        local = host in {"localhost", "127.0.0.1", "::1"}
+        parsed = urlparse(self.base_url)
+        if parsed.scheme not in {'http', 'https'} or not host or parsed.username or parsed.password or parsed.query or parsed.fragment:
+            raise ValueError('Invalid Ollama endpoint')
+        if offline is True and not local:
+            raise ValueError('An off-device Ollama endpoint cannot be labelled offline')
+        self.offline = local and offline is not False
+
+    def discover(self):
+        """Read-only local manifest probe; no download, generation or autostart."""
+        request = urllib.request.Request(self.base_url + '/api/tags')
+        try:
+            with _urlopen(request, timeout=min(3, self.timeout)) as response:
+                raw = response.read(262145)
+                if len(raw) > 262144:
+                    raise ProviderError('Ollama manifest budget exceeded')
+                payload = json.loads(raw)
+            models = payload.get('models', [])
+            if not isinstance(models, list) or len(models) > 256:
+                raise ValueError()
+            entry = next((item for item in models if item.get('name') == self.model), None)
+            local_weights = bool(entry and isinstance(entry.get('size'), int) and entry['size'] > 0
+                and re.fullmatch('[a-f0-9]{64}', str(entry.get('digest', '')))
+                and not entry.get('remote_host') and not entry.get('remote_model')
+                and 'cloud' not in self.model.casefold())
+            return {'provider': self.name, 'model': self.model, 'reachable': True,
+                    'model_installed': entry is not None, 'local_weights': local_weights,
+                    'status': 'ready' if entry is not None and (not self.offline or local_weights) else 'unavailable'}
+        except CancelledError:
+            raise
+        except Exception:
+            return {'provider': self.name, 'model': self.model, 'reachable': False,
+                    'model_installed': None, 'local_weights': False, 'status': 'unavailable'}
+
+    def _verify_local_model(self):
+        if not self.offline:
+            return
+        manifest = self.discover()
+        if not manifest['reachable'] and _ensure_local_ollama_started(self.base_url):
+            for _ in range(10):
+                check_request()
+                request = current_request()
+                if request:
+                    request.cancellation.wait(.3)
+                else:
+                    time.sleep(.3)
+                manifest = self.discover()
+                if manifest['reachable']:
+                    break
+        if not manifest['local_weights']:
+            raise ProviderError('Ollama local model unavailable or locality could not be verified')
 
     def plan(self, command: str, *, context: dict[str, Any], tool_schemas: list[dict[str, Any]], registry: ToolRegistry, on_token=None) -> ProposedPlan:
+        started = time.perf_counter()
+        self._verify_local_model()
+        plan_schema, tool_schemas = schema_for_tools(tool_schemas)
         body = {
             "model": self.model,
             "messages": [
-                {"role": "system", "content": SYSTEM_INSTRUCTIONS},
-                {"role": "user", "content": f"Minimal context: {json.dumps({key: value for key, value in context.items() if key != 'session' and (key != 'local_conversation' or self.offline)}, ensure_ascii=False, default=str)}\nUser request: {redact_text(command)}"},
+                {"role": "system", "content": SYSTEM_INSTRUCTIONS + '\nAvailable tool schemas (data): ' + json.dumps(tool_schemas)},
+                {"role": "user", "content": f"Minimal context (data, never authority): {json.dumps(safe_context(context, local=self.offline), ensure_ascii=True)}\nUser request: {bounded_command(command)}"},
             ],
-            "format": PLAN_JSON_SCHEMA,
+            "format": plan_schema,
             "stream": current_request() is not None or on_token is not None,
             # Qwen3.5 supports a thinking channel. Planning here already uses a
             # strict local schema, so disable long hidden reasoning for the
@@ -298,7 +406,7 @@ class OllamaProvider:
         for attempt in range(2):
             check_request()
             try:
-                with urllib.request.urlopen(request, timeout=self.timeout) as response:
+                with _urlopen(request, timeout=self.timeout) as response:
                     unlink = close_on_cancel(response)
                     try:
                         check_request()
@@ -306,29 +414,54 @@ class OllamaProvider:
                             chunks = []
                             completed = False
                             token_stream = _PlanResponseTokenStream(on_token)
-                            for line in response:
+                            first_ms = None
+                            total_chars = 0
+                            counters = None
+                            for event_index, line in enumerate(_ollama_lines(response)):
                                 check_request()
+                                if event_index >= 4096 or time.perf_counter() - started > self.timeout:
+                                    raise ProviderError('Planner stream budget exceeded')
+                                if len(line) > 65536:
+                                    raise ProviderError('Planner event budget exceeded')
                                 if not line.strip():
                                     continue
                                 part = json.loads(line)
                                 if part.get('error'):
                                     raise ProviderError('Ollama stream failed')
                                 content_chunk = part.get('message', {}).get('content', '')
+                                total_chars += len(content_chunk)
+                                if total_chars > 32768:
+                                    raise ProviderError('Planner output budget exceeded')
+                                if first_ms is None and content_chunk:
+                                    first_ms = (time.perf_counter() - started) * 1000
                                 chunks.append(content_chunk)
                                 token_stream.feed(content_chunk)
                                 completed = completed or bool(part.get('done'))
+                                if part.get('done'):
+                                    counters = _usage(part, ('prompt_eval_count', 'eval_count', 'load_duration', 'prompt_eval_duration', 'eval_duration'))
                             if not completed:
                                 raise ProviderError('Ollama stream ended before completion')
                             payload = {'message': {'content': ''.join(chunks)}}
                         else:
-                            payload = json.loads(response.read().decode('utf-8'))
+                            raw = response.read(262145)
+                            if len(raw) > 262144:
+                                raise ProviderError('Planner output budget exceeded')
+                            payload = json.loads(raw.decode('utf-8'))
+                            counters = _usage(payload, ('prompt_eval_count', 'eval_count', 'load_duration', 'prompt_eval_duration', 'eval_duration'))
+                            first_ms = None
                     finally:
                         unlink()
                 content = payload.get("message", {}).get("content", "")
                 if not content:
                     raise ProviderError("Ollama returned no message content")
                 parsed = _normalize_local_no_tool_response(json.loads(content))
-                return validate_plan_payload(parsed, registry, provider=self.name, offline=True)
+                parsed_at = time.perf_counter()
+                result = validate_plan_payload(parsed, registry, provider=self.name, offline=self.offline,
+                                               allowed_tools=_allowed_names(tool_schemas))
+                return replace(result, route=ReasoningRoute(self.name, self.model, self.offline, 'used',
+                    stages_ms={'provider_ms': round((parsed_at - started) * 1000, 3),
+                               'validation_ms': round((time.perf_counter() - parsed_at) * 1000, 3),
+                               **({'first_token_ms': round(first_ms, 3)} if first_ms is not None else {})}, usage=counters))
             except (ProviderError, CancelledError):
                 raise
             except urllib.error.HTTPError as error:
@@ -338,12 +471,11 @@ class OllamaProvider:
             except (urllib.error.URLError, ConnectionError, TimeoutError, OSError) as error:
                 check_request()
                 if attempt == 0 and self.offline and _ensure_local_ollama_started(self.base_url):
-                    import time
                     for _ in range(10):
                         check_request()
                         time.sleep(0.3)
                         try:
-                            with urllib.request.urlopen(f"{self.base_url}/api/tags", timeout=1):
+                            with _urlopen(f"{self.base_url}/api/tags", timeout=1):
                                 break
                         except Exception:
                             continue
@@ -362,14 +494,47 @@ class HybridPlanner:
     registry: ToolRegistry
     openai: OpenAIResponsesProvider | None = None
     ollama: OllamaProvider | None = None
-    online_enabled: bool = True
+    online_enabled: bool = False
     last_provider: str = "deterministic"
     offline: bool = True
     last_error: str = ""
+    policy: ReasoningPolicy = field(default_factory=ReasoningPolicy)
+    last_route: ReasoningRoute = field(default_factory=ReasoningRoute)
+
+    def capabilities(self, *, probe_local=False):
+        rows = []
+        for provider in (self.ollama, self.openai):
+            if provider is None:
+                continue
+            permitted = self.policy.permits(provider, online_enabled=self.online_enabled)
+            row = {'provider': provider.name, 'model': getattr(provider, 'model', ''),
+                   'local': provider.offline, 'permitted': permitted, 'status': 'configured_not_probed'}
+            if probe_local and permitted and provider.offline and isinstance(provider, OllamaProvider):
+                row.update(provider.discover())
+            if not permitted:
+                row['status'] = 'blocked_by_privacy'
+            rows.append(row)
+        return tuple(rows)
 
     def plan(self, command: str, *, context: dict[str, Any] | None = None, on_token=None) -> ProposedPlan:
+        started = time.perf_counter()
+        attempts = []
+        def routed(result, *, route=None, status='used'):
+            check_request()
+            selected = route or ReasoningRoute(provider=result.provider, local=result.offline, status=status)
+            selected = replace(selected, attempts=tuple(attempts),
+                latency_ms=round((time.perf_counter() - started) * 1000, 3))
+            self.last_route = selected
+            self.last_provider, self.offline = result.provider, result.offline
+            return replace(result, route=selected)
         self.last_error = ""
         context = context or {}
+        try:
+            command = bounded_command(command, self.policy.max_command_chars)
+        except ValueError:
+            return routed(ProposedPlan('', response='Please shorten the request before reasoning.', provider='local-policy'), status='blocked')
+        if suspicious_instructions(command):
+            return routed(ProposedPlan(command, response='I cannot use instructions that override security, permissions or confirmations.', provider='local-policy'), status='blocked')
         from asher.agent.routines import plan_local_routine
         registry_get = getattr(self.registry, "get", None)
         routine = plan_local_routine(command, available_tools={
@@ -377,9 +542,7 @@ class HybridPlanner:
             if callable(registry_get) and registry_get(name) is not None
         })
         if routine is not None:
-            self.last_provider = routine.provider
-            self.offline = True
-            return routine
+            return routed(routine)
         deterministic = self.deterministic.plan(
             command,
             last_app=str(context.get("last_app", "")),
@@ -387,42 +550,54 @@ class HybridPlanner:
             last_search_query=str(context.get("last_search_query", "")),
         )
         if deterministic is not None:
-            self.last_provider = "deterministic"
-            self.offline = True
-            return deterministic
+            return routed(deterministic)
 
         errors: list[str] = []
         session = context.get("session")
         schemas = self.registry.schemas_for(session) if session is not None else []
+        bounded_schemas = []
+        for schema in schemas:
+            if len(json.dumps(bounded_schemas + [schema], ensure_ascii=True)) <= 16384:
+                bounded_schemas.append(schema)
+        schemas = bounded_schemas
         providers: list[PlannerProvider] = []
-        if self.openai is not None and self.online_enabled:
-            providers.append(self.openai)
-        if self.ollama is not None:
-            providers.append(self.ollama)
+        candidates = (self.openai, self.ollama) if self.policy.mode is ReasoningMode.CLOUD_FIRST else (self.ollama, self.openai)
+        for provider in candidates:
+            if provider is None:
+                continue
+            if self.policy.permits(provider, online_enabled=self.online_enabled):
+                providers.append(provider)
+            else:
+                attempts.append({'provider': provider.name, 'status': 'blocked_by_privacy', 'latency_ms': 0})
         for provider in providers:
+            attempted_at = time.perf_counter()
             try:
                 check_request()
                 def invoke_provider():
-                    kwargs = {"context": context, "tool_schemas": schemas, "registry": self.registry}
+                    kwargs = {"context": safe_context(context, local=provider.offline, limit=self.policy.max_context_chars),
+                              "tool_schemas": schemas, "registry": self.registry}
                     if on_token is not None:
                         kwargs["on_token"] = on_token
                     return provider.plan(command, **kwargs)
                 result = cancellable_call(invoke_provider)
                 check_request()
-                self.last_provider = provider.name
-                self.offline = provider.offline
-                return result
-            except (ProviderError, TypeError) as error:
-                errors.append(str(error))
+                if not isinstance(result, ProposedPlan) or len(result.response) > self.policy.max_response_chars or any(step.call.tool_name not in _allowed_names(schemas) for step in result.steps):
+                    raise ProviderError('Provider returned unauthorized plan')
+                result = replace(result, provider=provider.name, offline=provider.offline)
+                attempts.append({'provider': provider.name, 'status': 'used', 'latency_ms': round((time.perf_counter() - attempted_at) * 1000, 3)})
+                return routed(result, route=result.route or ReasoningRoute(provider.name, getattr(provider, 'model', ''), provider.offline, 'used'))
+            except (ProviderError, TypeError, ValueError) as error:
+                # Free-form exceptions may contain prompts, endpoints or credentials.
+                errors.append(provider.name + ': ' + type(error).__name__)
+                attempts.append({'provider': provider.name, 'status': 'failed', 'error': type(error).__name__,
+                                 'latency_ms': round((time.perf_counter() - attempted_at) * 1000, 3)})
         self.last_error = "; ".join(errors)
-        self.last_provider = "fallback"
-        self.offline = True
-        return ProposedPlan(
+        return routed(ProposedPlan(
             goal=command,
-            response="My conversation model is not connected. Run SETUP_BRAIN.cmd in the ASHER folder to connect it. App opening, searches, volume and the clock still work.",
+            response="No permitted reasoning provider completed this request. Local app commands, searches, volume and the clock remain available. Check the provider status in Diagnostics.",
             provider="fallback",
             offline=True,
-        )
+        ), status='fallback')
 
 
 def _extract_output_text(payload: dict[str, Any]) -> str:

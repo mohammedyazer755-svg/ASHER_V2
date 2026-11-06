@@ -365,12 +365,13 @@ class Phase3ReliabilityTests(unittest.TestCase):
             def close(self):
                 pass
         root = context()
-        with request_scope(root), patch('asher.brain.providers.urllib.request.urlopen', return_value=Response()) as http:
+        with request_scope(root), patch('asher.brain.providers._urlopen', return_value=Response()) as http, patch.object(OllamaProvider, '_verify_local_model'):
             reply = OllamaProvider().plan('hello', context={'request_id':root.request_id}, tool_schemas=[], registry=SimpleNamespace())
             self.assertEqual(reply.response, 'Ready')
             body = json.loads(http.call_args.args[0].data)
             self.assertTrue(body['stream'])
-            self.assertIn(root.request_id, body['messages'][1]['content'])
+            # Trace identity remains local metadata, outside provider context.
+            self.assertNotIn(root.request_id, body['messages'][1]['content'])
 
     def test_ollama_stream_closes_on_cancellation(self):
         entered, closed = threading.Event(), threading.Event()
@@ -393,7 +394,7 @@ class Phase3ReliabilityTests(unittest.TestCase):
                     OllamaProvider().plan('hello', context={}, tool_schemas=[], registry=SimpleNamespace())
                 except CancelledError:
                     errors.append(True)
-        with patch('asher.brain.providers.urllib.request.urlopen', return_value=Response()):
+        with patch('asher.brain.providers._urlopen', return_value=Response()), patch.object(OllamaProvider, '_verify_local_model'):
             worker = threading.Thread(target=work)
             worker.start()
             self.assertTrue(entered.wait(1))

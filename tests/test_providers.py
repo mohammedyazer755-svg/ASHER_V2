@@ -44,11 +44,17 @@ class _HTTPResponse:
     def __exit__(self, *_args):
         return None
 
-    def read(self):
-        return json.dumps(self.payload).encode("utf-8")
+    def read(self, size=-1):
+        return json.dumps(self.payload).encode("utf-8")[:size] if size >= 0 else json.dumps(self.payload).encode("utf-8")
 
 
 class ProviderTests(unittest.TestCase):
+    def setUp(self):
+        # Transport/JSON tests isolate manifest discovery, covered independently
+        # by P09 routing tests including remote-model rejection.
+        manifest = patch.object(OllamaProvider, '_verify_local_model')
+        manifest.start()
+        self.addCleanup(manifest.stop)
     def test_plan_response_stream_emits_only_response_field_incrementally(self):
         received = []
         stream = _PlanResponseTokenStream(received.append)
@@ -75,7 +81,7 @@ class ProviderTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             config = AsherConfig.load(directory)
             registry = build_registry(config, Database(Path(directory) / "db.sqlite"))
-            with patch("urllib.request.urlopen", return_value=StreamResponse()):
+            with patch("asher.brain.providers._urlopen", return_value=StreamResponse()):
                 result = OllamaProvider().plan(
                     "hello", context={}, tool_schemas=[], registry=registry, on_token=received.append
                 )
@@ -125,7 +131,7 @@ class ProviderTests(unittest.TestCase):
                     {"message": {"content": json.dumps({"goal": "answer", "response": "Ready", "steps": []})}}
                 )
 
-            with patch("urllib.request.urlopen", side_effect=fake_urlopen):
+            with patch("asher.brain.providers._urlopen", side_effect=fake_urlopen):
                 result = provider.plan("hello", context={}, tool_schemas=[], registry=registry)
 
         self.assertEqual(result.response, "Ready")
@@ -153,7 +159,7 @@ class ProviderTests(unittest.TestCase):
                 ],
             }
             with patch(
-                "urllib.request.urlopen",
+                "asher.brain.providers._urlopen",
                 return_value=_HTTPResponse({"message": {"content": json.dumps(payload)}}),
             ):
                 result = provider.plan(
@@ -185,7 +191,7 @@ class ProviderTests(unittest.TestCase):
                 ],
             }
             with patch(
-                "urllib.request.urlopen",
+                "asher.brain.providers._urlopen",
                 return_value=_HTTPResponse({"message": {"content": json.dumps(payload)}}),
             ):
                 with self.assertRaises(ProviderError):
@@ -197,7 +203,7 @@ class ProviderTests(unittest.TestCase):
             registry = build_registry(config, Database(Path(directory) / "db.sqlite"))
             provider = OllamaProvider(timeout=0.1)
             with patch(
-                "urllib.request.urlopen",
+                "asher.brain.providers._urlopen",
                 return_value=_HTTPResponse({"message": {"content": "{bad json"}}),
             ):
                 with self.assertRaises(ProviderError):
