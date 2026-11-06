@@ -1,10 +1,11 @@
-"""Mock project vertical slice, executed exclusively as a registered typed tool."""
+"""Scoped project supervision, executed exclusively as a registered typed tool."""
 from __future__ import annotations
 
 import json
 import math
 import re
 import time
+from dataclasses import asdict
 
 from asher.agent.project_contracts import AgentStatus
 from asher.agent.project_git import GitInspector, ScopeViolation
@@ -39,11 +40,52 @@ class ProjectSupervisor:
             raise ValueError('Duplicate project profile')
         self.adapters = dict(adapters)
         self.fault = lambda *args: None  # deterministic checkpoint injection only
+        # Configured providers only; default startup performs no provider probe.
+        self.startup_capabilities = self.capabilities()
+
+    def capabilities(self):
+        return {name: asdict(adapter.probe_capabilities()) for name, adapter in self.adapters.items()}
+
+    def manual_handoff(self, profile_id, goal):
+        """Generate text for owner review; never send it or operate an IDE textbox."""
+        from asher.core.cancellation import CancellationToken
+        profile = self.profiles[profile_id]
+        baseline = GitInspector(profile, CancellationToken(), time.monotonic() + 10).preflight()
+        return {'requires_owner_review': True, 'provider': profile.adapter,
+                'prompt': scoped_prompt(profile, goal, baseline),
+                'next_action': 'Review this scope, then paste into the provider yourself. Completion still requires independent diff/tests.'}
+
+    def reconcile_session(self, run_id, actor):
+        row = self.store.get(run_id, actor)
+        if not row:
+            raise PermissionError('Project task unavailable')
+        profile = self.profiles.get(row['profile_id'])
+        if not profile or row['profile_hash'] != profile_hash(profile):
+            raise ValueError('Saved project scope no longer matches')
+        adapter = self.adapters.get(profile.adapter)
+        method = getattr(adapter, 'reconcile', None)
+        event = method(row['session_id']) if method else None
+        evidence = {'provider': profile.adapter, 'observed_status': event.status.value if event else 'unknown',
+                    'retry_after_seconds': event.retry_after if event else None,
+                    'resubmitted': False, 'next_action': 'Review saved scope and provider session; automatic replay is unsupported.'}
+        self.store.observation(run_id, evidence)
+        return evidence
+
+    def reconcile_sessions(self):
+        # P06 owns the recovery decision. This read-only adapter observation cannot
+        # claim/replay a job, grant approval or promote an outcome to verified.
+        with self.store.database.connect() as c:
+            rows = c.execute("SELECT run_id,actor_id FROM project_runs WHERE status IN ('unknown_reconcile','paused')").fetchall()
+        for row in rows:
+            try:
+                self.reconcile_session(row['run_id'], row['actor_id'])
+            except (ValueError, PermissionError):
+                pass
 
     def definitions(self):
         if not self.profiles:
             return ()
-        return (ToolDefinition('project.supervise', 'Supervise an explicitly configured local mock coding project.',
+        return (ToolDefinition('project.supervise', 'Supervise an explicitly configured coding project.',
             {'type': 'object', 'properties': {
                 'profile_id': {'type': 'string', 'enum': sorted(self.profiles)},
                 'goal': {'type': 'string', 'minLength': 1, 'maxLength': 2000}},
@@ -53,11 +95,13 @@ class ProjectSupervisor:
 
     def preview(self, args):
         profile = self.profiles[args['profile_id']]
-        return (profile.profile_id, 'Modify the scoped local mock project and execute its approved tests.',
+        return (profile.profile_id, 'Modify the scoped project and execute its approved tests.',
             {'profile_hash': profile_hash(profile), 'goal': redact_text(args['goal']),
              'branch': profile.branch, 'allowed_files': list(profile.allowed_files),
              'commands': [list(c.argv) for c in profile.test_commands],
              'max_retries': profile.max_retries, 'seconds': profile.wall_seconds,
+             'provider': profile.adapter, 'cloud': profile.allow_cloud,
+             'context': 'Only approved file contents and scoped prompt sent to the live provider.',
              'commit': False, 'push': False})
 
     def _result(self, context, status, message, report=None):
@@ -83,8 +127,11 @@ class ProjectSupervisor:
                     pass
         try:
             capabilities = adapter.probe_capabilities() if adapter else None
-            if not capabilities or capabilities.live or not (capabilities.submit and capabilities.status and capabilities.cancel):
-                raise ValueError('No supported local mock adapter is configured')
+            if not capabilities or not (capabilities.submit and capabilities.status and capabilities.cancel and capabilities.artifacts):
+                reason = capabilities.reason if capabilities else 'No supported adapter configured.'
+                raise ValueError(reason or 'Adapter lacks required submit/status/cancel/artifact capabilities')
+            if capabilities.live and (not profile.allow_cloud or capabilities.provider != profile.adapter or not capabilities.version):
+                raise ValueError('Live adapter identity or cloud consent does not match the approved profile')
             inspector = GitInspector(profile, context.cancellation, deadline)
             baseline = inspector.preflight()
             prompt = scoped_prompt(profile, args['goal'], baseline)
@@ -105,7 +152,8 @@ class ProjectSupervisor:
                 context.cancellation.raise_if_cancelled()
                 if time.monotonic() >= deadline:
                     raise ValueError('Project deadline exhausted')
-                self.store.event(run_id, 'submission_intent', attempt, {'prompt_hash': fingerprint(prompt)})
+                self.store.event(run_id, 'submission_intent', attempt, {'prompt_hash': fingerprint(prompt),
+                    'idempotency_key': f'{run_id}-{attempt}', 'provider': capabilities.provider, 'version': capabilities.version})
                 self.fault('submission_intent', run_id)
                 operation = adapter.submit if attempt == 0 else adapter.continue_session
                 operation(session, prompt, f'{run_id}-{attempt}', context.cancellation)
@@ -135,7 +183,7 @@ class ProjectSupervisor:
                     review = inspector.review(baseline)
                     report = {**review, **metadata, 'status': event.status.value, 'baseline': baseline, 'next_action': 'Owner review and adapter reconciliation required; no automatic replay.'}
                     self.store.event(run_id, 'paused', attempt, report=report)
-                    return self._result(context, 'paused', 'Mock agent paused: ' + event.status.value + '. Work retained; automatic replay is blocked.', report)
+                    return self._result(context, 'paused', 'Coding agent paused: ' + event.status.value + '. Work retained; automatic replay is blocked.', report)
                 if event.status is not AgentStatus.COMPLETE:
                     raise ValueError('Agent did not complete the scoped task')
                 artifacts = adapter.fetch_artifacts(session)
@@ -152,13 +200,14 @@ class ProjectSupervisor:
                     raise ValueError('Repository changed while verification was running')
                 passed = len(tests) == len(profile.test_commands) and all(t['passed'] for t in tests)
                 report = {**review, 'baseline': baseline, 'tests': tests,
+                    'provider': capabilities.provider, 'provider_version': capabilities.version,
                     'status': 'verified' if passed else 'failed', 'attempt': attempt,
                     'claim': 'Approved checks only; this is not proof of an arbitrary natural-language goal.'}
                 self.store.event(run_id, 'checked', attempt, report=report)
                 self.fault('checked', run_id)
                 if passed:
                     # Final status is committed by the registered observer.
-                    return self._result(context, 'verified', f'Mock project checks passed: {len(review["paths"])} changed file(s), {sum(t["test_count"] for t in tests)} tests. No commit or push.', report)
+                    return self._result(context, 'verified', f'{capabilities.provider} project checks passed: {len(review["paths"])} changed file(s), {sum(t["test_count"] for t in tests)} tests. No commit or push.', report)
                 if attempt == profile.max_retries:
                     self.store.event(run_id, 'failed', attempt, report=report)
                     return self._result(context, 'failed', 'Approved tests failed; retry budget exhausted. Changes retained for review.', report)

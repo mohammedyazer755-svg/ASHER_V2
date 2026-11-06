@@ -1,4 +1,4 @@
-"""Trusted project configuration and an agent-neutral port; no live provider."""
+"""Trusted project configuration and a capability-gated agent-neutral port."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -82,6 +82,7 @@ class ProjectProfile:
     max_retries: int = 0
     max_changed_bytes: int = 262144
     max_files: int = 32
+    allow_cloud: bool = False
 
     def __post_init__(self):
         root = Path(self.repo_root).resolve(strict=True)
@@ -89,8 +90,10 @@ class ProjectProfile:
             raise ValueError('Use the canonical existing repository worktree')
         if not re.fullmatch(r'[a-zA-Z0-9_-]{1,64}', self.profile_id) or not self.branch or len(self.branch) > 150:
             raise ValueError('Invalid project identity')
-        if self.risk_limit != RiskLevel.SENSITIVE or self.adapter != 'mock':
-            raise ValueError('P07 supports sensitive local mock projects only')
+        if self.risk_limit != RiskLevel.SENSITIVE or self.adapter not in {'mock', 'codex', 'antigravity'}:
+            raise ValueError('Unsupported project adapter or risk ceiling')
+        if type(self.allow_cloud) is not bool or (self.adapter != 'mock' and not self.allow_cloud):
+            raise ValueError('Live coding requires explicit cloud consent in the trusted profile')
         if not 0 < self.wall_seconds <= 120 or not 0 <= self.max_retries <= 2:
             raise ValueError('Invalid project time/retry budget')
         if not 1 <= self.max_files <= 128 or not 1 <= self.max_changed_bytes <= 1048576:
@@ -143,6 +146,14 @@ class AgentCapabilities:
     continuation: bool = True
     cancel: bool = True
     live: bool = False
+    provider: str = 'mock'
+    version: str = ''
+    events: bool = True
+    artifacts: bool = True
+    restart_status: bool = False
+    resume: bool = False
+    rate_limits: bool = False
+    reason: str = ''
 
 
 class CodingAgentAdapter(Protocol):

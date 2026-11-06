@@ -33,7 +33,14 @@ def build_registry(config: AsherConfig, database: Database | None = None, *, con
     confirmations = ConfirmationStore(config.confirmation_seconds)
     registry = ToolRegistry(policy=PolicyEngine(), confirmations=confirmations, audit=audit)
     from asher.agent.project_supervisor import ProjectSupervisor
-    registry.project_supervisor = ProjectSupervisor(database, project_profiles, coding_adapters or {})
+    adapters = dict(coding_adapters or {})
+    if any(p.adapter == 'codex' for p in project_profiles) and 'codex' not in adapters:
+        from asher.agent.codex_adapter import CodexAdapter
+        adapters['codex'] = CodexAdapter(database)
+    if any(p.adapter == 'antigravity' for p in project_profiles) and 'antigravity' not in adapters:
+        from asher.agent.antigravity_adapter import AntigravityAdapter
+        adapters['antigravity'] = AntigravityAdapter()
+    registry.project_supervisor = ProjectSupervisor(database, project_profiles, adapters)
     for definition in registry.project_supervisor.definitions():
         registry.register(definition)
 

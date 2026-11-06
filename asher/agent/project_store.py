@@ -64,6 +64,14 @@ class ProjectStore:
             row = c.execute('SELECT * FROM project_runs WHERE run_id=? AND actor_id=?', (run_id, actor_id)).fetchone()
             return dict(row) if row else None
 
+    def observation(self, run_id, evidence):
+        """Append a read-only provider observation without overwriting newer job state."""
+        with self.database.transaction() as c:
+            row = c.execute('SELECT attempt FROM project_runs WHERE run_id=?', (run_id,)).fetchone()
+            if row:
+                c.execute('INSERT INTO project_events(run_id,status,attempt,observed,evidence_json) VALUES(?,?,?,?,?)',
+                          (run_id, 'provider_observed', row['attempt'], time.time(), json.dumps(evidence, sort_keys=True)))
+
     def reports(self, actor_id):
         with self.database.connect() as c:
             rows = c.execute('SELECT run_id,job_id,profile_id,status,baseline,attempt,report_json FROM project_runs WHERE actor_id=? ORDER BY updated DESC LIMIT 100', (actor_id,)).fetchall()

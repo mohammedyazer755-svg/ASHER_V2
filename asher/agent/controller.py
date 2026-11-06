@@ -92,6 +92,7 @@ class CompanionController:
         self.strong_authenticator = strong_authenticator or WindowsHelloAuthenticator()
         self.jobs = JobStore(self.database)
         self.registry.project_supervisor.store.reconcile_jobs()
+        self.registry.project_supervisor.reconcile_sessions()
         self.loop = AgentLoop(self.registry, self.registry.confirmations, self.audit, emergency_stop=self._emergency_stop, jobs=self.jobs)
         self.planner = HybridPlanner(
             DeterministicPlanner(self.resolver),
@@ -701,6 +702,24 @@ class CompanionController:
         if active is None or active.actor.role is Role.GUEST:
             raise PermissionError('Authenticate before viewing project reports')
         return self.registry.project_supervisor.store.reports(active.actor.user_id)
+
+    def project_capabilities(self, session: SessionContext):
+        active = self._resolve_session(session)
+        if active is None or active.actor.role is Role.GUEST:
+            raise PermissionError('Authenticate before probing project providers')
+        return self.registry.project_supervisor.capabilities()
+
+    def reconcile_project(self, run_id: str, session: SessionContext):
+        active = self._resolve_session(session)
+        if active is None or active.actor.role is Role.GUEST:
+            raise PermissionError('Authenticate before reconciling project work')
+        return self.registry.project_supervisor.reconcile_session(run_id, active.actor.user_id)
+
+    def project_handoff(self, profile_id: str, goal: str, session: SessionContext):
+        active = self._resolve_session(session)
+        if active is None or active.actor.role is not Role.OWNER:
+            raise PermissionError('Owner review is required for a coding-agent handoff')
+        return self.registry.project_supervisor.manual_handoff(profile_id, goal)
 
     def recover_job(self, plan, session: SessionContext) -> CompanionReply:
         active = self._resolve_session(session)
