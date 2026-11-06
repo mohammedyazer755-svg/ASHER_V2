@@ -119,6 +119,12 @@ class MemoryRecord:
     updated_at: datetime = field(default_factory=utc_now)
     source: str = "explicit text"
     confidence: float = 1.0
+    project_id: str = ''
+    source_type: str = 'user'
+    source_id: str = ''
+    review_at: datetime | None = None
+    expires_at: datetime | None = None
+    annotations: tuple[str, ...] = ()
 
     @property
     def timestamp(self) -> datetime:

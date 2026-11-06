@@ -43,3 +43,5 @@ class PreferenceEvent:
     dimensions: tuple[str, ...]
     context: dict[str, Any]
     created_at: datetime
+    project_id: str = ''
+    expires_at: datetime | None = None

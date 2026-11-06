@@ -18,7 +18,7 @@ class MemoryTools:
         self.retriever = retriever
 
     def definitions(self) -> tuple[ToolDefinition, ...]:
-        return (
+        definitions = (
             ToolDefinition(
                 name="memory.search", description="Retrieve a few relevant local memories for the authenticated owner.",
                 input_schema={"type":"object", "properties":{"query":{"type":"string","minLength":1,"maxLength":500}}, "required":["query"], "additionalProperties":False},
@@ -38,18 +38,66 @@ class MemoryTools:
                 handler=self.delete, preview=lambda args: (args["memory_id"], f"Delete the selected local memory {args['memory_id']}", {"memory_id": args["memory_id"]}),
             ),
         )
+        from dataclasses import replace
+        result = []
+        for definition in definitions:
+            schema = dict(definition.input_schema)
+            schema['properties'] = {**schema['properties'], 'project_id': {'type': 'string', 'maxLength': 64}}
+            original = definition.preview
+            def preview(args, original=original):
+                target, effect, details = original(args)
+                return target, effect, {**details, 'project_id': args.get('project_id', '')}
+            result.append(replace(definition, input_schema=schema, preview=preview))
+        result.append(ToolDefinition('memory.capture_outcome', 'Save explicitly reviewed historical verified project checks.',
+            {'type': 'object', 'properties': {
+                'project_id': {'type': 'string', 'minLength': 1, 'maxLength': 64},
+                'run_id': {'type': 'string', 'minLength': 1, 'maxLength': 128},
+                'summary': {'type': 'string', 'minLength': 1, 'maxLength': 2000},
+                'report_hash': {'type': 'string', 'minLength': 64, 'maxLength': 64}},
+             'required': ['project_id', 'run_id', 'summary', 'report_hash'], 'additionalProperties': False},
+            ToolPolicy('private_memory_write', RiskLevel.SENSITIVE), 8, self.capture_outcome,
+            lambda args: (args['run_id'], 'Save this reviewed historical task evidence as project memory.', dict(args))))
+        return tuple(result)
+
+    def capture_outcome(self, arguments, context):
+        from asher.memory.outcomes import outcome_draft
+        try:
+            draft = outcome_draft(self.store.database, context.session.actor.user_id, arguments['project_id'], arguments['run_id'])
+            if draft != arguments:
+                raise ValueError('Task evidence changed since review; obtain a fresh preview')
+            context.cancellation.raise_if_cancelled()
+            if context.dry_run:
+                return successful_result(context.metadata['call_id'], context.metadata['tool_name'],
+                    'Dry run: reviewed task memory would be saved; nothing retained.',
+                    (Evidence('dry_run', 'Task memory preview; no memory record written', {'project_id': draft['project_id']}, source='memory.preview'),), dry_run=True)
+            record = self.store.put(context.session.actor, owner_id=context.session.actor.user_id,
+                project_id=draft['project_id'], owner_session_id=context.session.session_id,
+                memory_type='task', key='verified task ' + draft['run_id'], value=draft['summary'],
+                source='local supervisor evidence', source_type='verified_outcome', source_id=draft['run_id'],
+                confirmed=True, consented=True)
+            return successful_result(context.metadata['call_id'], context.metadata['tool_name'],
+                'Saved reviewed historical project checks.',
+                (Evidence('memory_persisted', 'Owner-approved task memory', {'memory_id': record.memory_id, 'project_id': record.project_id}),))
+        except (ValueError, PermissionError) as error:
+            return _failure(context, 'memory_rejected', str(error))
 
     def search(self, arguments: dict[str, Any], context: ToolContext) -> ToolResult:
         owner_id = context.session.actor.user_id
-        results = self.retriever.retrieve(context.session.actor, owner_id=owner_id, query=arguments["query"], include_sensitive=False)
+        results = self.retriever.retrieve(context.session.actor, owner_id=owner_id, query=arguments["query"], include_sensitive=False, project_id=arguments.get('project_id', ''))
         # Values remain in the trusted response channel, never in audit evidence.
         summaries = [{"memory_id": item.record.memory_id, "key": item.record.key, "type": item.record.memory_type,
                       "score": round(item.score, 3), "source": item.record.source,
-                      "confidence": item.record.confidence, "timestamp": item.record.updated_at.isoformat()}
+                      "confidence": item.record.confidence, "timestamp": item.record.updated_at.isoformat(),
+                      'project_id': item.record.project_id, 'source_type': item.record.source_type,
+                      'annotations': list(item.record.annotations)}
                      for item in results]
         return successful_result(context.metadata["call_id"], context.metadata["tool_name"], f"Found {len(results)} relevant memories.", (Evidence("memory_retrieval", "Relevant local records were selected", {"records": summaries}),), dry_run=context.dry_run)
 
     def put(self, arguments: dict[str, Any], context: ToolContext) -> ToolResult:
+        if context.dry_run:
+            return successful_result(context.metadata['call_id'], context.metadata['tool_name'],
+                                     'Dry run: memory save preview only; nothing retained.',
+                                     (Evidence('dry_run', 'Memory save preview; no memory record written', {}, source='memory.preview'),), dry_run=True)
         try:
             record = self.store.put(
                 context.session.actor,
@@ -59,14 +107,19 @@ class MemoryTools:
                 confidence=max(0.0, min(1.0, float(context.metadata.get("source_confidence", 1.0)))),
                 sensitivity=arguments["sensitivity"],
                 consented=arguments["sensitivity"] == "normal", confirmed=True,
+                project_id=arguments.get('project_id', ''), owner_session_id=context.session.session_id,
             )
             return successful_result(context.metadata["call_id"], context.metadata["tool_name"], f"Saved memory {record.key}.", (Evidence("memory_persisted", "The memory record was committed locally", {"memory_id": record.memory_id, "key": record.key}),))
         except (ValueError, PermissionError) as error:
             return _failure(context, "memory_rejected", str(error))
 
     def delete(self, arguments: dict[str, Any], context: ToolContext) -> ToolResult:
+        if context.dry_run:
+            return successful_result(context.metadata['call_id'], context.metadata['tool_name'],
+                                     'Dry run: memory deletion preview only; nothing removed.',
+                                     (Evidence('dry_run', 'Memory delete preview; no memory record removed', {}, source='memory.preview'),), dry_run=True)
         try:
-            deleted = self.store.delete(context.session.actor, arguments["memory_id"], confirmed=True)
+            deleted = self.store.delete(context.session.actor, arguments["memory_id"], confirmed=True, project_id=arguments.get('project_id', ''))
             if not deleted:
                 return _failure(context, "memory_not_found", "The memory no longer exists.")
             return successful_result(context.metadata["call_id"], context.metadata["tool_name"], "Memory deleted.", (Evidence("memory_deleted", "The record was permanently removed locally", {"memory_id": arguments["memory_id"]}),))

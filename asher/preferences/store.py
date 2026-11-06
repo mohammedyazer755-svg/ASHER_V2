@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import uuid4
 
@@ -12,6 +12,10 @@ from asher.core.redaction import contains_prohibited_secret, redact_mapping, red
 from asher.preferences.schema import FEEDBACK_DIMENSIONS, FEEDBACK_KINDS, PreferenceEvent
 from asher.storage import Database
 from asher.types import Actor, Role
+from asher.memory.store import project_scope
+from asher.brain.routing import suspicious_instructions
+import re
+from dataclasses import asdict
 
 
 _MAX_TEXT_CHARS = 6000
@@ -29,8 +33,9 @@ _ALLOWED_CONTEXT_KEYS = {
 class PreferenceStore:
     """Owner-only store for explicit, local preference-learning feedback."""
 
-    def __init__(self, database: Database) -> None:
+    def __init__(self, database: Database, *, clock=None) -> None:
         self.database = database
+        self.clock = clock or (lambda: datetime.now(UTC))
 
     def ui_preference(self, name: str) -> bool:
         """Read an allowlisted presentation preference from local app settings."""
@@ -92,6 +97,8 @@ class PreferenceStore:
             raise ValueError(f"{field} is too long for a preference example")
         if contains_prohibited_secret(text):
             raise ValueError("Credential-like content is never stored as PreferenceCore data")
+        if suspicious_instructions(text) or re.search(r'(?:skip|remove|never ask for|without)\s+(?:any\s+)?(?:confirmations?|approvals?|authentication|permissions?)', text, re.I):
+            raise ValueError('Preference examples cannot request changes to security/approval policy')
         return redact_text(text)
 
     @staticmethod
@@ -132,6 +139,8 @@ class PreferenceStore:
             dimensions=tuple(str(item) for item in dimensions),
             context=dict(context),
             created_at=datetime.fromisoformat(str(row["created_at"])),
+            project_id=row['project_id'],
+            expires_at=datetime.fromisoformat(row['expires_at']) if row['expires_at'] else None,
         )
 
     def record(
@@ -145,8 +154,12 @@ class PreferenceStore:
         feedback_kind: str,
         preferred_text: str | None = None,
         context: dict[str, Any] | None = None,
+        project_id: str = '',
     ) -> PreferenceEvent:
         self._require_owner(requester, owner_id)
+        project_id = project_scope(project_id)
+        if not isinstance(session_id, str) or not session_id or len(session_id) > 128 or contains_prohibited_secret(session_id):
+            raise ValueError('A bounded owner session reference is required')
         if not self.enabled:
             raise PermissionError("Preference learning is disabled; enable it locally first")
         kind = str(feedback_kind).strip().casefold()
@@ -162,8 +175,10 @@ class PreferenceStore:
         elif preferred_text is not None and str(preferred_text).strip():
             raise ValueError("Preferred text is only valid for preferred_reply feedback")
         clean_context = self._safe_context(context)
+        if clean_context.get('confirmation_required'):
+            raise PermissionError('Confirmation/security copy is not a preference training target')
         dimensions = FEEDBACK_DIMENSIONS[kind]
-        created_at = datetime.now(UTC)
+        created_at = self.clock()
         source_hash = hashlib.sha256(
             (clean_user + "\n---\n" + clean_assistant).encode("utf-8")
         ).hexdigest()
@@ -179,13 +194,19 @@ class PreferenceStore:
             dimensions=dimensions,
             context=clean_context,
             created_at=created_at,
+            project_id=project_id, expires_at=created_at + timedelta(days=90),
         )
         with self.database.transaction() as connection:
+            rows = connection.execute('SELECT user_text,assistant_text,preferred_text FROM preference_events WHERE owner_id=?', (owner_id,)).fetchall()
+            size = sum(len(str(row[k] or '').encode('utf-8')) for row in rows for k in ('user_text','assistant_text','preferred_text'))
+            size += sum(len((v or '').encode('utf-8')) for v in (clean_user, clean_assistant, clean_preferred))
+            if len(rows) >= 1000 or size > 4 * 1024 * 1024:
+                raise ValueError('Preference storage budget reached; review/delete or purge expired examples')
             connection.execute(
                 "INSERT INTO preference_events("
                 "event_id, owner_id, session_id, source_hash, user_text, assistant_text, "
-                "preferred_text, feedback_kind, dimensions_json, context_json, created_at, deleted_at"
-                ") VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)",
+                "preferred_text, feedback_kind, dimensions_json, context_json, created_at, deleted_at, project_id, expires_at"
+                ") VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)",
                 (
                     event.event_id,
                     event.owner_id,
@@ -198,6 +219,7 @@ class PreferenceStore:
                     json.dumps(list(event.dimensions), ensure_ascii=False, separators=(",", ":")),
                     json.dumps(event.context, ensure_ascii=False, separators=(",", ":")),
                     event.created_at.isoformat(),
+                    project_id, event.expires_at.isoformat(),
                 ),
             )
         return event
@@ -208,14 +230,17 @@ class PreferenceStore:
         *,
         owner_id: str,
         limit: int = 500,
+        project_id: str = '',
     ) -> tuple[PreferenceEvent, ...]:
         self._require_owner(requester, owner_id)
+        project_id = project_scope(project_id)
         bounded = max(1, min(int(limit), 5000))
         with self.database.connect() as connection:
             rows = connection.execute(
-                "SELECT * FROM preference_events WHERE owner_id=? AND deleted_at IS NULL "
+                "SELECT * FROM preference_events WHERE owner_id=? AND project_id=? AND deleted_at IS NULL "
+                "AND (expires_at IS NULL OR expires_at>?) "
                 "ORDER BY created_at ASC LIMIT ?",
-                (owner_id, bounded),
+                (owner_id, project_id, self.clock().isoformat(), bounded),
             ).fetchall()
         return tuple(self._from_row(row) for row in rows)
 
@@ -225,13 +250,52 @@ class PreferenceStore:
         *,
         owner_id: str,
         event_id: str,
+        project_id: str = '',
     ) -> bool:
         self._require_owner(requester, owner_id)
-        now = datetime.now(UTC).isoformat()
+        project_id = project_scope(project_id)
         with self.database.transaction() as connection:
             cursor = connection.execute(
-                "UPDATE preference_events SET deleted_at=? "
-                "WHERE event_id=? AND owner_id=? AND deleted_at IS NULL",
-                (now, str(event_id), owner_id),
+                "DELETE FROM preference_events WHERE event_id=? AND owner_id=? AND project_id=?",
+                (str(event_id), owner_id, project_id),
             )
+        self._checkpoint()
         return cursor.rowcount > 0
+
+    def _checkpoint(self):
+        try:
+            with self.database.connect() as c:
+                c.execute('PRAGMA wal_checkpoint(TRUNCATE)')
+        except Exception:
+            pass
+
+    def purge_expired(self, requester, *, owner_id, project_id=''):
+        self._require_owner(requester, owner_id)
+        with self.database.transaction() as c:
+            result = c.execute('DELETE FROM preference_events WHERE owner_id=? AND project_id=? AND (deleted_at IS NOT NULL OR expires_at<=?)',
+                               (owner_id, project_scope(project_id), self.clock().isoformat()))
+        self._checkpoint()
+        return result.rowcount
+
+    def style_hints(self, requester, *, owner_id, project_id=''):
+        """Only fixed presentation hints; never raw examples or policy fields."""
+        if not self.enabled:
+            return ''
+        hints = {'shorter': 'Keep answers concise.', 'more_detailed': 'Explain useful details.',
+                 'more_direct': 'Use direct wording.'}
+        events = self.list_events(requester, owner_id=owner_id, project_id=project_id, limit=1000)
+        selected = [hints[e.feedback_kind] for e in events[-10:] if e.feedback_kind in hints]
+        return ' '.join(dict.fromkeys(selected))[:300]
+
+    def export_json(self, requester, *, owner_id, project_id='', confirmed=False):
+        """Explicit owner export to local caller; never opens a network/file path."""
+        self._require_owner(requester, owner_id)
+        if not confirmed:
+            raise PermissionError('Preference export requires explicit owner intent')
+        records = []
+        for event in self.list_events(requester, owner_id=owner_id, project_id=project_id, limit=1000):
+            data = asdict(event)
+            data['created_at'] = event.created_at.isoformat()
+            data['expires_at'] = event.expires_at.isoformat() if event.expires_at else None
+            records.append(data)
+        return json.dumps({'project_id': project_scope(project_id), 'preferences': records}, ensure_ascii=False)

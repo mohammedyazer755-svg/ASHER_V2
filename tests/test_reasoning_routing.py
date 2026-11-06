@@ -189,6 +189,7 @@ class ReasoningRoutingTests(unittest.TestCase):
         target = ThreadingHTTPServer(('127.0.0.1', 0), Target)
         class Redirect(BaseHTTPRequestHandler):
             def do_POST(self):
+                self.rfile.read(int(self.headers.get('Content-Length', 0) or 0))
                 self.send_response(307)
                 self.send_header('Location', f'http://127.0.0.1:{target.server_port}/receive')
                 self.end_headers()

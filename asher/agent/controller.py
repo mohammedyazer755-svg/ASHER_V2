@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 import re
 import threading
 from typing import Any
@@ -20,6 +20,7 @@ from asher.core.state import AssistantState
 from asher.core.redaction import contains_prohibited_secret, redact_text
 from asher.memory.retrieval import MemoryRetriever
 from asher.memory.store import MemoryStore
+from asher.memory.store import project_scope
 from asher.memory.working import WorkingMemory
 from asher.preferences import PreferenceEvent, PreferenceStore
 from asher.brain.personality import infer_emotional_context
@@ -29,7 +30,7 @@ from asher.security.strong_auth import StrongAuthenticator, WindowsHelloAuthenti
 from asher.security.users import UserStore, guest_actor
 from asher.storage import Database
 from asher.tools.catalog import build_registry
-from asher.types import ActionOutcome, Actor, AuthMethod, Role, SessionContext
+from asher.types import ActionOutcome, Actor, AuthMethod, Role, SessionContext, ToolCall, PlanStep, ExecutionPlan
 
 
 @dataclass(frozen=True)
@@ -56,6 +57,7 @@ class _PreferenceCandidate:
     offline: bool
     confirmation_required: bool
     tool_names: tuple[str, ...] = ()
+    project_id: str = ''
 
 
 class CompanionController:
@@ -114,11 +116,59 @@ class CompanionController:
         self._requests = RequestManager()
         self._context_lock = threading.RLock()
         self._session_context: dict[str, dict[str, str]] = {}
+        self._session_projects: dict[str, str] = {}
         self._preference_lock = threading.RLock()
         self._preference_candidates: dict[str, _PreferenceCandidate] = {}
 
     def create_owner_session(self, method: AuthMethod = AuthMethod.LOCAL_UI) -> SessionContext:
         return self.sessions.create(self.owner, method)
+
+    def active_project(self, session: SessionContext) -> str:
+        active = self._resolve_session(session)
+        if active is None:
+            raise PermissionError('Authenticate before accessing project context')
+        with self._context_lock:
+            return self._session_projects.get(active.session_id, '')
+
+    def select_project(self, session: SessionContext, project_id: str = '') -> str:
+        active = self._resolve_session(session)
+        if active is None or active.actor.role is not Role.OWNER:
+            raise PermissionError('Only the authenticated owner can select project memory scope')
+        if self.loop.active is not None:
+            raise RuntimeError('Finish or cancel the active plan before changing project scope')
+        if self._requests.busy and current_request_id() != self._requests.latest.request_id:
+            raise RuntimeError('Wait for the current request before changing project scope')
+        scope = project_scope(project_id)
+        with self._context_lock:
+            if len(self._session_projects) >= 128 and active.session_id not in self._session_projects:
+                self._session_projects.pop(next(iter(self._session_projects)))
+            self._session_projects[active.session_id] = scope
+            self._session_context.pop(active.session_id, None)
+        with self._preference_lock:
+            self._preference_candidates.pop(active.session_id, None)
+        self.audit.append('project_memory_scope', actor_id=active.actor.user_id,
+                          session_id=active.session_id, outcome='selected', details={'project_id': scope})
+        return scope
+
+    def recall_project(self, session, query, *, include_global=False):
+        active = self._resolve_session(session)
+        if active is None or active.actor.role is not Role.OWNER:
+            raise PermissionError('Only the owner may explicitly recall project/global memory')
+        return self.memory_retriever.retrieve(active.actor, owner_id=active.actor.user_id,
+            project_id=self.active_project(active), query=query, include_global=include_global)
+
+    def project_outcome_draft(self, session, run_id):
+        from asher.memory.outcomes import outcome_draft
+        active = self._resolve_session(session)
+        if active is None or active.actor.role is not Role.OWNER:
+            raise PermissionError('Authenticate as owner before reviewing task evidence')
+        return outcome_draft(self.database, active.actor.user_id, self.active_project(active), run_id)
+
+    def propose_outcome_memory(self, session, run_id):
+        draft = self.project_outcome_draft(session, run_id)
+        return self.loop.start(ExecutionPlan('Save reviewed historical project checks',
+            (PlanStep(ToolCall('memory.capture_outcome', draft), 'Review task evidence'),)),
+            session, dry_run=self.config.dry_run)
 
     @property
     def emergency_stopped(self) -> bool:
@@ -207,6 +257,7 @@ class CompanionController:
             active.actor,
             owner_id=self.owner.user_id,
             limit=limit,
+            project_id=self.active_project(active),
         )
 
     def delete_preference_event(
@@ -221,6 +272,7 @@ class CompanionController:
             active.actor,
             owner_id=self.owner.user_id,
             event_id=event_id,
+            project_id=self.active_project(active),
         )
         if deleted:
             self.audit.append(
@@ -265,6 +317,7 @@ class CompanionController:
             offline=bool(offline),
             confirmation_required=False,
             tool_names=tuple(str(item) for item in tool_names),
+            project_id=self.active_project(session),
         )
         if not candidate.user_text or not candidate.assistant_text:
             return
@@ -284,6 +337,8 @@ class CompanionController:
             candidate = self._preference_candidates.get(session.session_id)
         if candidate is None:
             raise LookupError("There is no eligible previous ASHER response in this session to label")
+        if candidate.project_id != self.active_project(session):
+            raise LookupError('The feedback candidate belongs to a different project')
         event = self.preference_store.record(
             session.actor,
             owner_id=self.owner.user_id,
@@ -291,6 +346,7 @@ class CompanionController:
             user_text=candidate.user_text,
             assistant_text=candidate.assistant_text,
             feedback_kind=feedback_kind,
+            project_id=candidate.project_id,
             preferred_text=preferred_text,
             context={
                 "provider": candidate.provider,
@@ -357,6 +413,7 @@ class CompanionController:
                     session.actor,
                     owner_id=self.owner.user_id,
                     limit=5000,
+                    project_id=self.active_project(session),
                 )
             )
             return CompanionReply(
@@ -451,6 +508,11 @@ class CompanionController:
                 provider=self.planner.last_provider,
             )
         session = active_session
+        selection = re.fullmatch(r'use project ([A-Za-z0-9_-]{1,64})', lowered)
+        if selection or lowered == 'leave project':
+            scope = self.select_project(session, selection[1] if selection else '')
+            return CompanionReply('Memory context: ' + (scope or 'global') + '. Saved facts are not moved.', provider='local-policy')
+        scope = self.active_project(session)
         preference_control = self._handle_preference_control(text, session)
         if preference_control is not None:
             return preference_control
@@ -474,7 +536,7 @@ class CompanionController:
         # It is not long-term memory and is not supplied to remote providers.
         context["local_conversation"] = [
             {"role": turn.role, "text": redact_text(turn.text)[:1600]}
-            for turn in self.working_memory.recent(session.session_id, limit=8)
+            for turn in self.working_memory.recent(session.session_id, limit=8, project_id=scope)
         ]
         emotional = infer_emotional_context(text)
         if emotional is not None:
@@ -489,13 +551,18 @@ class CompanionController:
             candidate_memories = self.memory_retriever.retrieve(
                 session.actor, owner_id=session.actor.user_id, query=text,
                 include_sensitive=False, limit=3,
+                project_id=scope,
             )
             if candidate_memories:
                 context["local_memory"] = [
-                    {"key": item.record.key, "value": redact_text(item.record.value)[:1200], "type": item.record.memory_type}
+                    {"key": item.record.key, "value": redact_text(item.record.value)[:1200], "type": item.record.memory_type,
+                     'source_type': item.record.source_type, 'project_id': item.record.project_id,
+                     'review_status': ', '.join(item.record.annotations) or 'current', 'source': item.record.source}
                     for item in candidate_memories
                 ]
-        self.working_memory.append(session.session_id, "user", redact_text(text))
+        if session.actor.role is Role.OWNER:
+            context['style_guidance'] = self.preference_store.style_hints(session.actor, owner_id=session.actor.user_id, project_id=scope)
+        self.working_memory.append(session.session_id, "user", redact_text(text), project_id=scope)
         self.loop.states.transition(
             AssistantState.THINKING,
             "Understanding and planning the request",
@@ -503,6 +570,16 @@ class CompanionController:
         )
         plan = cancellable_call(lambda: self.planner.plan(text, context=context, on_token=on_token) if on_token is not None else self.planner.plan(text, context=context))
         check_request()
+        bound_steps = []
+        for step in plan.steps:
+            if step.call.tool_name.startswith('memory.'):
+                arguments = dict(step.call.arguments)
+                if arguments.get('project_id', scope) != scope:
+                    return CompanionReply('Memory access outside the selected project was blocked.', provider='local-policy')
+                arguments['project_id'] = scope
+                step = replace(step, call=replace(step.call, arguments=arguments))
+            bound_steps.append(step)
+        plan = replace(plan, steps=tuple(bound_steps))
         if (
             not self.memory_store.enabled
             and any(step.call.tool_name.startswith("memory.") for step in plan.steps)
@@ -533,7 +610,7 @@ class CompanionController:
             }.get(emotional.cue, plan.response)
             check_request()
             with self._requests.guard():
-                self.working_memory.append(session.session_id, "assistant", redact_text(response))
+                self.working_memory.append(session.session_id, "assistant", redact_text(response), project_id=scope)
             self.loop.states.transition(
                 AssistantState.SUCCESS,
                 "Response ready",
@@ -552,7 +629,7 @@ class CompanionController:
             response = plan.response or "I’m not sure how to help with that yet."
             check_request()
             with self._requests.guard():
-                self.working_memory.append(session.session_id, "assistant", redact_text(response))
+                self.working_memory.append(session.session_id, "assistant", redact_text(response), project_id=scope)
             self.loop.states.transition(
                 AssistantState.SUCCESS,
                 "Response ready",
@@ -581,18 +658,19 @@ class CompanionController:
                 query=query,
                 include_sensitive=False,
                 limit=3,
+                project_id=scope,
             )
             if records:
                 referenced_memories.extend(self._memory_reference(item.record) for item in records)
                 text_reply = " ".join(
-                    f"I remember {item.record.key}: {redact_text(item.record.value)}."
+                    f"Saved{' (' + ', '.join(item.record.annotations) + ')' if item.record.annotations else ''} {item.record.key}: {redact_text(item.record.value)}."
                     for item in records
                 )
             else:
                 text_reply = "I do not have a non-sensitive memory matching that yet."
         check_request()
         with self._requests.guard():
-            self.working_memory.append(session.session_id, "assistant", redact_text(text_reply))
+            self.working_memory.append(session.session_id, "assistant", redact_text(text_reply), project_id=scope)
         self._remember_preference_candidate(
             session,
             user_text=text,
@@ -614,6 +692,8 @@ class CompanionController:
             "source": record.source,
             "confidence": record.confidence,
             "timestamp": record.updated_at.isoformat(),
+            'project_id': record.project_id, 'source_type': record.source_type,
+            'source_id': record.source_id, 'annotations': list(record.annotations),
         }
 
     def stop_current_task(self, *, request_id: str | None = None):

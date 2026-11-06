@@ -890,9 +890,13 @@ class CompanionDesktopController:
         return self._memory
 
     def _require_strong_auth(self, action: str, target: str) -> None:
-        result = self._strong_auth.verify(f"Authorize ASHER {action}: {target}")
+        session = self._active_owner_session()
+        scope = self.companion.active_project(session)
+        result = self._strong_auth.verify(f"Authorize ASHER {action}: {target}; memory scope: {scope or 'global'}")
         if not result.verified:
             raise PermissionError("Device authentication was not verified; no change was made")
+        if self.companion._resolve_session(session) is None or self.companion.active_project(session) != scope:
+            raise PermissionError('Session/project changed during authentication; obtain a fresh preview')
 
     def _ui_memory(self, record: StoreMemoryRecord) -> MemoryRecord:
         # The storage layer intentionally has only normal/sensitive semantics;
@@ -907,6 +911,8 @@ class CompanionDesktopController:
             updated_at=record.updated_at,
             source=record.source,
             confidence=record.confidence,
+            project_id=record.project_id, source_type=record.source_type, source_id=record.source_id,
+            review_at=record.review_at, expires_at=record.expires_at, annotations=record.annotations,
         )
 
     def list_memories(self) -> tuple[MemoryRecord, ...]:
@@ -915,6 +921,7 @@ class CompanionDesktopController:
             session.actor,
             owner_id=session.actor.user_id,
             include_sensitive=True,
+            project_id=self.companion.active_project(session),
         )
         return tuple(self._ui_memory(item) for item in records)
 
@@ -961,6 +968,7 @@ class CompanionDesktopController:
             sensitivity=self._storage_sensitivity(sensitivity),
             consented=consented,
             confirmed=True,
+            project_id=self.companion.active_project(session), owner_session_id=session.session_id,
         )
         self.companion.audit.append(
             "ui_memory_create",
@@ -980,7 +988,7 @@ class CompanionDesktopController:
         consented: bool = False,
     ) -> MemoryRecord:
         session = self._active_owner_session()
-        current = self._memory_store.get(session.actor, memory_id)
+        current = self._memory_store.get(session.actor, memory_id, project_id=self.companion.active_project(session))
         if current is None:
             raise KeyError("Memory was not found")
         if sensitivity == "sensitive" or current.sensitivity == "sensitive":
@@ -994,6 +1002,7 @@ class CompanionDesktopController:
             sensitivity=self._storage_sensitivity(sensitivity),
             consented=consented,
             confirmed=True,
+            project_id=self.companion.active_project(session), owner_session_id=session.session_id,
         )
         self.companion.audit.append(
             "ui_memory_update",
@@ -1006,11 +1015,11 @@ class CompanionDesktopController:
 
     def delete_memory(self, memory_id: str) -> bool:
         session = self._active_owner_session()
-        current = self._memory_store.get(session.actor, memory_id)
+        current = self._memory_store.get(session.actor, memory_id, project_id=self.companion.active_project(session), include_expired=True)
         if current is None:
             return False
         self._require_strong_auth("delete memory", current.key)
-        deleted = self._memory_store.delete(session.actor, memory_id, confirmed=True)
+        deleted = self._memory_store.delete(session.actor, memory_id, confirmed=True, project_id=self.companion.active_project(session))
         if deleted:
             self.companion.audit.append(
                 "ui_memory_delete",
@@ -1083,12 +1092,14 @@ class CompanionDesktopController:
             owner_id=self.companion.owner.user_id,
             include_sensitive=True,
             limit=1000,
+            project_id=self.companion.active_project(session),
         )
         try:
             exported = self._memory_store.export_json(
                 session.actor,
                 owner_id=self.companion.owner.user_id,
                 destination=selected_path,
+                project_id=self.companion.active_project(session),
             )
         except Exception:
             self._audit_memory_export(

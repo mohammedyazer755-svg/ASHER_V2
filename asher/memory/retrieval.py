@@ -36,6 +36,8 @@ class MemoryRetriever:
         query: str,
         limit: int = 5,
         include_sensitive: bool = False,
+        project_id: str = '',
+        include_global: bool = False,
     ) -> list[RetrievedMemory]:
         if not self.store.enabled:
             return []
@@ -47,8 +49,9 @@ class MemoryRetriever:
             owner_id=owner_id,
             include_sensitive=include_sensitive,
             limit=500,
+            project_id=project_id, include_global=include_global,
         )
-        now = datetime.now(UTC)
+        now = self.store.clock()
         scored: list[RetrievedMemory] = []
         for record in candidates:
             record_tokens = _tokens(f"{record.key} {record.value} {record.memory_type}")

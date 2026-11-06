@@ -63,7 +63,10 @@ def format_turn_extras_html(turn):
         identity = quote(str(memory.get("memory_id", "")), safe="")
         if not identity:
             continue
-        parts.append(f'<div style="margin-top:8px;color:{PALETTE["secondary"]};">Memory referenced: <strong>{key}</strong> '
+        provenance = html.escape(' · '.join(str(item) for item in
+            (memory.get('project_id') or 'global', memory.get('source_type') or memory.get('source') or 'unknown',
+             ', '.join(memory.get('annotations', []))) if item))
+        parts.append(f'<div style="margin-top:8px;color:{PALETTE["secondary"]};">Memory referenced: <strong>{key}</strong> ({provenance}) '
                      f'<a href="asher-memory://edit/{identity}">Correct this memory</a> · '
                      f'<a href="asher-memory://delete/{identity}">Delete</a></div>')
     for action in recovery_actions(getattr(turn, "error_code", ""), turn.message):
