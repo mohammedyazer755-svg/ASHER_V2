@@ -34,8 +34,8 @@ class ConsolidatedUiTests(unittest.TestCase):
 
     def test_primary_navigation_routes_to_home_activity_and_memory(self):
         buttons = self.window._nav_buttons
-        self.assertEqual([b.toolTip() for b in buttons], ['Conversation', 'Activity', 'Memory', 'Settings'])
-        for button, target in zip(buttons, [self.window.home, self.window.activity_page, self.window.memory_page, self.window.settings_page]):
+        self.assertEqual([b.toolTip() for b in buttons], ['Conversation', 'Tasks', 'Activity', 'Memory', 'Settings'])
+        for button, target in zip(buttons, [self.window.home, self.window.tasks_page, self.window.activity_page, self.window.memory_page, self.window.settings_page]):
             button.click()
             self.assertIs(self.window.stack.currentWidget(), target)
             self.assertTrue(button.isChecked())

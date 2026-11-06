@@ -4,6 +4,7 @@ from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QPushButton, QStackedWidget, QVBoxLayout
 from typing import Any
 from .activity_view import ActivityPage, ConversationPage
+from .tasks_view import TasksPage
 from .approvals_view import ConfirmationPage
 from .base_page import _label
 from .companion_view import CompanionModePage
@@ -13,7 +14,7 @@ from .safety_view import PermissionsPage, UsersPage
 from .settings_view import DiagnosticsPage, SettingsPage
 from .widgets import AmbientWorkspace, BrandMark, StatusChipLabel, VectorNavButton
 
-NAV_ITEMS = (("Conversation", "conversation"), ("Activity", "activity"), ("Memory", "memory"), ("Settings", "settings"))
+NAV_ITEMS = (("Conversation", "conversation"), ("Tasks", "activity"), ("Activity", "activity"), ("Memory", "memory"), ("Settings", "settings"))
 
 
 class WorkspaceMixin:
@@ -170,6 +171,7 @@ class WorkspaceMixin:
         self.users_page = UsersPage(self)
         self.permissions_page = PermissionsPage(self)
         self.activity_page = ActivityPage(self)
+        self.tasks_page = TasksPage(self)
         self.settings_page = SettingsPage(self)
         self.diagnostics_page = DiagnosticsPage(self)
         pages = (
@@ -180,6 +182,7 @@ class WorkspaceMixin:
             ("Users & VoiceGuard", self.users_page),
             ("Permissions", self.permissions_page),
             ("Activity log", self.activity_page),
+            ("Tasks", self.tasks_page),
             ("Settings", self.settings_page),
             ("Diagnostics", self.diagnostics_page),
         )

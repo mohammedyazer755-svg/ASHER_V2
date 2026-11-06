@@ -6,6 +6,7 @@ import threading
 from dataclasses import dataclass, field, replace
 from typing import Any
 from uuid import uuid4
+from asher.agent.jobs import JobBudget, JobBlocked
 
 from asher.core.cancellation import CancelledError, CancellationToken, EmergencyStop
 from asher.core.requests import current_request, current_request_id, RequestContext, request_scope
@@ -13,7 +14,7 @@ from asher.core.state import AssistantState, StateStore
 from asher.security.audit import AuditLog
 from asher.security.confirmations import ConfirmationStore
 from asher.tools.registry import ToolContext, ToolRegistry
-from asher.types import ActionOutcome, AuthMethod, ExecutionPlan, SessionContext, TaskRequest, ToolCall, ToolResult
+from asher.types import ActionOutcome, AuthMethod, Evidence, EvidenceGrade, ExecutionPlan, SessionContext, TaskRequest, ToolCall, ToolResult, VerificationResult
 
 
 @dataclass(frozen=True)
@@ -60,6 +61,8 @@ class ActiveExecution:
     attempts: dict[int, int] = field(default_factory=dict)
     waiting_confirmation_id: str | None = None
     paused: bool = False
+    pause_requested: bool = False
+    execution_lock: Any = field(default_factory=threading.Lock, repr=False)
     unlink_request: Any = field(default=lambda: None, repr=False)
 
 
@@ -73,13 +76,17 @@ class AgentLoop:
         emergency_stop: EmergencyStop | None = None,
         states: StateStore | None = None,
         max_retries: int = 1,
+        jobs=None,
+        budget: JobBudget | None = None,
     ) -> None:
         self.registry = registry
         self.confirmations = confirmations
         self.audit = audit
         self.emergency_stop = emergency_stop or EmergencyStop()
         self.states = states or StateStore()
-        self.max_retries = max(0, max_retries)
+        self.max_retries = min(2, max(0, max_retries))
+        self.jobs = jobs
+        self.budget = budget or JobBudget()
         self._lock = threading.RLock()
         self._active: ActiveExecution | None = None
 
@@ -108,6 +115,12 @@ class AgentLoop:
             request = TaskRequest(plan.request_id, session.actor, session.session_id, plan.goal,
                                   plan.source, tuple(step.call.tool_name for step in plan.steps),
                                   plan.request_id, dry_run)
+            if self.jobs:
+                try:
+                    self.jobs.create(plan, session, self.registry, dry_run, self.budget)
+                except JobBlocked as error:
+                    unlink()
+                    return [ExecutionUpdate('denied', str(error), plan.plan_id, request_id=plan.request_id)]
             self.emergency_stop.register(token)
             self._active = ActiveExecution(plan=plan, session=session, token=token, dry_run=dry_run,
                                            request=request, unlink_request=unlink)
@@ -119,8 +132,13 @@ class AgentLoop:
     def _run_until_pause(self, active: ActiveExecution) -> list[ExecutionUpdate]:
         if self.active is not active:
             return []
-        with request_scope(RequestContext(active.plan.request_id or active.plan.plan_id, active.token)):
-            return self._run_active(active)
+        if not active.execution_lock.acquire(blocking=False):
+            return [ExecutionUpdate('busy', 'A worker is already executing this plan.', active.plan.plan_id, request_id=active.plan.request_id)]
+        try:
+            with request_scope(RequestContext(active.plan.request_id or active.plan.plan_id, active.token)):
+                return self._run_active(active)
+        finally:
+            active.execution_lock.release()
 
     def _run_active(self, expected: ActiveExecution) -> list[ExecutionUpdate]:
         updates: list[ExecutionUpdate] = []
@@ -133,6 +151,9 @@ class AgentLoop:
                     updates.append(self._finish_cancelled(active))
                     return updates
                 if active.paused or active.waiting_confirmation_id:
+                    return updates
+                if active.pause_requested and active.next_index < len(active.plan.steps):
+                    updates.append(self._pause(active, 'Paused at a completed step boundary.'))
                     return updates
                 if active.next_index >= len(active.plan.steps):
                     updates.append(self._finish_success(active))
@@ -172,7 +193,13 @@ class AgentLoop:
                           "source": active.plan.source, "source_confidence": active.plan.source_confidence},
                 request_id=active.plan.request_id,
             )
+            deadline_timer = None
             try:
+                if self.jobs:
+                    remaining = self.jobs.before_step(active.plan.plan_id, index)
+                    deadline_timer = threading.Timer(remaining, lambda: active.token.cancel('Job deadline exceeded'))
+                    deadline_timer.daemon = True
+                    deadline_timer.start()
                 self.states.transition(
                     AssistantState.EXECUTING,
                     step.description or f"Executing {step.call.tool_name}",
@@ -182,9 +209,18 @@ class AgentLoop:
                     request_id=active.plan.request_id,
                 )
                 result = self.registry.execute(step.call, context)
+                if self.jobs:
+                    self.jobs.fault('effect_returned', active.plan.plan_id, index)
+                    self.jobs.acknowledge(active.plan.plan_id, index, result)
             except CancelledError as error:
                 updates.append(self._finish_cancelled(active, str(error)))
                 return updates
+            except JobBlocked as error:
+                updates.append(self._pause(active, str(error)))
+                return updates
+            finally:
+                if deadline_timer:
+                    deadline_timer.cancel()
             if active.token.cancelled or self.emergency_stop.latched:
                 updates.append(self._finish_cancelled(active, active.token.reason or "Emergency stop activated"))
                 return updates
@@ -233,6 +269,7 @@ class AgentLoop:
                         step_index=index,
                         request_id=active.plan.request_id,
                     )
+                    active.token.wait(min(1.0, .1 * (2 ** attempt)))
                     continue
                 updates.append(self._finish_failure(active, result.message))
                 return updates
@@ -305,7 +342,17 @@ class AgentLoop:
                         request_id=active.plan.request_id,
                     )
                 ]
-            active.paused = False
+            step = active.plan.steps[active.next_index]
+            previous = next((r for r in reversed(active.results) if r.step_id == step.step_id), None)
+            definition = self.registry.get(step.call.tool_name)
+            if previous and previous.outcome is ActionOutcome.PAUSED and (
+                not definition or not definition.idempotent or step.call.tool_name.startswith('web.')
+            ):
+                return [ExecutionUpdate('paused', 'External reconciliation is required; this operation will not be replayed.',
+                                        active.plan.plan_id, request_id=active.plan.request_id)]
+            active.paused = active.pause_requested = False
+            if self.jobs:
+                self.jobs.set_status(active.plan.plan_id, 'running')
         self.states.transition(
             AssistantState.EXECUTING,
             "Resuming paused plan",
@@ -320,6 +367,57 @@ class AgentLoop:
             outcome="resumed",
             details={"plan_id": active.plan.plan_id},
         )
+        return self._run_until_pause(active)
+
+    def pause(self) -> list[ExecutionUpdate]:
+        with self._lock:
+            active = self._active
+            if active is None:
+                return [ExecutionUpdate('error', 'There is no active task.')]
+            active.pause_requested = True
+            if self.jobs:
+                self.jobs.set_status(active.plan.plan_id, 'pause_requested')
+        return [ExecutionUpdate('paused', 'Pause requested; the current operation must reach a safe boundary.', active.plan.plan_id)]
+
+    def recover(self, plan: ExecutionPlan, session: SessionContext) -> list[ExecutionUpdate]:
+        """Reattach an exact supplied plan, never deserialize credentials/approvals."""
+        if not self.jobs:
+            return [ExecutionUpdate('denied', 'Durable recovery is unavailable.')]
+        with self._lock:
+            if self._active or self.emergency_stop.latched:
+                return [ExecutionUpdate('denied', 'Stop is latched or another task is active.')]
+            steps = []
+            for step in plan.steps:
+                definition = self.registry.get(step.call.tool_name)
+                steps.append(replace(step, call=replace(step.call, confirmation=None),
+                    expected_postcondition=step.expected_postcondition or (definition.expected_postcondition if definition else ''),
+                    verification_method=step.verification_method or (definition.verification_method if definition else '')))
+            plan = replace(plan, steps=tuple(steps))
+            try:
+                saved, saved_steps = self.jobs.claim(plan.plan_id, plan, session, self.registry)
+            except JobBlocked as error:
+                return [ExecutionUpdate('denied', str(error), plan.plan_id)]
+            plan = replace(plan, request_id=saved['request_id'])
+            token = CancellationToken()
+            root = current_request()
+            unlink = root.cancellation.add_callback(token.cancel) if root else lambda: None
+            request = TaskRequest(plan.request_id, session.actor, session.session_id, plan.goal,
+                                  plan.source, tuple(step.call.tool_name for step in plan.steps),
+                                  plan.request_id, bool(saved['dry_run']))
+            active = ActiveExecution(plan, session, token, bool(saved['dry_run']), request=request,
+                                     next_index=saved['next_index'], unlink_request=unlink)
+            for row, step in zip(saved_steps, plan.steps):
+                active.attempts[row['ordinal']] = row['attempts']
+                if row['ordinal'] < active.next_index:
+                    verified = row['status'] == 'verified'
+                    evidence = (Evidence('historical_checkpoint', 'Outcome recorded before restart', source='sqlite.job_checkpoint'),)
+                    verification = VerificationResult(EvidenceGrade.CONFIRMED, step.expected_postcondition,
+                        step.verification_method, evidence) if verified else None
+                    active.results.append(ToolResult(step.call.call_id, step.call.tool_name, True, row['status'],
+                        'Previously recorded outcome; not a new observation.', evidence=evidence,
+                        dry_run=row['status'] == 'dry_run', step_id=step.step_id, request_id=plan.request_id, verification=verification))
+            self.emergency_stop.register(token)
+            self._active = active
         return self._run_until_pause(active)
 
     def reject(self, confirmation_id: str, session: SessionContext) -> list[ExecutionUpdate]:
@@ -380,6 +478,8 @@ class AgentLoop:
             ActionOutcome.VERIFIED: "Plan completed with verified postconditions.",
             ActionOutcome.DISPATCHED_UNVERIFIED: "Steps were dispatched, but some requested postconditions remain unverified.",
         }[outcome]
+        if self.jobs:
+            self.jobs.set_status(active.plan.plan_id, outcome.value)
         self.states.transition(AssistantState.DISPATCHED_UNVERIFIED if outcome is ActionOutcome.DISPATCHED_UNVERIFIED else AssistantState.SUCCESS,
                                message, plan_id=active.plan.plan_id, outcome=outcome.value, request_id=active.plan.request_id)
         self.audit.append("plan_completed", request_id=active.plan.request_id, actor_id=active.session.actor.user_id, session_id=active.session.session_id,
@@ -392,6 +492,8 @@ class AgentLoop:
             if self._active is not active or active.token.cancelled:
                 return ExecutionUpdate("cancelled", "Cancelled by user", active.plan.plan_id, request_id=active.plan.request_id)
             active.paused = True
+        if self.jobs:
+            self.jobs.set_status(active.plan.plan_id, 'paused')
         self.states.transition(AssistantState.PAUSED, message, plan_id=active.plan.plan_id, outcome=ActionOutcome.PAUSED.value,
                                request_id=active.plan.request_id)
         self.audit.append("plan_paused", request_id=active.plan.request_id, actor_id=active.session.actor.user_id,
@@ -402,6 +504,8 @@ class AgentLoop:
     def _finish_failure(self, active: ActiveExecution, message: str) -> ExecutionUpdate:
         if not self._clear_active(active):
             return ExecutionUpdate("cancelled", "Cancelled by user", active.plan.plan_id, request_id=active.plan.request_id)
+        if self.jobs:
+            self.jobs.set_status(active.plan.plan_id, 'failed')
         self.states.transition(AssistantState.ERROR, message, plan_id=active.plan.plan_id, request_id=active.plan.request_id)
         # The user-facing message can contain a contact name, path, or provider
         # detail.  Keep that text in the in-memory/UI state, but record only a
@@ -419,6 +523,8 @@ class AgentLoop:
     def _finish_cancelled(self, active: ActiveExecution, reason: str = "Plan cancelled") -> ExecutionUpdate:
         if not self._clear_active(active):
             return ExecutionUpdate("cancelled", "Cancelled by user", active.plan.plan_id, request_id=active.plan.request_id)
+        if self.jobs:
+            self.jobs.set_status(active.plan.plan_id, 'cancelled')
         self.states.transition(AssistantState.STOPPED, reason, plan_id=active.plan.plan_id, request_id=active.plan.request_id)
         self.audit.append(
             "plan_cancelled",

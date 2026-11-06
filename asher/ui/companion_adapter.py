@@ -653,6 +653,20 @@ class CompanionDesktopController:
                            if item.status in {"running", "queued", "awaiting_confirmation"} else item for item in self._steps]
         return self.status()
 
+    def task_records(self):
+        return self.companion.list_jobs(self._owner_session)
+
+    def pause_task(self):
+        return self.companion.pause_job(self._owner_session)
+
+    def resume_task(self):
+        reply = self.companion.resume_paused(self._owner_session)
+        self._append_tool_outcomes(reply)
+        return reply
+
+    def cancel_saved_task(self, identity):
+        return self.companion.cancel_job(identity, self._owner_session)
+
     def start_push_to_talk(self):
         if self.companion.emergency_stopped or self._closed:
             raise RuntimeError("Voice input is stopped")

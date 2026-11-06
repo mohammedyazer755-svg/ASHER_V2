@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Literal
 
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 
 class _ManagedConnection(sqlite3.Connection):
@@ -66,7 +66,13 @@ class Database:
 
     def migrate(self) -> None:
         with self._migration_lock, self.transaction() as connection:
-            connection.executescript(
+            connection.execute('CREATE TABLE IF NOT EXISTS schema_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)')
+            row = connection.execute("SELECT value FROM schema_meta WHERE key='schema_version'").fetchone()
+            if row and int(row[0]) > SCHEMA_VERSION:
+                raise RuntimeError('Database belongs to a newer ASHER version')
+            # executescript implicitly commits BEGIN IMMEDIATE. Execute this
+            # fixed, statement-only migration individually to preserve atomicity.
+            schema = (
                 """
                 CREATE TABLE IF NOT EXISTS schema_meta (
                     key TEXT PRIMARY KEY,
@@ -142,6 +148,14 @@ class Database:
                 ON preference_events(owner_id, deleted_at, created_at);
                 """
             )
+            for statement in schema.split(';'):
+                if statement.strip():
+                    connection.execute(statement)
+            from asher.agent.jobs import JOB_SCHEMA
+            for statement in JOB_SCHEMA.split(';'):
+                if statement.strip():
+                    connection.execute(statement)
+            connection.execute('INSERT OR IGNORE INTO schema_migrations(version) VALUES (?)', (SCHEMA_VERSION,))
             connection.execute(
                 "INSERT INTO schema_meta(key, value) VALUES('schema_version', ?) "
                 "ON CONFLICT(key) DO UPDATE SET value=excluded.value",

@@ -8,12 +8,13 @@ import threading
 from typing import Any
 
 from asher.agent.loop import AgentLoop, ExecutionUpdate
+from asher.agent.jobs import JobStore, JobBlocked
 from asher.brain.deterministic import ContactResolver, DeterministicPlanner
 from asher.brain.plans import as_execution_plan
 from asher.brain.providers import HybridPlanner, OllamaProvider, OpenAIResponsesProvider
 from asher.config import AsherConfig
-from asher.core.cancellation import EmergencyStop
-from asher.core.requests import RequestManager, traced_request, current_request_id, check_request, cancellable_call, traced_continuation
+from asher.core.cancellation import EmergencyStop, CancellationToken
+from asher.core.requests import RequestManager, RequestContext, request_scope, traced_request, current_request_id, check_request, cancellable_call, traced_continuation
 from asher.core.state import AssistantState
 from asher.core.redaction import contains_prohibited_secret, redact_text
 from asher.memory.retrieval import MemoryRetriever
@@ -86,7 +87,8 @@ class CompanionController:
         # unavailable; tests and deployments may inject another OS-bound
         # authenticator explicitly.
         self.strong_authenticator = strong_authenticator or WindowsHelloAuthenticator()
-        self.loop = AgentLoop(self.registry, self.registry.confirmations, self.audit, emergency_stop=self._emergency_stop)
+        self.jobs = JobStore(self.database)
+        self.loop = AgentLoop(self.registry, self.registry.confirmations, self.audit, emergency_stop=self._emergency_stop, jobs=self.jobs)
         self.planner = HybridPlanner(
             DeterministicPlanner(self.resolver),
             self.registry,
@@ -683,6 +685,49 @@ class CompanionController:
             return CompanionReply(update.message, (update,))
         updates = tuple(self.loop.resume_paused(active_session))
         return CompanionReply(next((item.message for item in reversed(updates) if item.message), "Plan resumed."), updates, offline=self.planner.offline, provider=self.planner.last_provider)
+
+    def list_jobs(self, session: SessionContext):
+        active = self._resolve_session(session)
+        if active is None or active.actor.role is Role.GUEST:
+            raise PermissionError('An authenticated job owner is required')
+        return self.jobs.list_jobs(active.actor.user_id)
+
+    def recover_job(self, plan, session: SessionContext) -> CompanionReply:
+        active = self._resolve_session(session)
+        if active is None or active.actor.role is Role.GUEST:
+            raise PermissionError('Authenticate again before recovering a task')
+        try:
+            identity = self.jobs.request_id(plan.plan_id, active.actor.user_id)
+        except JobBlocked as error:
+            return CompanionReply(str(error), (ExecutionUpdate('denied', str(error)),))
+        # Reserve the same controller request path as a new request, retaining
+        # the durable identity and propagating stop to the recovered worker.
+        with request_scope(RequestContext(identity, CancellationToken())):
+            context = self._requests.begin()
+            try:
+                updates = tuple(self.loop.recover(plan, active))
+                check_request()
+                return CompanionReply(updates[-1].message, updates, request_id=identity)
+            finally:
+                self._requests.finish(context)
+
+    def pause_job(self, session: SessionContext):
+        active = self._resolve_session(session)
+        current = self.loop.active
+        if active is None or current is None or current.session.session_id != active.session_id:
+            raise PermissionError('Only the active task session may pause it')
+        return self.loop.pause()
+
+    def cancel_job(self, job_id: str, session: SessionContext):
+        active = self._resolve_session(session)
+        if active is None or active.actor.role is Role.GUEST:
+            raise PermissionError('Authenticate again before cancelling a task')
+        current = self.loop.active
+        if current and current.plan.plan_id == job_id:
+            if current.session.actor.user_id != active.actor.user_id:
+                raise PermissionError('Task belongs to another actor')
+            return self.loop.cancel()
+        self.jobs.cancel_saved(job_id, active.actor.user_id)
 
     @traced_continuation
     def reject(self, confirmation_id: str, session: SessionContext) -> CompanionReply:

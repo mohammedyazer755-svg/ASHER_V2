@@ -426,7 +426,7 @@ class PlaywrightControllerLoopTests(unittest.TestCase):
                 pass
         self.temp_dir.cleanup()
 
-    def test_checkpoint_pauses_agent_loop_and_resumes_cleanly(self) -> None:
+    def test_checkpoint_cannot_resume_by_blindly_replaying_navigation(self) -> None:
         # A plan with two steps:
         # Step 1: Open CAPTCHA checkpoint page (which pauses)
         # Step 2: Verify protected content (after owner solves it)
@@ -470,8 +470,9 @@ class PlaywrightControllerLoopTests(unittest.TestCase):
         # Owner requests resume
         resume_updates = self.controller.loop.resume_paused(self.session)
         complete_update = next((u for u in resume_updates if u.status == "complete"), None)
-        self.assertIsNotNone(complete_update, "Expected resumed plan to complete successfully")
-        self.assertEqual(complete_update.outcome, ActionOutcome.VERIFIED)
+        self.assertIsNone(complete_update, "Unreconciled browser steps must not be replayed by generic resume")
+        self.assertTrue(self.controller.loop.active.paused)
+        self.assertIn('reconciliation', resume_updates[-1].message)
 
 
 if __name__ == "__main__":
