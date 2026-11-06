@@ -26,11 +26,16 @@ from asher.tools.windows import AppCatalog, WindowsAppTools
 from asher.tools.uia import UIATools, load_profiles
 
 
-def build_registry(config: AsherConfig, database: Database | None = None, *, contact_resolver=None) -> ToolRegistry:
+def build_registry(config: AsherConfig, database: Database | None = None, *, contact_resolver=None,
+                   project_profiles=(), coding_adapters=None) -> ToolRegistry:
     database = database or Database(config.runtime.database)
     audit = AuditLog(config.runtime.audit_log)
     confirmations = ConfirmationStore(config.confirmation_seconds)
     registry = ToolRegistry(policy=PolicyEngine(), confirmations=confirmations, audit=audit)
+    from asher.agent.project_supervisor import ProjectSupervisor
+    registry.project_supervisor = ProjectSupervisor(database, project_profiles, coding_adapters or {})
+    for definition in registry.project_supervisor.definitions():
+        registry.register(definition)
 
     catalog = AppCatalog(application_catalog_path(config.runtime.root))
     for definition in WindowsAppTools(catalog).definitions():

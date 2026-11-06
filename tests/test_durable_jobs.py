@@ -20,7 +20,7 @@ from asher.security.audit import AuditLog
 from asher.security.confirmations import ConfirmationStore
 from asher.security.policy import PolicyEngine, ToolPolicy
 from asher.security.sessions import SessionManager
-from asher.storage import Database
+from asher.storage import Database, SCHEMA_VERSION
 from asher.tools.registry import ToolRegistry, ToolDefinition, successful_result
 from asher.types import Actor, Role, AuthMethod, RiskLevel, ToolCall, PlanStep, ExecutionPlan, Evidence, ToolResult
 
@@ -54,7 +54,7 @@ class DurableJobTests(unittest.TestCase):
         again = Database(self.database.path)
         with again.connect() as c:
             self.assertEqual(c.execute('PRAGMA journal_mode').fetchone()[0], 'wal')
-            self.assertEqual(c.execute("SELECT value FROM schema_meta WHERE key='schema_version'").fetchone()[0], '3')
+            self.assertEqual(c.execute("SELECT value FROM schema_meta WHERE key='schema_version'").fetchone()[0], str(SCHEMA_VERSION))
             self.assertEqual(c.execute("SELECT setting_value FROM app_settings WHERE setting_key='fixture'").fetchone()[0], 'preserve')
 
     def test_future_version_is_not_downgraded(self):

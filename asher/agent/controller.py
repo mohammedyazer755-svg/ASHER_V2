@@ -64,6 +64,8 @@ class CompanionController:
         database: Database | None = None,
         contact_resolver: ContactResolver | None = None,
         strong_authenticator: StrongAuthenticator | None = None,
+        project_profiles=(),
+        coding_adapters=None,
     ) -> None:
         self.config = config or AsherConfig.load()
         self.config.runtime.ensure()
@@ -77,7 +79,8 @@ class CompanionController:
         self.owner = self.users.ensure_owner(self.config.owner_name)
         self.sessions = SessionManager(self.config.session_minutes)
         self.resolver = contact_resolver or _load_contact_resolver()
-        self.registry = build_registry(self.config, self.database, contact_resolver=self.resolver)
+        self.registry = build_registry(self.config, self.database, contact_resolver=self.resolver,
+                                       project_profiles=project_profiles, coding_adapters=coding_adapters)
         self._emergency_stop = EmergencyStop()
         # A caller can inject Windows Hello (or another OS-bound verifier),
         # but the secure default is explicit denial rather than treating a
@@ -88,6 +91,7 @@ class CompanionController:
         # authenticator explicitly.
         self.strong_authenticator = strong_authenticator or WindowsHelloAuthenticator()
         self.jobs = JobStore(self.database)
+        self.registry.project_supervisor.store.reconcile_jobs()
         self.loop = AgentLoop(self.registry, self.registry.confirmations, self.audit, emergency_stop=self._emergency_stop, jobs=self.jobs)
         self.planner = HybridPlanner(
             DeterministicPlanner(self.resolver),
@@ -691,6 +695,12 @@ class CompanionController:
         if active is None or active.actor.role is Role.GUEST:
             raise PermissionError('An authenticated job owner is required')
         return self.jobs.list_jobs(active.actor.user_id)
+
+    def project_reports(self, session: SessionContext):
+        active = self._resolve_session(session)
+        if active is None or active.actor.role is Role.GUEST:
+            raise PermissionError('Authenticate before viewing project reports')
+        return self.registry.project_supervisor.store.reports(active.actor.user_id)
 
     def recover_job(self, plan, session: SessionContext) -> CompanionReply:
         active = self._resolve_session(session)
