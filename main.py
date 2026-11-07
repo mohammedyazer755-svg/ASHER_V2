@@ -79,9 +79,12 @@ def _voice_mode(controller: CompanionController) -> int:
         voiceguard=load_active_voiceguard_verifier(controller),
         on_event=lambda event: print(f"[{event.kind}] {event.message}"),
     )
+    unsubscribe = controller.loop.states.subscribe(
+        lambda event: runtime.stop() if controller.desktop_blocked else None)
     try:
         runtime.run_forever()
     finally:
+        unsubscribe()
         runtime.stop()
     return 0
 
@@ -113,15 +116,22 @@ def main(argv: Iterable[str] | None = None) -> int:
     if args.live:
         config = replace(config, dry_run=False)
     controller = CompanionController(config)
-    if args.voice:
-        return _voice_mode(controller)
-    if args.text:
-        return _text_mode(controller)
     try:
-        return _ui_mode(controller)
-    except RuntimeError as error:
-        print(f"Desktop UI unavailable: {error}", file=sys.stderr)
-        return _text_mode(controller)
+        monitor = controller.start_session_monitor()
+        if not monitor.registered or controller.desktop_blocked:
+            print('Windows session monitoring or interactive desktop unavailable; startup blocked.', file=sys.stderr)
+            return 2
+        if args.voice:
+            return _voice_mode(controller)
+        if args.text:
+            return _text_mode(controller)
+        try:
+            return _ui_mode(controller)
+        except RuntimeError as error:
+            print(f"Desktop UI unavailable: {error}", file=sys.stderr)
+            return _text_mode(controller)
+    finally:
+        controller.close()
 
 
 if __name__ == "__main__":

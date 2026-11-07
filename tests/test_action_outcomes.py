@@ -157,7 +157,8 @@ class ActionOutcomeTests(unittest.TestCase):
         with patch.object(self.registry.policy, 'evaluate', wraps=self.registry.policy.evaluate) as policy:
             updates = self.run_plan(self.register(handler=handler, idempotent=True))
         self.assertEqual(handler.call_count, 2)
-        self.assertEqual(policy.call_count, 2)
+        # Each attempt checks both registry entry and the worker dispatch boundary.
+        self.assertEqual(policy.call_count, 4)
         self.assertEqual([u.result.attempt for u in updates if u.status == 'step'], [1, 2])
         self.assertEqual(updates[-1].outcome, ActionOutcome.FAILED)
 

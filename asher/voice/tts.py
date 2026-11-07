@@ -645,7 +645,8 @@ class OpenAISpeechProvider:
             raise TTSUnavailableError(
                 "Online speech requires the optional openai package"
             ) from error
-        self._client_instance = OpenAI(api_key=self._api_key) if self._api_key else OpenAI()
+        from asher.security.secrets import openai_key
+        self._client_instance = OpenAI(api_key=self._api_key or openai_key())
         return self._client_instance
 
     def speak(
@@ -721,6 +722,7 @@ def build_default_tts(
     openai_client: Any | None = None,
 ) -> TTSManager:
     """Build the standard Windows/offline + optional online provider set."""
+    from asher.security.secrets import openai_key
 
     configured_profile = os.getenv("ASHER_VOICE_PROFILE", "").strip()
     if selected_profile == "asher_male" and configured_profile:
@@ -732,7 +734,7 @@ def build_default_tts(
         if configured_profile in known and not (
             configured is not None
             and configured.provider == "openai"
-            and not os.getenv("OPENAI_API_KEY", "").strip()
+            and not openai_key()
         ):
             selected_profile = configured_profile
     manager = TTSManager(selected_profile=selected_profile, fallback_profile="asher_male")

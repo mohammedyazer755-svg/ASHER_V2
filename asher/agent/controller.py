@@ -82,9 +82,14 @@ class CompanionController:
         self.users = UserStore(self.database)
         self.owner = self.users.ensure_owner(self.config.owner_name)
         self.sessions = SessionManager(self.config.session_minutes)
+        self._desktop_blocked = False
+        self.desktop_generation = 0
+        self._desktop_monitor = None
+        self._desktop_lock = threading.RLock()
         self.resolver = contact_resolver or _load_contact_resolver()
         self.registry = build_registry(self.config, self.database, contact_resolver=self.resolver,
                                        project_profiles=project_profiles, coding_adapters=coding_adapters)
+        self.registry.policy.session_validator = self._active_session
         self._emergency_stop = EmergencyStop()
         # A caller can inject Windows Hello (or another OS-bound verifier),
         # but the secure default is explicit denial rather than treating a
@@ -120,8 +125,53 @@ class CompanionController:
         self._preference_lock = threading.RLock()
         self._preference_candidates: dict[str, _PreferenceCandidate] = {}
 
-    def create_owner_session(self, method: AuthMethod = AuthMethod.LOCAL_UI) -> SessionContext:
-        return self.sessions.create(self.owner, method)
+    def create_owner_session(self, method: AuthMethod = AuthMethod.LOCAL_UI, *, desktop_generation: int | None = None) -> SessionContext:
+        with self._desktop_lock:
+            if self._desktop_blocked or (desktop_generation is not None and desktop_generation != self.desktop_generation):
+                raise PermissionError('Windows desktop is locked or unavailable')
+            return self.sessions.create(self.owner, method)
+
+    @property
+    def desktop_blocked(self):
+        return self._desktop_blocked
+
+    def desktop_session_changed(self, blocked: bool, reason: str) -> None:
+        """Trusted OS lifecycle input, never exposed as a model/tool operation.
+
+        No background grant exists yet: lock stops all work conservatively.
+        Unlock only removes the OS gate; it never restores a session or approval.
+        """
+        with self._desktop_lock:
+            self.desktop_generation += 1
+            self._desktop_blocked = bool(blocked)
+            if blocked:
+                self.sessions.clear()
+                self.registry.confirmations.cancel_all()
+                self.registry.cancel_active('Windows desktop unavailable')
+                self._requests.cancel()
+                self.loop.cancel('Windows desktop unavailable; fresh authorization required')
+                with self._context_lock:
+                    self._session_context.clear()
+                    self._session_projects.clear()
+                with self._preference_lock:
+                    self._preference_candidates.clear()
+            self.audit.append('desktop_session_boundary', outcome='blocked' if blocked else 'reauthentication_required',
+                              details={'reason': reason if reason in {'session_locked','session_unlocked','session_disconnected','desktop_unavailable','monitor_started','monitor_stopped'} else 'desktop_unavailable'})
+            self.loop.states.transition(AssistantState.LOCKED,
+                'Windows desktop unavailable' if blocked else 'Windows unlocked; authenticate again. Previous actions were not resumed.')
+
+    def start_session_monitor(self):
+        from asher.security.desktop_session import WindowsSessionMonitor
+        if self._desktop_monitor is None:
+            self._desktop_monitor = WindowsSessionMonitor(self.desktop_session_changed)
+            self._desktop_monitor.start()
+        return self._desktop_monitor
+
+    def close(self):
+        if self._desktop_monitor is not None:
+            self._desktop_monitor.close()
+        self.registry.cancel_active('ASHER closed')
+        self.loop.cancel('ASHER closed')
 
     def active_project(self, session: SessionContext) -> str:
         active = self._resolve_session(session)
@@ -201,6 +251,8 @@ class CompanionController:
         return self.sessions.create(guest_actor(), AuthMethod.NONE)
 
     def _resolve_session(self, session: SessionContext) -> SessionContext | None:
+        if self._desktop_blocked:
+            return None
         current = self.sessions.get(session.session_id)
         if current is None or current != session:
             return None
@@ -761,6 +813,9 @@ class CompanionController:
                 update = ExecutionUpdate("denied", "Device authentication was not verified; the action remains pending.")
                 return CompanionReply(update.message, (update,), offline=self.planner.offline, provider=self.planner.last_provider)
         method = AuthMethod.DEVICE_CREDENTIAL if device_authenticated else AuthMethod.LOCAL_UI
+        if self._resolve_session(session) is None:
+            return CompanionReply('Session changed during device authentication; approval denied.',
+                                  (ExecutionUpdate('denied', 'Fresh authorization required'),))
         updates = tuple(self.loop.approve_and_resume(confirmation_id, session, method))
         return CompanionReply(next((item.message for item in reversed(updates) if item.message), "Approval processed."), updates, offline=self.planner.offline, provider=self.planner.last_provider)
 

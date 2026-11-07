@@ -101,7 +101,8 @@ class AsherConfig:
 
     @property
     def openai_enabled(self) -> bool:
-        return bool(os.getenv("OPENAI_API_KEY", "").strip())
+        from asher.security.secrets import openai_key
+        return bool(openai_key())
 
     @classmethod
     def load(cls, runtime_dir: str | Path | None = None) -> "AsherConfig":

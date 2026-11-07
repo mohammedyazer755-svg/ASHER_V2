@@ -33,6 +33,10 @@ class ToolPolicy:
 
 
 class PolicyEngine:
+    def __init__(self, session_validator=None):
+        # Production binds the existing controller's authoritative registry.
+        self.session_validator = session_validator
+
     def evaluate(
         self,
         policy: ToolPolicy,
@@ -41,6 +45,13 @@ class PolicyEngine:
     ) -> PolicyDecision:
         if session is None:
             return PolicyDecision(DecisionKind.DENY, "An active session is required")
+        if self.session_validator is not None:
+            try:
+                valid = self.session_validator(session)
+            except Exception:
+                valid = False
+            if not valid:
+                return PolicyDecision(DecisionKind.DENY, "Session revoked, desktop unavailable, or identity changed")
         if session.expires_at <= datetime.now(UTC):
             return PolicyDecision(DecisionKind.DENY, "The authenticated session has expired")
 

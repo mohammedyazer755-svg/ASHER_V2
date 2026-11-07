@@ -169,9 +169,11 @@ class OpenAIResponsesProvider:
                 from openai import OpenAI  # type: ignore[import-not-found]
             except ImportError as error:
                 raise ProviderError("OpenAI Python SDK is not installed") from error
-            if not os.getenv("OPENAI_API_KEY", "").strip():
+            from asher.security.secrets import openai_key
+            key = openai_key()
+            if not key:
                 raise ProviderError("OPENAI_API_KEY is not configured")
-            self._client = OpenAI(api_key=os.environ["OPENAI_API_KEY"], timeout=self.timeout, max_retries=0)
+            self._client = OpenAI(api_key=key, timeout=self.timeout, max_retries=0)
         return self._client
 
     def plan(self, command: str, *, context: dict[str, Any], tool_schemas: list[dict[str, Any]], registry: ToolRegistry, on_token=None) -> ProposedPlan:

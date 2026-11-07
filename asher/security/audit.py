@@ -69,7 +69,7 @@ class AuditLog:
             "outcome": redact_text(outcome),
             "details": self._safe_details(details),
         }
-        encoded = json.dumps(record, ensure_ascii=False, separators=(",", ":"))
+        encoded = json.dumps(redact_mapping(record), ensure_ascii=False, separators=(",", ":"))
         with self._lock:
             with self.path.open("a", encoding="utf-8", newline="\n") as handle:
                 handle.write(encoded + "\n")

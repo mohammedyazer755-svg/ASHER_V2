@@ -117,7 +117,18 @@ class CompanionDesktopController:
     # ------------------------------------------------------------------ state
     def _on_state_event(self, event: StateEvent) -> None:
         """Mirror the canonical core-state reason into the desktop status text."""
-
+        if event.state is AssistantState.LOCKED and self.companion.desktop_blocked:
+            self._requests.cancel()
+            self._ptt_released.set()
+            with self._lock:
+                runtime = self._voice_runtime
+                self._voice_runtime = None
+                self._voice_thread = None
+                self._listening = False
+                self._manual_pending = None
+            if runtime is not None:
+                runtime.stop()
+            self._tts.stop()
         message = redact_text(event.message).strip()
         if not message:
             return
@@ -136,6 +147,8 @@ class CompanionDesktopController:
         self.companion.preference_store.set_ui_preference(name, value)
 
     def _state(self) -> AssistantState:
+        if self.companion.desktop_blocked:
+            return AssistantState.LOCKED
         if self.companion.emergency_stopped:
             return AssistantState.STOPPED
         active = self.companion.loop.active
@@ -187,6 +200,8 @@ class CompanionDesktopController:
             )
 
     def toggle_listening(self) -> DesktopStatus:
+        if self.companion.desktop_blocked:
+            raise PermissionError('Windows desktop is locked or unavailable')
         runtime_to_stop: Any | None = None
         thread_to_join: threading.Thread | None = None
         with self._lock:
@@ -423,6 +438,7 @@ class CompanionDesktopController:
         """Create a new owner session only after fresh strong device proof."""
 
         with self._reauth_lock:
+            desktop_generation = self.companion.desktop_generation
             expected_owner_id = self.companion.owner.user_id
             old_session = self._owner_session
             old_session_id = old_session.session_id
@@ -522,10 +538,8 @@ class CompanionDesktopController:
                         "Expired owner-session confirmation cancelled during re-authentication"
                     )
 
-            fresh_session = self.companion.sessions.create(
-                verified_owner,
-                AuthMethod.DEVICE_CREDENTIAL,
-            )
+            fresh_session = self.companion.create_owner_session(
+                AuthMethod.DEVICE_CREDENTIAL, desktop_generation=desktop_generation)
             self.companion.sessions.invalidate(old_session_id)
             with self._lock:
                 self._owner_session = fresh_session
@@ -671,6 +685,8 @@ class CompanionDesktopController:
         return self.companion.cancel_job(identity, self._owner_session)
 
     def start_push_to_talk(self):
+        if self.companion.desktop_blocked:
+            raise PermissionError('Windows desktop is locked or unavailable')
         if self.companion.emergency_stopped or self._closed:
             raise RuntimeError("Voice input is stopped")
         with self._lock:

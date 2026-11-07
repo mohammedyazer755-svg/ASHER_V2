@@ -248,7 +248,7 @@ class PlaywrightWorker:
 
     def __init__(self, config: PlaywrightConfig) -> None:
         self.config = config
-        self._cmd_queue: queue.Queue[tuple[str, dict[str, Any], queue.Queue[tuple[bool, Any]]]] = queue.Queue()
+        self._cmd_queue = queue.Queue()
         self._thread: threading.Thread | None = None
         self._lock = threading.Lock()
         self._playwright: Playwright | None = None
@@ -281,7 +281,7 @@ class PlaywrightWorker:
 
         while self._running:
             try:
-                cmd, args, resp_q = self._cmd_queue.get(timeout=0.5)
+                cmd, args, resp_q, token = self._cmd_queue.get(timeout=0.5)
             except queue.Empty:
                 continue
 
@@ -297,8 +297,15 @@ class PlaywrightWorker:
                 break
 
             try:
-                result = self._dispatch_cmd(cmd, args)
+                if token is not None:
+                    token.raise_if_cancelled()
+                result = self._dispatch_cmd(cmd, args, token)
+                if token is not None:
+                    token.raise_if_cancelled()
                 resp_q.put((True, result))
+            except CancelledError as error:
+                self._cleanup_browser()
+                resp_q.put((False, error))
             except Exception as error:
                 resp_q.put((False, error))
 
@@ -356,7 +363,9 @@ class PlaywrightWorker:
 
         return self._page
 
-    def _dispatch_cmd(self, cmd: str, args: dict[str, Any]) -> Any:
+    def _dispatch_cmd(self, cmd: str, args: dict[str, Any], cancellation=None) -> Any:
+        token = cancellation or CancellationToken()
+        token.raise_if_cancelled()
         if cmd == "open":
             profile = args.get("profile", "ephemeral")
             url = args["url"]
@@ -373,6 +382,7 @@ class PlaywrightWorker:
                         already_there = True
 
             if not already_there:
+                token.raise_if_cancelled()
                 page.goto(url, timeout=timeout_ms, wait_until="load")
 
             checkpoint = detect_checkpoints(page)
@@ -395,6 +405,7 @@ class PlaywrightWorker:
 
             locator = _get_semantic_locator(page, selector_type, selector_value, role_name)
             locator.wait_for(state="visible", timeout=timeout_ms)
+            token.raise_if_cancelled()
 
             if action == "click":
                 locator.click(timeout=timeout_ms)
@@ -433,9 +444,11 @@ class PlaywrightWorker:
 
             locator = _get_semantic_locator(page, selector_type, selector_value, role_name)
             with page.expect_download(timeout=timeout_ms) as download_info:
+                token.raise_if_cancelled()
                 locator.click()
 
             download = download_info.value
+            token.raise_if_cancelled()
             target_path.parent.mkdir(parents=True, exist_ok=True)
             download.save_as(str(target_path))
 
@@ -559,9 +572,14 @@ class PlaywrightWorker:
         if not PLAYWRIGHT_AVAILABLE:
             raise RuntimeError("Playwright is not installed in the active Python environment.")
 
+        token = cancellation or CancellationToken()
+        token.raise_if_cancelled()
         self.ensure_started()
         resp_q: queue.Queue[tuple[bool, Any]] = queue.Queue()
-        self._cmd_queue.put((cmd, args or {}, resp_q))
+        self._cmd_queue.put((cmd, args or {}, resp_q, token))
+        # Browser APIs stay on their owning thread. Cancelled waits/queued work
+        # are followed by closing the owned context, never by a replay.
+        token.add_callback(lambda _: self._cmd_queue.put(('close', {}, queue.Queue(), None)))
 
         start_time = time.monotonic()
         while time.monotonic() - start_time < timeout:
@@ -569,19 +587,21 @@ class PlaywrightWorker:
                 cancellation.raise_if_cancelled()
             try:
                 success, val = resp_q.get(timeout=0.2)
+                token.raise_if_cancelled()
                 if not success:
                     raise val
                 return val
             except queue.Empty:
                 continue
 
+        token.cancel('Playwright command timed out')
         raise TimeoutError(f"Playwright worker timed out executing command '{cmd}'")
 
     def close(self) -> None:
         if not self.is_alive():
             return
         resp_q: queue.Queue[tuple[bool, Any]] = queue.Queue()
-        self._cmd_queue.put(("shutdown", {}, resp_q))
+        self._cmd_queue.put(("shutdown", {}, resp_q, None))
         try:
             resp_q.get(timeout=5.0)
         except Exception:

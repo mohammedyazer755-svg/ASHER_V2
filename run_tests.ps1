@@ -16,11 +16,13 @@ if (-not (Test-Path -LiteralPath $VenvPython)) {
 # returning so this script never changes the caller's environment.
 $savedDryRun = $env:ASHER_DRY_RUN
 $savedOpenAi = $env:OPENAI_API_KEY
+$savedCredentialStore = $env:ASHER_CREDENTIAL_STORE
 $savedRemoteOllama = $env:ASHER_ALLOW_REMOTE_OLLAMA
 $savedQtPlatform = $env:QT_QPA_PLATFORM
 try {
     $env:ASHER_DRY_RUN = 'true'
     Remove-Item Env:OPENAI_API_KEY -ErrorAction SilentlyContinue
+    Remove-Item Env:ASHER_CREDENTIAL_STORE -ErrorAction SilentlyContinue
     Remove-Item Env:ASHER_ALLOW_REMOTE_OLLAMA -ErrorAction SilentlyContinue
     if (-not $env:QT_QPA_PLATFORM) { $env:QT_QPA_PLATFORM = 'offscreen' }
 
@@ -40,6 +42,7 @@ try {
 } finally {
     if ($null -eq $savedDryRun) { Remove-Item Env:ASHER_DRY_RUN -ErrorAction SilentlyContinue } else { $env:ASHER_DRY_RUN = $savedDryRun }
     if ($null -eq $savedOpenAi) { Remove-Item Env:OPENAI_API_KEY -ErrorAction SilentlyContinue } else { $env:OPENAI_API_KEY = $savedOpenAi }
+    if ($null -eq $savedCredentialStore) { Remove-Item Env:ASHER_CREDENTIAL_STORE -ErrorAction SilentlyContinue } else { $env:ASHER_CREDENTIAL_STORE = $savedCredentialStore }
     if ($null -eq $savedRemoteOllama) { Remove-Item Env:ASHER_ALLOW_REMOTE_OLLAMA -ErrorAction SilentlyContinue } else { $env:ASHER_ALLOW_REMOTE_OLLAMA = $savedRemoteOllama }
     if ($null -eq $savedQtPlatform) { Remove-Item Env:QT_QPA_PLATFORM -ErrorAction SilentlyContinue } else { $env:QT_QPA_PLATFORM = $savedQtPlatform }
 }

@@ -5,6 +5,7 @@ from __future__ import annotations
 from contextvars import copy_context
 import math
 import time
+import threading
 from asher.core.requests import traced_result, current_request_id
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from dataclasses import dataclass, field, replace
@@ -124,6 +125,14 @@ class ToolRegistry:
         self.confirmations = confirmations
         self.audit = audit
         self._tools: dict[str, ToolDefinition] = {}
+        self._operations_lock = threading.Lock()
+        self._operations: set[CancellationToken] = set()
+
+    def cancel_active(self, reason: str) -> None:
+        with self._operations_lock:
+            operations = tuple(self._operations)
+        for token in operations:
+            token.cancel(reason)
 
     def register(self, definition: ToolDefinition) -> None:
         if definition.name in self._tools:
@@ -250,6 +259,8 @@ class ToolRegistry:
             return _failure(call, "permission_denied", decision.reason, started)
 
         operation_token = CancellationToken()
+        with self._operations_lock:
+            self._operations.add(operation_token)
         unlink_cancellation = context.cancellation.add_callback(operation_token.cancel)
         execution_context = replace(
             context,
@@ -268,6 +279,7 @@ class ToolRegistry:
                 deadline = time.monotonic() + definition.timeout_seconds
                 while True:
                     context.cancellation.raise_if_cancelled()
+                    operation_token.raise_if_cancelled()
                     remaining = deadline - time.monotonic()
                     if remaining <= 0:
                         raise FutureTimeout()
@@ -303,6 +315,8 @@ class ToolRegistry:
             result = _failure(call, "tool_error", f"{definition.name} failed safely: {type(error).__name__}", started)
         finally:
             unlink_cancellation()
+            with self._operations_lock:
+                self._operations.discard(operation_token)
             if executor is not None:
                 executor.shutdown(wait=not timed_out, cancel_futures=True)
 
@@ -340,6 +354,10 @@ class ToolRegistry:
 
     def _invoke(self, definition: ToolDefinition, call: ToolCall, context: ToolContext) -> ToolResult:
         """The handler and observer share one bounded, cancellable operation."""
+        context.cancellation.raise_if_cancelled()
+        decision = self.policy.evaluate(definition.policy, context.session, call.confirmation)
+        if not decision.allowed:
+            return _failure(call, 'permission_denied', decision.reason, datetime.now(UTC))
         result = definition.handler(call.arguments, context)
         context.cancellation.raise_if_cancelled()
         if result.call_id != call.call_id or result.tool_name != call.tool_name or (
