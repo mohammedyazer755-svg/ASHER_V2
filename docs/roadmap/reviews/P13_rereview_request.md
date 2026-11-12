@@ -1,6 +1,7 @@
 # P13 independent re-review request
 
 Target: `D:\VOICE AI-P13`, branch `feature/p13-release-quality`.
+Final packaged runtime source: `0a792bbdd8eb893f66369968acd38bc1c3df255b`; manifest records `source_dirty: false`. Implementation reruns: build 0, frozen verification 0, full Windows suite 0 (686 tests), fixed 60s soak 0. These outputs are supplied for reproduction, not as an independent verdict.
 Read the current HEAD, `git status`, `ASHER_PRD.md`, the manifest's actual final built source checkpoint and [P13 handoff](../handoffs/P13.md). The initial build from `cd812c7` was followed by a measured UI deadlock fix and must not be mistaken for the final candidate. Preserve the original [FAIL review](P13_review.md) as historical evidence.
 
 Please independently re-review the following fixes; the implementer's outputs alone are not approval:
