@@ -88,4 +88,44 @@ class SmokeEvidenceTests(unittest.TestCase):
                 self.assertFalse(report['passed'])
 
 
+class UIConcurrencyTests(unittest.TestCase):
+    def test_status_poll_and_worker_state_publish_do_not_deadlock(self):
+        from asher.agent.controller import CompanionController
+        from asher.config import AsherConfig
+        from asher.core.state import AssistantState
+        from asher.ui.companion_adapter import CompanionDesktopController
+        import threading
+        with tempfile.TemporaryDirectory() as directory:
+            controller = CompanionController(AsherConfig.load(directory))
+            adapter = CompanionDesktopController(controller)
+            loop_held, snapshot_started = threading.Event(), threading.Event()
+            state = adapter._state
+            errors = []
+            def snapshot():
+                snapshot_started.set()
+                return state()
+            adapter._state = snapshot
+            def publish():
+                try:
+                    with controller.loop._lock:
+                        loop_held.set()
+                        if not snapshot_started.wait(1): raise TimeoutError('No status poll')
+                        controller.loop.states.transition(AssistantState.THINKING, 'Fixture worker update')
+                except Exception as error:
+                    errors.append(type(error).__name__)
+            def poll():
+                try: adapter.status()
+                except Exception as error: errors.append(type(error).__name__)
+            worker = threading.Thread(target=publish, daemon=True)
+            ui = threading.Thread(target=poll, daemon=True)
+            worker.start()
+            self.assertTrue(loop_held.wait(1))
+            ui.start()
+            worker.join(1)
+            ui.join(1)
+            self.assertFalse(worker.is_alive() or ui.is_alive(), 'Status poll and state publication deadlocked')
+            self.assertEqual(errors, [])
+            adapter.close()
+
+
 if __name__ == '__main__': unittest.main()

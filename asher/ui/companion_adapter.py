@@ -157,8 +157,10 @@ class CompanionDesktopController:
         return self.companion.loop.states.current
 
     def status(self) -> DesktopStatus:
+        # Agent-loop callbacks acquire the adapter lock while holding the loop
+        # lock. Read loop state first so UI polling cannot invert that order.
+        state = self._state()
         with self._lock:
-            state = self._state()
             runtime = self._voice_runtime
             microphone_active = self._listening
             microphone_level = 0.0
