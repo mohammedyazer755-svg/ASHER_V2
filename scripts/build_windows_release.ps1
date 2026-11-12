@@ -23,17 +23,24 @@ if (-not (Test-Path -LiteralPath $Python)) {
 $ArtifactsRoot = Join-Path $ProjectRoot 'artifacts'
 $BuildRoot = Join-Path $ArtifactsRoot 'build\windows'
 $ReleaseRoot = Join-Path $ArtifactsRoot 'release'
+$ReleaseMetadata = Get-Content -LiteralPath (Join-Path $ProjectRoot 'release.json') -Raw | ConvertFrom-Json
+if ($ReleaseMetadata.version -notmatch '^\d+\.\d+\.\d+rc\d+$') { throw 'Invalid candidate version.' }
 $DistOutput = Join-Path $BuildRoot 'pyinstaller-dist'
 $WorkOutput = Join-Path $BuildRoot 'pyinstaller-work'
 $AppOutput = Join-Path $ReleaseRoot 'ASHER'
-$ZipOutput = Join-Path $ReleaseRoot 'ASHER-windows-x64.zip'
+$ZipOutput = Join-Path $ReleaseRoot ("ASHER-{0}-windows-x64.zip" -f $ReleaseMetadata.version)
 
 $resolvedBuildRoot = [IO.Path]::GetFullPath($BuildRoot)
 $resolvedArtifactsRoot = [IO.Path]::GetFullPath($ArtifactsRoot)
-if (-not $resolvedBuildRoot.StartsWith($resolvedArtifactsRoot, [StringComparison]::OrdinalIgnoreCase)) {
+if (-not $resolvedBuildRoot.StartsWith($resolvedArtifactsRoot + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
     throw 'Refusing to clean a PyInstaller output path outside artifacts/.'
 }
 New-Item -ItemType Directory -Force -Path $BuildRoot, $ReleaseRoot | Out-Null
+foreach ($candidatePath in @($DistOutput, $WorkOutput, $AppOutput)) {
+    $absoluteCandidate = [IO.Path]::GetFullPath($candidatePath)
+    if (-not $absoluteCandidate.StartsWith($resolvedArtifactsRoot + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { throw 'Unsafe output path.' }
+    if ((Test-Path -LiteralPath $candidatePath) -and ((Get-Item -LiteralPath $candidatePath).Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Refusing to clean a linked output directory.' }
+}
 if (Test-Path -LiteralPath $DistOutput) { Remove-Item -LiteralPath $DistOutput -Recurse -Force }
 if (Test-Path -LiteralPath $WorkOutput) { Remove-Item -LiteralPath $WorkOutput -Recurse -Force }
 if (Test-Path -LiteralPath $AppOutput) { Remove-Item -LiteralPath $AppOutput -Recurse -Force }
@@ -43,10 +50,8 @@ $version = & $Python -c 'import sys; print(sys.version_info.major, sys.version_i
 if ($LASTEXITCODE -ne 0) { throw 'Python 3.12 or newer is required for the Windows package.' }
 Write-Host "[build] Python $version"
 if (-not $SkipDependencyInstall) {
-    & $Python -m pip install --disable-pip-version-check -r (Join-Path $ProjectRoot 'requirements.txt')
+    & $Python -m pip install --disable-pip-version-check -r (Join-Path $ProjectRoot 'requirements-release.lock')
     if ($LASTEXITCODE -ne 0) { throw 'Application dependency installation failed in the release environment.' }
-    & $Python -m pip install --disable-pip-version-check PyInstaller==6.22.3
-    if ($LASTEXITCODE -ne 0) { throw 'PyInstaller installation failed in the release environment.' }
 }
 & $Python -m pip check
 if ($LASTEXITCODE -ne 0) { throw 'The packaging environment has inconsistent dependencies.' }
@@ -64,6 +69,7 @@ $Arguments = @(
     '--hidden-import', 'winrt.windows.security.credentials.ui',
     '--hidden-import', 'sklearn.preprocessing', '--hidden-import', 'sklearn.linear_model',
     '--add-data', "$(Join-Path $ProjectRoot 'assets\asher.ico');assets",
+    '--add-data', "$(Join-Path $ProjectRoot 'release.json');.",
     '--add-data', "$(Join-Path $ProjectRoot 'data\apps.json');data",
     '--add-data', "$(Join-Path $ProjectRoot 'asher\ui\web_chat');asher\ui\web_chat",
     '--add-data', "$(Join-Path $ProjectRoot 'asher\ui\web_orb');asher\ui\web_orb",
@@ -81,19 +87,34 @@ $BuiltApp = Join-Path $DistOutput 'ASHER'
 if (-not (Test-Path -LiteralPath (Join-Path $BuiltApp 'ASHER.exe'))) { throw 'PyInstaller output is missing ASHER.exe.' }
 Copy-Item -LiteralPath $BuiltApp -Destination $AppOutput -Recurse
 Copy-Item -LiteralPath (Join-Path $ProjectRoot 'README.md') -Destination $AppOutput
+New-Item -ItemType Directory -Force -Path (Join-Path $AppOutput 'docs') | Out-Null
+Copy-Item -LiteralPath (Join-Path $ProjectRoot 'docs\RELEASE_AND_RECOVERY.md') -Destination (Join-Path $AppOutput 'docs')
 if (Test-Path -LiteralPath (Join-Path $ProjectRoot 'LICENSE')) {
     Copy-Item -LiteralPath (Join-Path $ProjectRoot 'LICENSE') -Destination $AppOutput
 }
+Copy-Item -LiteralPath (Join-Path $ProjectRoot 'release.json') -Destination $AppOutput
+& $Python -B (Join-Path $PSScriptRoot 'release_inventory.py') $AppOutput --output (Join-Path $ReleaseRoot 'release-manifest.json')
+if ($LASTEXITCODE -ne 0) { throw 'Artifact privacy/integrity inventory failed; no archive or installer is approved.' }
 Compress-Archive -Path (Join-Path $AppOutput '*') -DestinationPath $ZipOutput -CompressionLevel Optimal
 Write-Host "[build] Portable distribution: $ZipOutput"
 
+$InstallerOutput = $null
 if (-not $SkipInstaller) {
     $Compiler = Get-Command ISCC.exe -ErrorAction SilentlyContinue
     if ($Compiler) {
-        & $Compiler.Source (Join-Path $PSScriptRoot 'installer.iss')
+        & $Compiler.Source "/DProductVersion=$($ReleaseMetadata.installer_version)" "/DCandidateVersion=$($ReleaseMetadata.version)" (Join-Path $PSScriptRoot 'installer.iss')
         if ($LASTEXITCODE -ne 0) { throw 'Inno Setup failed to compile the installer.' }
+        $InstallerOutput = Join-Path $ReleaseRoot ("ASHER-{0}-Setup.exe" -f $ReleaseMetadata.version)
+        if (-not (Test-Path -LiteralPath $InstallerOutput)) { throw 'Inno Setup output is missing.' }
         Write-Host "[build] Inno Setup installer created under $ReleaseRoot"
     } else {
         Write-Warning 'ISCC.exe is not installed; the portable ZIP is ready. Install Inno Setup 6 and rerun without -SkipInstaller for the optional installer.'
     }
 }
+$ChecksumLines = @()
+$ChecksumArtifacts = @($ZipOutput, (Join-Path $ReleaseRoot 'release-manifest.json'))
+if ($InstallerOutput) { $ChecksumArtifacts += $InstallerOutput }
+foreach ($artifact in $ChecksumArtifacts) {
+    $ChecksumLines += "{0}  {1}" -f (Get-FileHash -LiteralPath $artifact -Algorithm SHA256).Hash.ToLowerInvariant(), (Split-Path -Leaf $artifact)
+}
+$ChecksumLines | Set-Content -LiteralPath (Join-Path $ReleaseRoot 'SHA256SUMS.txt') -Encoding ascii

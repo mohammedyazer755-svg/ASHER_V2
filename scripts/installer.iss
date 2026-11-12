@@ -1,5 +1,10 @@
 #define ProductName "ASHER"
-#define ProductVersion "1.0.0"
+#ifndef ProductVersion
+  #define ProductVersion "1.0.0.13"
+#endif
+#ifndef CandidateVersion
+  #define CandidateVersion "1.0.0rc13"
+#endif
 #define ProductPublisher "ASHER"
 
 [Setup]
@@ -13,7 +18,7 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64
 ArchitecturesInstallIn64BitMode=x64
 OutputDir=..\artifacts\release
-OutputBaseFilename=ASHER-Setup
+OutputBaseFilename=ASHER-{#CandidateVersion}-Setup
 SetupIconFile=..\assets\asher.ico
 UninstallDisplayIcon={app}\ASHER.exe
 Compression=lzma2/ultra64

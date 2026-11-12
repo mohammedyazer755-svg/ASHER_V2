@@ -104,15 +104,22 @@ def build_parser() -> argparse.ArgumentParser:
     modes.add_argument("--ui", action="store_true", help="Launch the responsive PySide6 desktop UI")
     modes.add_argument("--voice", action="store_true", help="Start explicit microphone/wake-word mode")
     modes.add_argument("--text", action="store_true", help="Run the safe terminal text fallback")
+    modes.add_argument('--release-smoke', action='store_true', help='Run offline deterministic release check then exit')
+    parser.add_argument('--report', help='New JSON output path for --release-smoke')
     parser.add_argument("--live", action="store_true", help="Disable dry-run mode; policy and confirmations still apply")
     parser.add_argument("--runtime-dir", help="Override the private ASHER runtime directory")
     return parser
 
 
 def main(argv: Iterable[str] | None = None) -> int:
-    load_dotenv()
     args = build_parser().parse_args(list(argv) if argv is not None else None)
+    if not args.release_smoke:
+        load_dotenv()
+    if args.release_smoke and (not args.report or not args.runtime_dir or args.live):
+        raise ValueError('Release smoke requires --report, disposable --runtime-dir and dry run')
     config = AsherConfig.load(args.runtime_dir)
+    if args.release_smoke:
+        config = replace(config, dry_run=True)
     if args.live:
         config = replace(config, dry_run=False)
     controller = CompanionController(config)
@@ -121,6 +128,9 @@ def main(argv: Iterable[str] | None = None) -> int:
         if not monitor.registered or controller.desktop_blocked:
             print('Windows session monitoring or interactive desktop unavailable; startup blocked.', file=sys.stderr)
             return 2
+        if args.release_smoke:
+            from asher.release import smoke_report
+            return smoke_report(controller, args.report)
         if args.voice:
             return _voice_mode(controller)
         if args.text:

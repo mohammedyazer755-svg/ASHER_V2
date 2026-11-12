@@ -50,11 +50,18 @@ Write-Host '[install] Python 3.12+ verified.'
 
 # Validate local model prerequisites before changing the Python environment.
 $ollamaCommand = Get-Command ollama -ErrorAction SilentlyContinue
-if (-not $ollamaCommand) { throw 'Install Ollama from https://ollama.com/download/windows and restart PowerShell.' }
-try { $tags = Invoke-RestMethod -Uri 'http://127.0.0.1:11434/api/tags' -TimeoutSec 10 }
-catch { throw 'Local Ollama is not responding. Start the Ollama application or run ollama serve, then retry.' }
+$tags = $null
+if ($ollamaCommand) {
+    try { $tags = Invoke-RestMethod -Uri 'http://127.0.0.1:11434/api/tags' -TimeoutSec 10 }
+    catch { Write-Warning 'Local Ollama is unavailable. Deterministic text fallback remains available.' }
+} else { Write-Warning 'Ollama is not installed. Deterministic text fallback remains available.' }
+if ($PullModel -and -not $CheckOnly) {
+    if (-not $ollamaCommand -or $null -eq $tags) { throw 'Start installed Ollama before requesting a model download.' }
+}
 if ($Model -notin @($tags.models | ForEach-Object { $_.name })) {
-    if (-not $PullModel -or $CheckOnly) { throw 'Missing qwen3.5:9b. Run ollama pull qwen3.5:9b, or install.ps1 -PullModel (about 6.6 GB).' }
+    if (-not $PullModel -or $CheckOnly) {
+        Write-Warning 'qwen3.5:9b is missing. Reasoning is limited to text fallback; optionally run install.ps1 -PullModel.'
+    } else {
     $savedOllamaHost = $env:OLLAMA_HOST
     try {
         $env:OLLAMA_HOST = '127.0.0.1:11434'
@@ -66,8 +73,9 @@ if ($Model -notin @($tags.models | ForEach-Object { $_.name })) {
     }
     $tags = Invoke-RestMethod -Uri 'http://127.0.0.1:11434/api/tags' -TimeoutSec 10
     if ($Model -notin @($tags.models | ForEach-Object { $_.name })) { throw 'Ollama model verification failed after download.' }
+    }
 }
-Write-Host "[install] Local Ollama and $Model verified."
+if ($Model -in @($tags.models | ForEach-Object { $_.name })) { Write-Host "[install] Local Ollama and $Model verified." }
 if ($CheckOnly) { Write-Host '[install] Prerequisite checks passed; no packages or models were installed.'; return }
 
 if (-not (Test-Path -LiteralPath $VenvPython)) {

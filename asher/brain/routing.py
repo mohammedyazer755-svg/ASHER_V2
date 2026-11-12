@@ -69,7 +69,8 @@ def safe_context(context: dict[str, Any], *, local: bool, limit=12000):
     keys = ['last_app', 'last_contact', 'last_search_query', 'emotional_guidance', 'style_guidance']
     if local:
         keys += ['local_conversation', 'local_memory']
-    result = {}
+    result: dict[str, Any] = {}
+    clean: Any
     remaining = limit - 2
     for key in keys:
         value = context.get(key)

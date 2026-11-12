@@ -119,8 +119,8 @@ class AsherConfig:
             raise ValueError("ASHER_WHISPER_DEVICE must be auto, cpu, or cuda")
 
         ollama_url, ollama_local = _ollama_endpoint()
-        from asher.brain.routing import ReasoningPolicy
-        reasoning = ReasoningPolicy(mode=os.getenv('ASHER_REASONING_MODE', 'offline_only').strip(),
+        from asher.brain.routing import ReasoningMode, ReasoningPolicy
+        reasoning = ReasoningPolicy(mode=ReasoningMode(os.getenv('ASHER_REASONING_MODE', 'offline_only').strip()),
                                     cloud_approved=_boolean('ASHER_ALLOW_CLOUD_REASONING', False))
 
         return cls(

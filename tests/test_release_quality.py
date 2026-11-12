@@ -107,7 +107,7 @@ class PowerShellReleaseTests(unittest.TestCase):
                               input=input_text, text=True, capture_output=True, timeout=30, cwd=ROOT)
 
     def test_release_scripts_parse(self):
-        for filename in ('install.ps1', 'run_asher.ps1', 'run_tests.ps1'):
+        for filename in ('install.ps1', 'run_asher.ps1', 'run_tests.ps1', 'scripts/build_windows_release.ps1'):
             script = "$parseTokens=$null; $parseErrors=$null; [System.Management.Automation.Language.Parser]::ParseFile('" + filename + "',[ref]$parseTokens,[ref]$parseErrors) | Out-Null; if($parseErrors.Count) { $parseErrors | ForEach-Object Message; exit 1 }"
             result = self.ps(script)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -134,6 +134,23 @@ function Invoke-RestMethod { return [pscustomobject]@{models=@([pscustomobject]@
     def test_installer_rejects_non_windows_11(self):
         result = self.ps("function Get-CimInstance { return [pscustomobject]@{BuildNumber=19045;ProductType=1} }; try { & .\\install.ps1 -CheckOnly; exit 1 } catch { if($_ -match 'requires Windows 11') { exit 0 }; exit 2 }")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_missing_optional_ollama_does_not_block_safe_install_check(self):
+        script = r"""
+function Get-CimInstance { param($ClassName)
+ if ($ClassName -eq 'Win32_OperatingSystem') { return [pscustomobject]@{BuildNumber=22631;ProductType=1} }
+ return [pscustomobject]@{TotalPhysicalMemory=16GB}
+}
+function Get-Command { param($Name,$ErrorAction)
+ if ($Name -in @('nvidia-smi','ollama')) { return $null }
+ return Microsoft.PowerShell.Core\Get-Command $Name -ErrorAction $ErrorAction
+}
+& .\install.ps1 -CheckOnly
+"""
+        result = self.ps(script)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('Deterministic text fallback remains available', result.stdout)
+        self.assertIn('no packages or models were installed', result.stdout)
 
     def test_headless_launcher_forces_dry_run_and_returns_success(self):
         if not (ROOT / '.venv/Scripts/python.exe').exists():

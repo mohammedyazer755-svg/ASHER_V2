@@ -8,9 +8,11 @@ Speech recognition uses Faster-Whisper, reasoning uses Ollama, and the desktop u
 
 ### Windows desktop package
 
-On a clean Windows 11 PC, install Ollama, download `qwen3.5:9b`, then double-click `ASHER-Setup.exe` for a per-user installation. The installer places the app under `%LOCALAPPDATA%\Programs\ASHER`, adds Start Menu (and optional Desktop) shortcuts, and does not need administrator access. For a portable copy, extract `ASHER-windows-x64.zip` and run `ASHER.exe`. Ollama and its model remain separate prerequisites; Whisper weights download on first speech use.
+The P13 candidate filenames are `ASHER-1.0.0rc13-Setup.exe` (when built with Inno Setup) and `ASHER-1.0.0rc13-windows-x64.zip`. The per-user installer places the app under `%LOCALAPPDATA%\Programs\ASHER` and adds shortcuts without administrator access. For a portable copy, extract the ZIP and run `ASHER.exe`. Ollama/Qwen and Whisper weights are separate requirements for model-backed conversation and speech; deterministic text commands remain available when those optional models are absent.
 
-To build these artifacts from a checkout, use `scripts\build_windows_release.ps1`. It produces `artifacts\release\ASHER-windows-x64.zip` and compiles the optional Inno Setup installer when `ISCC.exe` is installed. GitHub Actions runs the same portable build and uploads it as the `asher-windows-portable` workflow artifact.
+Build with `scripts\build_windows_release.ps1` using the captured Windows/Python 3.12.3 package versions in `requirements-release.lock`. Outputs under `artifacts\release` include the versioned ZIP, `release-manifest.json` and `SHA256SUMS.txt`; Inno Setup additionally produces the versioned Setup EXE when `ISCC.exe` is installed. CI verifies the frozen executable before uploading the selected public artifacts.
+
+**The candidate binaries and installers are unsigned.** Verify hashes before use; hashes detect changes but do not authenticate the publisher. This candidate still has manual release gates. See [release, backup and recovery instructions](docs/RELEASE_AND_RECOVERY.md) and the [P13 handoff on GitHub](https://github.com/mohammedyazer755-svg/ASHER_V2/blob/feature/p13-release-quality/docs/roadmap/handoffs/P13.md) for executed checks and remaining limits.
 
 ASHER stores a new profile in `%APPDATA%\ASHER`. An existing profile in `%LOCALAPPDATA%\Asher` stays at its current location during upgrades, so existing memory and preferences remain available. Uninstall removes the application files and shortcuts while preserving the user profile; use the Memory page or delete the profile folder yourself if you want to remove private data.
 
@@ -25,7 +27,7 @@ ollama pull qwen3.5:9b
 .\run_asher.ps1 -Mode ui
 ```
 
-The installer checks Windows 11, Python, RAM, NVIDIA hardware/driver availability, the local Ollama service, and the exact model tag. It creates `.venv` if needed, installs the exact top-level package versions in `requirements.txt` and its included files, checks dependency consistency, and probes CTranslate2 CUDA device availability. Existing `.env` files are preserved.
+The source installer checks Windows 11, Python, RAM, NVIDIA hardware/driver availability, the local Ollama service, and the exact model tag. Missing Ollama/models produce a visible warning and permit deterministic text fallback. It creates `.venv` if needed, installs the exact top-level package versions in `requirements.txt` and its included files, checks dependency consistency, and probes CTranslate2 CUDA device availability. Existing `.env` files are preserved. Models download only through an explicit request or speech-model use; pre-cache weights before offline speech use.
 
 ```powershell
 .\install.ps1 -CheckOnly          # Read-only prerequisite check

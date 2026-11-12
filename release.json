@@ -1,0 +1,6 @@
+{
+  "version": "1.0.0rc13",
+  "installer_version": "1.0.0.13",
+  "channel": "candidate",
+  "release_gate": "manual gates pending"
+}
