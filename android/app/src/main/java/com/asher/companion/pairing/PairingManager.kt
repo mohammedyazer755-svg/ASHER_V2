@@ -80,7 +80,7 @@ class PairingManager(
             nonce = invitation.nonce,
             invitationDigest = Protocol.encodeBase64(CryptoPrimitives.invitationDigest(invitation.canonicalWithoutCode())),
             codeProof = Protocol.encodeBase64(
-                CryptoPrimitives.codeProof(invitation.pairingId, nonce, normalizedCode),
+                CryptoPrimitives.codeProof(invitation.pairingId, nonce, normalizedCode, mobilePublic),
             ),
         )
         pending = PendingPairing(invitation, request, keyAlias, identity)
@@ -127,6 +127,9 @@ class PairingManager(
             pairedAtEpochSeconds = nowEpochSeconds(),
         )
         store.write(paired)
+        activeChannel?.close()
+        activeChannel = null
+        pairedThisProcess = paired.pairingId
         pending = null
         state = PairingState.PAIRED
         return paired
@@ -136,6 +139,13 @@ class PairingManager(
     @Synchronized
     fun openChannel(sessionId: String): SecureChannel {
         val peer = store.read() ?: throw IllegalStateException("No paired desktop")
+        if (pairedThisProcess != peer.pairingId || sessionId != peer.pairingId) {
+            throw SecurityException("Fresh owner pairing is required after restart")
+        }
+        activeChannel?.let {
+            if (it.isClosed()) throw SecurityException("Channel closed; pair again")
+            return it
+        }
         val identity = CryptoPrimitives.getIdentityKey(peer.keyAlias)
             ?: throw SecurityException("Pairing identity key is unavailable; revoke and pair again")
         val peerPublic = CryptoPrimitives.decodePublicKey(
@@ -145,11 +155,17 @@ class PairingManager(
         val sharedSecret = CryptoPrimitives.deriveSharedSecret(identity.private, peerPublic)
         val channelKey = CryptoPrimitives.deriveChannelKey(sharedSecret, nonce)
         CryptoPrimitives.wipe(sharedSecret)
-        return SecureChannel(channelKey, sessionId).also { CryptoPrimitives.wipe(channelKey) }
+        return SecureChannel(channelKey, sessionId).also {
+            CryptoPrimitives.wipe(channelKey)
+            activeChannel = it
+        }
     }
 
     @Synchronized
     fun revoke() {
+        activeChannel?.close()
+        activeChannel = null
+        pairedThisProcess = null
         val peer = store.read()
         peer?.let { CryptoPrimitives.deleteIdentityKey(it.keyAlias) }
         pending?.let { CryptoPrimitives.deleteIdentityKey(it.keyAlias) }
@@ -162,4 +178,7 @@ class PairingManager(
         val digest = CryptoPrimitives.sha256(Protocol.utf8(pairingId))
         return "asher_pair_${digest.take(12).joinToString("") { "%02x".format(it) }}"
     }
+
+    private var activeChannel: SecureChannel? = null
+    private var pairedThisProcess: String? = null
 }

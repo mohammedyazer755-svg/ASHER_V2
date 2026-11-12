@@ -37,6 +37,9 @@ object CryptoPrimitives {
     /** Generate or retrieve a non-exportable identity key in Android Keystore. */
     @Synchronized
     fun getOrCreateIdentityKey(alias: String): KeyPair {
+        if (android.os.Build.VERSION.SDK_INT < 31) {
+            throw UnsupportedOperationException("Secure ECDH pairing requires Android 12 / API 31 or newer")
+        }
         require(alias.matches(Regex("[A-Za-z0-9._-]{1,120}"))) { "Invalid keystore alias" }
         val store = KeyStore.getInstance(KEYSTORE).apply { load(null) }
         val existing = if (store.containsAlias(alias)) {
@@ -152,9 +155,9 @@ object CryptoPrimitives {
         return sha256(input)
     }
 
-    fun codeProof(pairingId: String, nonce: ByteArray, code: String): ByteArray {
+    fun codeProof(pairingId: String, nonce: ByteArray, code: String, mobilePublicKey: ByteArray): ByteArray {
         val normalized = Protocol.normalizePairingCode(code)
-        return sha256(buildBytes(Protocol.CODE_PROOF_DOMAIN, pairingId, Protocol.encodeBase64(nonce), normalized))
+        return sha256(buildBytes(Protocol.CODE_PROOF_DOMAIN, pairingId, Protocol.encodeBase64(nonce), normalized, Protocol.encodeBase64(mobilePublicKey)))
     }
 
     fun transcriptMac(channelKey: ByteArray, request: String, responseWithoutMac: String): ByteArray =

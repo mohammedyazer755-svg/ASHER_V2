@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Literal
 
 
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 
 
 class _ManagedConnection(sqlite3.Connection):
@@ -166,6 +166,10 @@ class Database:
                     connection.execute(statement)
             from asher.memory.schema import migrate_memory
             migrate_memory(connection)
+            from asher.companion.store import COMPANION_SCHEMA
+            for statement in COMPANION_SCHEMA.split(';'):
+                if statement.strip():
+                    connection.execute(statement)
             connection.execute('INSERT OR IGNORE INTO schema_migrations(version) VALUES (?)', (SCHEMA_VERSION,))
             connection.execute(
                 "INSERT INTO schema_meta(key, value) VALUES('schema_version', ?) "

@@ -67,7 +67,16 @@ class MainActivity : AppCompatActivity() {
         }, weightParams())
         content.addView(Button(this).apply {
             text = getString(R.string.authenticate_button)
-            setOnClickListener { requestProtectedAction() }
+            isEnabled = false
+            text = "Desktop control unavailable (status-only preview)"
+        }, weightParams())
+        content.addView(Button(this).apply {
+            text = "Forget pairing and disable this phone"
+            setOnClickListener {
+                applicationState.pairingManager.revoke()
+                applicationState.permissionPolicy.revokeAll()
+                refreshStatus()
+            }
         }, weightParams())
         scroll.addView(content)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -149,7 +158,7 @@ class MainActivity : AppCompatActivity() {
         status.text = if (applicationState.pairingManager.currentPeer() == null) {
             getString(R.string.status_unpaired)
         } else {
-            "Paired securely. Protected actions still require local confirmation and device authentication."
+            "Paired metadata exists. Live status requires a configured TLS adapter and fresh owner pairing; remote controls are unavailable."
         }
     }
 

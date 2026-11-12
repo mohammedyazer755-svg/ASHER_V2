@@ -48,6 +48,14 @@ class SettingsPage(_Page):
             self.tabs.addTab(self.sections[name], name)
         for index in range(self.tabs.count()):
             self.tabs.setTabToolTip(index, f'{self.tabs.tabText(index)} settings')
+        if hasattr(window.controller, 'companion'):
+            phone = QPushButton('Phone companion — status-only preview')
+            phone.setAccessibleName('Local owner phone companion controls')
+            def open_phone_controls():
+                from asher.ui.phone_companion import show_phone_controls
+                show_phone_controls(window.controller, self)
+            phone.clicked.connect(open_phone_controls)
+            self.section_layouts['Advanced'].addWidget(phone)
         tab_row = QHBoxLayout()
         tab_row.addWidget(self.tabs, 1)
         tab_row.addStretch()

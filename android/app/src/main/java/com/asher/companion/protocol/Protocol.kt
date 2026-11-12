@@ -12,7 +12,7 @@ import java.security.MessageDigest
  * sequence numbers before any cryptographic operation is attempted.
  */
 object Protocol {
-    const val VERSION: Int = 1
+    const val VERSION: Int = 2
     const val MAX_FRAME_BYTES: Int = 1_048_576
     const val MAX_PAYLOAD_BYTES: Int = 524_288
     const val GCM_IV_BYTES: Int = 12
@@ -21,9 +21,9 @@ object Protocol {
     const val ECDH_PUBLIC_KEY_MAX_BYTES: Int = 256
     const val PAIRING_CODE_MIN_LENGTH: Int = 6
     const val PAIRING_CODE_MAX_LENGTH: Int = 32
-    const val HKDF_INFO: String = "asher/companion/channel/v1"
-    const val CODE_COMMITMENT_DOMAIN: String = "asher/companion/pairing-code/v1"
-    const val CODE_PROOF_DOMAIN: String = "asher/companion/pairing-proof/v1"
+    const val HKDF_INFO: String = "asher/companion/channel/v2"
+    const val CODE_COMMITMENT_DOMAIN: String = "asher/companion/pairing-code/v2"
+    const val CODE_PROOF_DOMAIN: String = "asher/companion/pairing-proof/v2"
 
     fun encodeBase64(value: ByteArray): String =
         Base64.encodeToString(value, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)

@@ -124,6 +124,8 @@ class CompanionController:
         self._session_projects: dict[str, str] = {}
         self._preference_lock = threading.RLock()
         self._preference_candidates: dict[str, _PreferenceCandidate] = {}
+        from asher.companion.service import CompanionService
+        self.phone_companion = CompanionService(self)
 
     def create_owner_session(self, method: AuthMethod = AuthMethod.LOCAL_UI, *, desktop_generation: int | None = None) -> SessionContext:
         with self._desktop_lock:
@@ -168,6 +170,7 @@ class CompanionController:
         return self._desktop_monitor
 
     def close(self):
+        self.phone_companion.close()
         if self._desktop_monitor is not None:
             self._desktop_monitor.close()
         self.registry.cancel_active('ASHER closed')

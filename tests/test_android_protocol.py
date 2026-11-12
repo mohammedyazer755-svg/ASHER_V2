@@ -53,7 +53,7 @@ class AndroidProtocolTests(unittest.TestCase):
             "pairing_id": invitation.payload["pairing_id"],
             "v": VERSION,
         }
-        request["code_proof"] = b64e(code_proof(invitation.payload["pairing_id"], b64d(request["nonce"]), invitation.code))
+        request["code_proof"] = b64e(code_proof(invitation.payload["pairing_id"], b64d(request["nonce"]), invitation.code, mobile_public))
         request["invitation_digest"] = b64e(invitation_digest(invitation.payload))
         response, channel_key = complete_request(invitation, request)
         self.assertEqual(invitation.payload["pc_public_key"], response["pc_public_key"])
