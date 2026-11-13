@@ -97,7 +97,7 @@ else:
             self._fullscreen_shortcut.activated.connect(self._toggle_companion_fullscreen)
             self._windowed_shortcut = QShortcut(QKeySequence("Esc"), self)
             self._windowed_shortcut.setContext(Qt.ShortcutContext.WindowShortcut)
-            self._windowed_shortcut.activated.connect(self.stop_current_task)
+            self._windowed_shortcut.activated.connect(self._handle_esc_key)
             subscribe = getattr(self.controller, "subscribe_state", None)
             if callable(subscribe):
                 self._state_unsubscribe = subscribe(self._state_bridge.state_event.emit)
@@ -242,6 +242,24 @@ else:
         def _submit_settled(self, epoch):
             if epoch == self._request_epoch:
                 self._submit_busy = False
+
+        def _handle_esc_key(self):
+            if self.mode_stack.currentWidget() is self.companion_mode:
+                if self.isFullScreen():
+                    self._leave_companion_fullscreen()
+                else:
+                    self._set_companion_mode(False)
+            else:
+                self.stop_current_task()
+
+        def pause_current_task(self):
+            controller = getattr(self, "controller", None)
+            if controller is not None and hasattr(controller, "pause_task") and callable(controller.pause_task):
+                try:
+                    return controller.pause_task()
+                except Exception as exc:
+                    logging.getLogger(__name__).warning("Failed to pause task: %s", exc)
+            return None
 
         def stop_current_task(self):
             self._request_epoch += 1

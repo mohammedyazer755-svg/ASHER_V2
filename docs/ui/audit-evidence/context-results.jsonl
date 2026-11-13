@@ -1,0 +1,4 @@
+{"label": "before_loss", "elapsed": 5.99, "uses_webgl": true, "error": "", "poller_active": true, "js": "{\"lost\":false,\"extension\":true}"}
+{"label": "during_loss", "elapsed": 10.0, "uses_webgl": true, "error": "", "poller_active": true, "js": "{\"lost\":true,\"extension\":false}"}
+{"label": "after_restore", "elapsed": 16.0, "uses_webgl": true, "error": "", "poller_active": true, "js": "{\"lost\":false,\"extension\":true}"}
+{"label": "after_reported_error", "elapsed": 21.0, "uses_webgl": false, "error": "Synthetic audit renderer error", "poller_active": true, "js": "{\"lost\":false,\"extension\":true}"}

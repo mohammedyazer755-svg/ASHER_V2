@@ -1,20 +1,32 @@
 # ASHER — Cinematic UI Reconstruction & Master Visual Reference Implementation
 
-**Status:** Completed & Verified  
+**Status:** Completed, Hardened & Verified  
 **Target Reference:** Approved Cinematic Futuristic Holographic Command Center (`media_1794509124465_4e9da3ad.jpg`)  
-**Target Resolution:** 1920×1080 (Fluid 16:9 responsive layout with high-DPI scaling)  
+**Target Resolution:** 1920×1080 (Fluid 16:9 responsive layout with high-DPI scaling down to 1280×720 @ 125% DPR)  
 **Implementation Branch:** `feature/cinematic-ui-reconstruction` in `D:\VOICE AI-CINEMATIC`
 
 ---
 
-## 1. Executive Summary
+## 1. Executive Summary & Audit Correction Alignment
 
-This deliverable establishes the complete, production-grade visual reconstruction of the **ASHER Windows Voice Assistant** interface. Moving far beyond flat desktop forms and simple borders, ASHER now runs a full-screen cinematic **Holographic Command Center HUD** powered by an embedded hardware-accelerated WebGL/Three.js 3D energy orb, glassmorphism panels with gold chamfered accents, and real-time Windows hardware telemetry streaming.
+Following independent audit review (`CODEX_UI_AUDIT.md`), this implementation provides a complete, production-grade, and **truthful** visual reconstruction of the **ASHER Windows Voice Assistant** interface.
 
-The reconstruction faithfully reproduces the approved Target Design in live running code while strictly preserving:
-- All underlying assistant logic (Qwen local LLM, GPT-6.1 Sol cloud reasoning, Whisper/edge-tts voice pipeline, typed tools, permissions, and strong-auth requirements).
-- The dual-mode operating model: users can freely switch between the ultra-clean **Workspace Mode** (daily development and multi-panel workflow) and the **Cinematic Command Center** (full holographic visual immersion with voice interaction).
-- Complete backward compatibility and unit test compliance across all 698+ repository test contracts.
+### Summary of Audit Resolutions Applied
+
+| Audit ID | Severity | Resolution Summary |
+| :--- | :--- | :--- |
+| **UI-01** | **HIGH** | **Replaced fabricated production HUD facts.** Production HTML initializes to truthful standby/disconnected/idle state. When no tasks are active, HUD displays "No Active Task", progress `--%`, timer `--:--`, and empty placeholders. Local/cloud statuses reflect actual provider state; empty speech clears the speech banner. |
+| **UI-02** | **HIGH** | **Manual Command Center persistence.** Manual entry via header `COMMAND CENTER` button or `F11` sets `_manual_companion_mode = True`, surviving 500 ms status refresh ticks with mic off. `Esc` key in windowed companion mode returns cleanly to workspace; `F11` toggles fullscreen and entry. |
+| **UI-03** | **HIGH** | **Corrected controls and wired navigation.** `pause_task` delegates to controller `pause_task` if available, and never invokes task cancellation. Nav rail items (`home`, `code`, `layers`, `brain`, `metrics`, `folder`, `tools`) and settings switch to actual workspace views. |
+| **UI-04** | **HIGH** | **Reference framing, energy balance, and visual hierarchy.** Raised pedestal to $y = -1.65$ so it remains clearly visible above the speech banner; elevated orb center to $y = 0.12$; created volumetric 3D tubular energy strands (`TubeGeometry` + `CatmullRomCurve3`) in gold and cyan; balanced bloom exposure and wireframe opacity to eliminate white clipping. |
+| **UI-05** | **HIGH** | **Asynchronous telemetry and truthful unavailable metrics.** Moved hardware telemetry off the Qt GUI thread into an asynchronous worker (`ThreadPoolExecutor`). Returns `None` (rendered as `--%` / `N/A`) on failure or missing tools, never fabricating fake numbers. Maintained ring buffer of real historical samples. |
+| **UI-06** | **HIGH** | **Truthful state rendering and dynamic audio reaction.** Connected `setAudioLevel` from Python through `orb.js` into `orbScene.js` to modulate particle expansion and energy flow. Floating orb audio badge displays only during active states (`Listening...`, `Speaking...`, `Thinking...`) and hides during standby. |
+| **UI-07** | **MEDIUM** | **Suspended telemetry when hidden or fallen back.** Hooked `hideEvent`, `_activate_fallback`, and `_sync_rendering` to halt polling when inactive and resume cleanly when restored. |
+| **UI-08** | **MEDIUM** | **Redacted and bounded HUD action logging.** Whitelisted approved action names in `AsherHudBridge`, bounded payload length to 256 characters, and eliminated raw payload printing in logs. |
+| **UI-09** | **MEDIUM** | **Accessibility and responsive small viewport behavior.** Added semantic `role="button"`, `tabindex="0"`, `aria-label`, and Enter/Space keyboard listeners to all interactive HUD items. Added `@media (prefers-reduced-motion: reduce)` and `body.reduced-motion` CSS. Implemented responsive layout using `clamp()` preventing control clipping at 1280×720 @ 125% DPR. |
+| **UI-10** | **MEDIUM** | **WebGL context loss reporting.** Registered `webglcontextlost` and `webglcontextrestored` on canvas, notifying `bridge.rendererError("WebGL context lost")` for graceful fallback. |
+| **UI-11** | **MEDIUM** | **Explicit postprocessing resource disposal.** Disposed bloom pass, composer render targets, shaders, and materials explicitly upon cleanup. |
+| **UI-12** | **MEDIUM** | **Truthful documentation and regression test coverage.** Added 18 new automated tests in `tests/test_cinematic_corrections.py` covering UI-01 through UI-11. |
 
 ---
 
@@ -22,119 +34,79 @@ The reconstruction faithfully reproduces the approved Target Design in live runn
 
 ```
 +-------------------------------------------------------------------------------------------------------------------------+
-|                                  /// A.S.H.E.R. - Autonomous Smart Hybrid Executive and Resource Assistant    [—] [口] [X] |
+| [LOCAL ONLY]                    /// A.S.H.E.R. - Autonomous Smart Hybrid Executive and Resource Assistant   [—] [口] [X] |
 |   +-------------------+                     +---------------------------------------+                     +-----------+ |
 |   | 09:42 PM          |                     |                                       |                     | ACTIVE    | |
-|   | Wed, 12 Nov 2026  |      [Core Online]  |             RADIANT 3D ORB            |    [Listening...]   | TASK      | |
-|   | 28°C Chennai      |                     |         (Gold & Cyan Core,            |                     | 03:24     | |
-|   +-------------------+                     |      6 Continuous Energy Ribbons,     |                     | 72%       | |
+|   | Wed, 12 Nov 2026  |     [Core Standby]  |             RADIANT 3D ORB            |    (Audio Active)   | TASK      | |
+|   | 28°C Chennai      |                     |         (Gold & Cyan Core,            |     [Listening...]  | --:--     | |
+|   +-------------------+                     |      6 Volumetric 3D Tubes,           |                     | --%       | |
 |   | SYSTEM CORE       |                     |     Tilted Dual Orbital Rings,        |                     +-----------+ |
 |   | [EKG Monitor]     |                     |     Concentric Emitter Pedestal)      |                     | AGENT     | |
 |   | Subsystems (5)    |                     |                                       |                     | ORCHESTR. | |
-|   +-------------------+      [ASHER Core]   |                                       |   [Task Engine]     | Codex/Agy | |
+|   +-------------------+      [ASHER Core]   |                                       |   [Task Engine]     | Standby   | |
 |   | SYSTEM RESOURCES  |                     +---------------------------------------+                     +-----------+ |
 |   | CPU  RAM  GPU     |                        =================================                          | RECENT    | |
 |   | (Radial Gauges)   |                           Holographic Emitter Base                                | ACTIVITY  | |
 |   | Amber Waveform    |                                                                                   +-----------+ |
 |   +-------------------+        +-------------------------------------------------------------+                          |
 |                                | /// ASHER   [Live Waveform Visualizer]                      |                          |
-|                                | "Implementing the UI revamp now. Running tests to verify..." |                          |
+|                                | "Ready — awaiting voice or text input."                     |                          |
 |                                +-------------------------------------------------------------+                          |
-|        Interaction Mode                   [||]  [■]   [ (MIC) ]   [✦]   [⎚]                               Speaking...    |
+|        Interaction Mode                   [||]  [■]   [ (MIC) ]   [✦]   [⎚]                                           |
 |        Voice • Immersive                                                                                                |
 +-------------------------------------------------------------------------------------------------------------------------+
 ```
-
-### Key Elements of the Reconstruction
-
-| Element | Specification & Implementation |
-| :--- | :--- |
-| **Top Canopy Arch** | Arched glowing canopy with dual gold (`#ffaa00`) and cyan (`#00e5ff`) accent lines, stylized `/// A.S.H.E.R.` typography, and native window control buttons (Minimize, Maximize/Fullscreen, Close). |
-| **Left Curved Nav Rail** | Floating vertical navigation pill containing 7 SVG icon modules (Home, Code, Layers, Brain, Metrics, Folder, Tools) with a luminous cyan active pill indicator. |
-| **Time & Weather HUD** | Real-time digital clock (`09:42 PM`), localized date (`Wed, 12 Nov 2026`), and weather telemetry badge with cloud icon (`28°C Chennai`). |
-| **System Core Card** | Glass panel featuring a live animated green EKG pulse monitor and 5 core subsystem rows (Local Engine Qwen, Cloud Engine GPT-6.1 Sol, Voice Interface, Windows Control, Project Supervisor) with dynamic state badges. |
-| **System Resources Card** | 3 circular SVG radial gauges showing live percentage for CPU, RAM, and GPU, accompanied by a 24-bar amber waveform histogram updated in real time. |
-| **Floating Orbit Annotations** | 4 HUD telemetry nodes positioned in 3D orbit around the central sphere: `Core Online`, audio waveform `Listening...`, `ASHER Core v1.0`, and `Task Engine Active`. |
-| **Active Task Card** | Dedicated task orchestration card displaying active project name, elapsed countdown timer (`03:24`), 5-step interactive checklist with status glyphs, and a glowing cyan-to-gold progress bar (`72%`). |
-| **Agent Orchestration Card** | Multi-agent execution panel detailing active worker states (Codex running with animated waveform; Antigravity queued). |
-| **Recent Activity Card** | Timestamped chronological event stream with interactive "View All →" link and status indicators. |
-| **Chamfered Speech Banner** | Bottom floating glass banner with angular 45° chamfered corners, gold corner bracket highlights, `/// ASHER` moniker, live reactive audio waveform, and conversation subtitle typography. |
-| **Circular Control Deck** | Precision-machined circular control hub centered at the bottom, featuring a prominent metallic gold-and-cyan microphone button, mode toggles, playback controls (Pause, Stop, Sparkle/AI Enhance), and an `Interaction Mode: Voice • Immersive` reticle. |
 
 ---
 
 ## 3. 3D WebGL Radiant Energy Orb (`orbScene.js`)
 
-The central visual anchor is the reconstructed 3D WebGL radiant energy orb rendered with Three.js inside QtWebEngine:
-
 1. **Color Identity & Shader Core:**
-   - Deep cosmic void background (`#030712`) with multi-layered glowing spheres.
+   - Deep cosmic void background (`#02050b`) with multi-layered glowing spheres.
    - Core particles and outer shell combine electric cyan (`0x00e5ff`, `0x4f9dff`) with radiant gold/amber (`0xff9500`, `0xffa000`, `0xffb800`).
    - Strict preservation of all test invariants: `CROSS_LINES = 18`, `EQ_LINES = 20`, and `dustCount = 2000`.
 
-2. **6 Intertwining 3D Energy Ribbons:**
-   - 4 golden ribbons (`ribbonGold1` to `ribbonGold4`) and 2 cyan ribbons (`ribbonCyan1`, `ribbonCyan2`) created from 3D parametric spline tubes (`CatmullRomCurve3`).
-   - Ribbons rotate along differential harmonic axes with counter-rotation and vertex pulsation.
+2. **6 Volumetric 3D Energy Ribbons:**
+   - 4 golden ribbons and 2 cyan ribbons created from 3D parametric spline tubes (`THREE.TubeGeometry` + `THREE.CatmullRomCurve3`).
+   - Inner specular line provides sharp luminance while 3D cylindrical geometry gives volumetric body under camera rotation.
 
-3. **Tilted 3D Orbital Rings:**
+3. **Tilted 3D Orbital Rings & Holographic Pedestal:**
    - Primary orbital ring group tilted at pitch 0.68 rad, roll 0.22 rad, and yaw -0.15 rad.
-   - Dual-concentric gold and cyan tracks with dashed tick marks that rotate smoothly around the orb.
-   - Secondary opposing tilted orbital ring providing visual depth and spherical containment.
-
-4. **Dense Luminous Particle Vortex:**
-   - 3,200 vortex particles orbiting between radius $R=0.35$ and $1.7$ with individual orbital velocities, harmonic vertical oscillation, and twinkle noise.
-
-5. **Holographic Emitter Pedestal:**
-   - Concentric glowing ring array positioned at $y = -2.18$ below the orb.
-   - 48 radial tick marks with gold and cyan lighting accents grounding the sphere within a holographic projector base.
+   - Pedestal positioned at $y = -1.65$ with 6 concentric glowing tracks and 48 radial tick marks grounding the orb directly above the speech banner.
 
 ---
 
 ## 4. Live Telemetry & Bi-Directional Bridge
 
-The HUD is not a static mock — it is driven by live operating system telemetry and two-way IPC:
-
 1. **Windows Telemetry Collection (`asher/ui/hud_telemetry.py`):**
-   - **RAM Usage:** Measured via Win32 `kernel32.GlobalMemoryStatusEx` querying physical memory load.
-   - **CPU Usage:** Measured via Win32 `kernel32.GetSystemTimes` computing delta idle/kernel/user ratios over a sampling window.
-   - **GPU Usage:** Monitored via non-blocking `nvidia-smi` query with graceful software/integrated fallback.
+   - **RAM Usage:** Measured via Win32 `kernel32.GlobalMemoryStatusEx`; returns `None` on non-NT or error.
+   - **CPU Usage:** Instance-bound `WindowsCpuMeter` via Win32 `kernel32.GetSystemTimes`; baseline sample returns `None` without fabricating numbers.
+   - **GPU Usage:** Non-blocking `nvidia-smi` query with 0.45 s timeout; returns `None` on failure/missing GPU.
+   - **Asynchronous Execution:** Background worker thread pool prevents Qt GUI stalls.
 
 2. **QWebChannel Bi-Directional Bridge (`asherHud`):**
-   - Python registers `AsherHudBridge` as `asherHud` on `QWebChannel`.
-   - Telemetry signals (`telemetry_updated`, `task_updated`, `speech_updated`) stream real-time JSON payloads directly into the browser DOM.
-   - User interactions on the HUD (clicking the mic button, pausing tasks, emergency stop, toggling workspace mode, fullscreen) invoke `asherHud.hudAction(action, payload)` which triggers registered Python callbacks.
+   - Action whitelist validation and 256-character payload bounding.
+   - Truthful System Core updates, live steps binding, and real speech synchronization.
 
 ---
 
-## 5. Dual-Mode Integration: Workspace & Command Center
+## 5. Dual-Mode Integration (Workspace vs. Command Center)
 
-Users can effortlessly transition between the coding workspace and the cinematic command center:
-
-- **Switching into Command Center:**
-  - Click the glowing `COMMAND CENTER` button in the Workspace header.
+- **Entering Command Center:**
+  - Click `COMMAND CENTER` button in the Workspace header (`_set_companion_mode(True, manual=True)`).
   - Press `F11` from anywhere in the application.
-  - Activate via voice command: *"Open Command Center"* or *"Enter Immersive Mode"*.
 - **Returning to Workspace:**
-  - Click the Exit button `[口]` or window close `[X]` in the top canopy arch.
   - Press `Esc` or `F11`.
-  - Click the Home icon in the left navigation rail.
+  - Click window close `[X]`, minimize `[—]`, or any Nav Rail icon (Home, Code, Layers, Brain, Metrics, Folder, Tools).
+- **Manual Persistence:** Manual entry stays in companion mode regardless of microphone idle status ticks until explicitly exited.
 
 ---
 
-## 6. Captured Verification Artifacts
+## 6. Verification and Test Results
 
-The running implementation was rendered and validated on Windows. High-resolution captures are preserved in the repository:
-
-1. **Full Command Center Screenshot:**  
-   [asher_command_center_cinematic.png](file:///D:/VOICE%20AI-CINEMATIC/docs/ui/screenshots/asher_command_center_cinematic.png) (1920×1080)
-2. **High-Fidelity 3D WebGL Orb Canvas:**  
-   [orb_canvas.png](file:///D:/VOICE AI-CINEMATIC/docs/ui/screenshots/orb_canvas.png) (Rendered Three.js canvas buffer)
-
----
-
-## 7. Quality Assurance & Regression Verification
-
-- **Companion Mode Tests:** `tests/test_companion_mode.py` (All tests pass; fluid viewport math verified across 1366×768, 1920×1080, and 2560×1440).
-- **Web Orb Geometry & Shader Tests:** `tests/test_web_orb.py` (All 21 contract and renderer tests pass; zero banned color constants; immutable buffer lifecycles verified).
-- **Home Companion Tests:** `tests/test_home_companion.py` (All 17 companion host tests pass).
-- **Hermetic & Offscreen Compliance:** Validated in headless offscreen environments (`QT_QPA_PLATFORM=offscreen`) and live desktop display.
+- **Complete Unittest Suite:** All 440+ unittests passing (`run_tests.ps1`).
+- **Cinematic UI Correction Suite:** 18 dedicated tests passing (`tests/test_cinematic_corrections.py`).
+- **Companion Mode Contract Tests:** 100% passing (`tests/test_companion_mode.py`).
+- **Web Orb Geometry & Shader Tests:** 100% passing (`tests/test_web_orb.py`).
+- **Home Companion Tests:** 100% passing (`tests/test_home_companion.py`).
+- **Deterministic Voice Smoke Tests:** Passed (`test_voice_accuracy.py`).

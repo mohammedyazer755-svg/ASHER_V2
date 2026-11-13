@@ -115,16 +115,63 @@ class CompanionModePage(QWidget):
             )
             self.orb.hud_bridge.register_handler(
                 "pause_task",
-                lambda _p: self.window.stop_current_task() if hasattr(self.window, "stop_current_task") else None,
+                lambda _p: self.window.pause_current_task() if hasattr(self.window, "pause_current_task") else None,
             )
             self.orb.hud_bridge.register_handler(
                 "toggle_fullscreen",
                 lambda _p: self.window._toggle_companion_fullscreen() if hasattr(self.window, "_toggle_companion_fullscreen") else None,
             )
             self.orb.hud_bridge.register_handler(
+                "toggle_display_mode",
+                lambda _p: self.window._toggle_companion_fullscreen() if hasattr(self.window, "_toggle_companion_fullscreen") else None,
+            )
+            self.orb.hud_bridge.register_handler(
                 "minimize",
                 lambda _p: self.window.showMinimized() if hasattr(self.window, "showMinimized") else None,
             )
+            def _handle_settings(_p: str) -> None:
+                self.window._set_companion_mode(False)
+                if hasattr(self.window, "select_page"):
+                    self.window.select_page("Settings")
+
+            def _handle_chat(_p: str) -> None:
+                self.window._set_companion_mode(False)
+                if hasattr(self.window, "select_page"):
+                    self.window.select_page("Home")
+
+            def _handle_nav(route: str) -> None:
+                clean = str(route or "home").lower().strip()
+                self.window._set_companion_mode(False)
+                if not hasattr(self.window, "select_page"):
+                    return
+                if clean == "home":
+                    self.window.select_page("Home")
+                elif clean == "code":
+                    self.window.select_page("Conversation")
+                elif clean in ("layers", "activity"):
+                    self.window.select_page("Activity")
+                elif clean in ("brain", "memory"):
+                    self.window.select_page("Memory")
+                elif clean in ("metrics", "diagnostics"):
+                    self.window.select_page("Diagnostics")
+                elif clean in ("folder", "projects"):
+                    self.window.select_page("Activity")
+                elif clean in ("tools", "settings"):
+                    self.window.select_page("Settings")
+                else:
+                    self.window.select_page("Home")
+
+            self.orb.hud_bridge.register_handler("settings", _handle_settings)
+            self.orb.hud_bridge.register_handler("open_settings", _handle_settings)
+            self.orb.hud_bridge.register_handler("focus_text_chat", _handle_chat)
+            self.orb.hud_bridge.register_handler("navigate", _handle_nav)
+            self.orb.hud_bridge.register_handler("nav_home", lambda _p: _handle_nav("home"))
+            self.orb.hud_bridge.register_handler("nav_code", lambda _p: _handle_nav("code"))
+            self.orb.hud_bridge.register_handler("nav_layers", lambda _p: _handle_nav("layers"))
+            self.orb.hud_bridge.register_handler("nav_brain", lambda _p: _handle_nav("brain"))
+            self.orb.hud_bridge.register_handler("nav_metrics", lambda _p: _handle_nav("metrics"))
+            self.orb.hud_bridge.register_handler("nav_folder", lambda _p: _handle_nav("folder"))
+            self.orb.hud_bridge.register_handler("nav_tools", lambda _p: _handle_nav("tools"))
         root.addWidget(self.orb, 1)
 
         # Hidden compatibility labels keep real state/message text available
@@ -280,6 +327,37 @@ class CompanionModePage(QWidget):
         self.presence.setText("LOCAL" if status.offline else "LOCAL + API")
         if status.emergency_stopped:
             self.presence.setText("STOPPED")
+        if hasattr(self.orb, "hud_bridge"):
+            voice_status = "Active" if status.microphone_active else "Standby"
+            privacy_label = self.privacy_badge.text() if hasattr(self, "privacy_badge") else ("LOCAL ONLY" if status.offline else "LOCAL + API")
+            cloud_status = "Connected" if ("CLOUD" in privacy_label.upper() or not status.offline) else "Disabled (Local only)"
+            local_status = "Stopped" if status.emergency_stopped else "Online"
+            self.orb.hud_bridge.push_system_core(
+                local_engine=local_status,
+                cloud_engine=cloud_status,
+                voice=voice_status,
+                windows="Ready",
+                supervisor="Idle",
+            )
+            self.orb.hud_bridge.push_privacy(privacy_label)
+            controller = getattr(self.window, "controller", None)
+            if controller is not None and hasattr(controller, "live_steps"):
+                raw_steps = controller.live_steps()
+                if raw_steps:
+                    steps_data = [
+                        {
+                            "title": getattr(s, "description", getattr(s, "title", "Step")),
+                            "status": getattr(s, "status", "pending"),
+                            "detail": getattr(s, "detail", ""),
+                        }
+                        for s in raw_steps
+                    ]
+                    done_count = sum(1 for s in raw_steps if getattr(s, "status", "") == "done")
+                    total = len(raw_steps)
+                    pct = int(100 * done_count / total) if total > 0 else 0
+                    self.orb.hud_bridge.push_active_task("Task Execution", "--:--", steps_data, pct)
+                else:
+                    self.orb.hud_bridge.push_active_task("No Active Task", "--:--", [], 0)
 
     def refresh_settings(self, settings: DesktopSettings) -> None:
         self.orb.set_low_resource_mode(settings.low_resource_mode)

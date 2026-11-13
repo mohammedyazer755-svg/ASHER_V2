@@ -168,7 +168,7 @@ class WorkspaceMixin:
             "  color: #02050b;"
             "}"
         )
-        cmd_center.clicked.connect(lambda: self._set_companion_mode(True))
+        cmd_center.clicked.connect(lambda: self._set_companion_mode(True, manual=True))
         self.command_center_button = cmd_center
         header_layout.addWidget(cmd_center)
         stop = QPushButton("Emergency stop")

@@ -78,50 +78,92 @@ function updateTelemetryUI(data) {
   if (!data) return;
   const CIRCLE_CIRCUMFERENCE = 163.36;
 
-  // CPU
-  if (typeof data.cpu === "number") {
+  // CPU Gauge
+  const cpuFill = document.getElementById("gauge-cpu-fill");
+  const cpuText = document.getElementById("gauge-cpu-val");
+  if (typeof data.cpu === "number" && data.cpu >= 0) {
     const cpuVal = Math.max(0, Math.min(100, Math.round(data.cpu)));
-    const cpuFill = document.getElementById("gauge-cpu-fill");
-    const cpuText = document.getElementById("gauge-cpu-val");
-    if (cpuFill) {
-      cpuFill.style.strokeDashoffset = String(CIRCLE_CIRCUMFERENCE * (1 - cpuVal / 100));
-    }
+    if (cpuFill) cpuFill.style.strokeDashoffset = String(CIRCLE_CIRCUMFERENCE * (1 - cpuVal / 100));
     if (cpuText) cpuText.textContent = `${cpuVal}%`;
+  } else {
+    if (cpuFill) cpuFill.style.strokeDashoffset = String(CIRCLE_CIRCUMFERENCE);
+    if (cpuText) cpuText.textContent = "--%";
   }
 
-  // RAM
-  if (typeof data.ram === "number") {
+  // RAM Gauge
+  const ramFill = document.getElementById("gauge-ram-fill");
+  const ramText = document.getElementById("gauge-ram-val");
+  if (typeof data.ram === "number" && data.ram >= 0) {
     const ramVal = Math.max(0, Math.min(100, Math.round(data.ram)));
-    const ramFill = document.getElementById("gauge-ram-fill");
-    const ramText = document.getElementById("gauge-ram-val");
-    if (ramFill) {
-      ramFill.style.strokeDashoffset = String(CIRCLE_CIRCUMFERENCE * (1 - ramVal / 100));
-    }
+    if (ramFill) ramFill.style.strokeDashoffset = String(CIRCLE_CIRCUMFERENCE * (1 - ramVal / 100));
     if (ramText) ramText.textContent = `${ramVal}%`;
+  } else {
+    if (ramFill) ramFill.style.strokeDashoffset = String(CIRCLE_CIRCUMFERENCE);
+    if (ramText) ramText.textContent = "--%";
   }
 
-  // GPU
-  if (typeof data.gpu === "number") {
+  // GPU Gauge
+  const gpuFill = document.getElementById("gauge-gpu-fill");
+  const gpuText = document.getElementById("gauge-gpu-val");
+  if (typeof data.gpu === "number" && data.gpu >= 0) {
     const gpuVal = Math.max(0, Math.min(100, Math.round(data.gpu)));
-    const gpuFill = document.getElementById("gauge-gpu-fill");
-    const gpuText = document.getElementById("gauge-gpu-val");
-    if (gpuFill) {
-      gpuFill.style.strokeDashoffset = String(CIRCLE_CIRCUMFERENCE * (1 - gpuVal / 100));
-    }
+    if (gpuFill) gpuFill.style.strokeDashoffset = String(CIRCLE_CIRCUMFERENCE * (1 - gpuVal / 100));
     if (gpuText) gpuText.textContent = `${gpuVal}%`;
+  } else {
+    if (gpuFill) gpuFill.style.strokeDashoffset = String(CIRCLE_CIRCUMFERENCE);
+    if (gpuText) gpuText.textContent = "N/A";
   }
 
   // Histogram
-  if (Array.isArray(data.waveform)) {
-    const containerBars = document.getElementById("hud-histogram");
-    if (containerBars) {
-      const bars = containerBars.querySelectorAll(".hist-bar");
-      bars.forEach((bar, idx) => {
-        if (data.waveform[idx] !== undefined) {
-          bar.style.height = `${Math.max(10, Math.min(100, data.waveform[idx]))}%`;
-        }
-      });
-    }
+  const containerBars = document.getElementById("hud-histogram");
+  if (containerBars && Array.isArray(data.waveform)) {
+    const bars = containerBars.querySelectorAll(".hist-bar");
+    bars.forEach((bar, idx) => {
+      if (data.waveform.length > 0 && data.waveform[idx] !== undefined) {
+        bar.style.height = `${Math.max(10, Math.min(100, data.waveform[idx]))}%`;
+        bar.style.opacity = "1";
+      } else {
+        bar.style.height = "10%";
+        bar.style.opacity = "0.3";
+      }
+    });
+  }
+}
+
+function updateSystemCoreUI(data) {
+  if (!data) return;
+  const setBadge = (id, text, variant) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = text;
+    el.className = `status-badge badge-${variant}`;
+  };
+
+  if (data.local_engine) {
+    const v = data.local_engine === "Online" ? "online" : (data.local_engine === "Stopped" ? "stopped" : "offline");
+    setBadge("hud-core-local-status", data.local_engine, v);
+  }
+  if (data.cloud_engine) {
+    const v = data.cloud_engine.includes("Connected") || data.cloud_engine.includes("Active") ? "online" : "offline";
+    setBadge("hud-core-cloud-status", data.cloud_engine, v);
+  }
+  if (data.voice) {
+    const v = data.voice === "Active" ? "active" : "ready";
+    setBadge("hud-core-voice-status", data.voice, v);
+  }
+  if (data.windows) {
+    setBadge("hud-core-windows-status", data.windows, "ready");
+  }
+  if (data.supervisor) {
+    const v = data.supervisor === "Active" ? "active" : "ready";
+    setBadge("hud-core-supervisor-status", data.supervisor, v);
+  }
+}
+
+function updatePrivacyUI(label) {
+  const el = document.getElementById("hud-canopy-privacy");
+  if (el) {
+    el.textContent = label || "LOCAL ONLY";
   }
 }
 
@@ -131,14 +173,91 @@ function updateTaskUI(task) {
   const timerEl = document.getElementById("hud-task-timer");
   const progFill = document.getElementById("hud-task-progress-fill");
   const progPct = document.getElementById("hud-task-progress-pct");
+  const stepsContainer = document.getElementById("hud-task-steps");
 
-  if (titleEl && task.title) titleEl.textContent = task.title;
-  if (timerEl && task.timer) timerEl.textContent = task.timer;
-  if (progFill && typeof task.progress === "number") {
-    progFill.style.width = `${Math.max(0, Math.min(100, task.progress))}%`;
+  if (titleEl) titleEl.textContent = task.title || "No Active Task";
+  if (timerEl) timerEl.textContent = task.timer || "--:--";
+  if (progFill) {
+    const pct = typeof task.progress === "number" ? Math.max(0, Math.min(100, task.progress)) : 0;
+    progFill.style.width = `${pct}%`;
   }
-  if (progPct && typeof task.progress === "number") {
-    progPct.textContent = `${Math.max(0, Math.min(100, task.progress))}%`;
+  if (progPct) {
+    progPct.textContent = typeof task.progress === "number" && task.progress > 0 ? `${task.progress}%` : "--%";
+  }
+
+  if (stepsContainer) {
+    if (Array.isArray(task.steps) && task.steps.length > 0) {
+      stepsContainer.innerHTML = "";
+      task.steps.forEach((step) => {
+        const row = document.createElement("div");
+        row.className = `task-step ${step.status === "done" ? "done" : (step.status === "running" ? "active" : "")}`;
+        const iconSpan = document.createElement("span");
+        iconSpan.className = `step-icon ${step.status === "done" ? "done" : (step.status === "running" ? "active" : "")}`;
+        if (step.status === "done") {
+          iconSpan.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+        } else if (step.status === "running") {
+          iconSpan.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="3" fill="currentColor"></circle></svg>';
+        } else {
+          iconSpan.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle></svg>';
+        }
+        const textSpan = document.createElement("span");
+        textSpan.textContent = step.title || step.detail || "Step";
+        row.appendChild(iconSpan);
+        row.appendChild(textSpan);
+        stepsContainer.appendChild(row);
+      });
+    } else {
+      stepsContainer.innerHTML = '<div class="empty-task-placeholder">System idle — awaiting task</div>';
+    }
+  }
+}
+
+function updateOrchestrationUI(agents) {
+  const container = document.getElementById("hud-agent-list");
+  if (!container) return;
+  if (Array.isArray(agents) && agents.length > 0) {
+    container.innerHTML = "";
+    agents.forEach((ag) => {
+      const row = document.createElement("div");
+      row.className = "agent-row";
+      row.innerHTML = `
+        <div class="agent-meta">
+          <div class="agent-avatar ${ag.name?.toLowerCase() === 'codex' ? 'codex' : 'antigravity'}">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path><path d="M2 12h20"></path></svg>
+          </div>
+          <div class="agent-text">
+            <span class="agent-name">${safeText(ag.name, 32)}</span>
+            <span class="agent-sub">${safeText(ag.role || ag.status, 48)}</span>
+          </div>
+        </div>
+        <span class="status-badge badge-${ag.status === 'running' ? 'running' : 'queued'}">${safeText(ag.status, 20)}</span>
+      `;
+      container.appendChild(row);
+    });
+  } else {
+    container.innerHTML = '<div class="empty-task-placeholder">No external agents currently active</div>';
+  }
+}
+
+function updateActivityUI(items) {
+  const container = document.getElementById("hud-activity-list");
+  if (!container) return;
+  if (Array.isArray(items) && items.length > 0) {
+    container.innerHTML = "";
+    items.forEach((item) => {
+      const row = document.createElement("div");
+      row.className = "activity-row";
+      row.innerHTML = `
+        <div class="activity-main">
+          <span class="step-icon done"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
+          <span>${safeText(item.title || item.action, 64)}</span>
+        </div>
+        <span class="activity-time">${safeText(item.time || "Recent", 20)}</span>
+      `;
+      container.appendChild(row);
+    });
+  } else {
+    container.innerHTML = '<div class="empty-task-placeholder">No recent activity recorded</div>';
   }
 }
 
@@ -154,6 +273,20 @@ function connectHud(exposedHud) {
     });
   }
 
+  if (hudBridge.systemCoreUpdated) {
+    hudBridge.systemCoreUpdated.connect((jsonStr) => {
+      try {
+        updateSystemCoreUI(JSON.parse(jsonStr));
+      } catch (_e) {}
+    });
+  }
+
+  if (hudBridge.privacyUpdated) {
+    hudBridge.privacyUpdated.connect((label) => {
+      updatePrivacyUI(label);
+    });
+  }
+
   if (hudBridge.activeTaskUpdated) {
     hudBridge.activeTaskUpdated.connect((jsonStr) => {
       try {
@@ -162,16 +295,58 @@ function connectHud(exposedHud) {
     });
   }
 
+  if (hudBridge.agentOrchestrationUpdated) {
+    hudBridge.agentOrchestrationUpdated.connect((jsonStr) => {
+      try {
+        updateOrchestrationUI(JSON.parse(jsonStr));
+      } catch (_e) {}
+    });
+  }
+
+  if (hudBridge.recentActivityUpdated) {
+    hudBridge.recentActivityUpdated.connect((jsonStr) => {
+      try {
+        updateActivityUI(JSON.parse(jsonStr));
+      } catch (_e) {}
+    });
+  }
+
   if (hudBridge.speechUpdated) {
     hudBridge.speechUpdated.connect((header, text) => {
       const speechEl = document.getElementById("hud-speech-text");
-      if (speechEl && text) speechEl.textContent = text;
+      if (speechEl) {
+        speechEl.textContent = text ? text : "Ready — awaiting voice or text input.";
+      }
     });
   }
 
   try {
     hudBridge.clientReady("1.0.0");
   } catch (_e) {}
+}
+
+function updateAssistantStateUI(stateStr) {
+  const normState = String(stateStr || "standby").toLowerCase().trim();
+  const annAudio = document.getElementById("hud-ann-audio");
+  const annAudioText = document.getElementById("hud-ann-audio-text");
+  const speakingIndicator = document.getElementById("hud-speaking-indicator");
+
+  if (normState === "listening" || normState === "wake_detected") {
+    if (annAudio) annAudio.style.display = "flex";
+    if (annAudioText) annAudioText.textContent = "Listening...";
+    if (speakingIndicator) speakingIndicator.style.opacity = "0";
+  } else if (normState === "speaking") {
+    if (annAudio) annAudio.style.display = "flex";
+    if (annAudioText) annAudioText.textContent = "Speaking...";
+    if (speakingIndicator) speakingIndicator.style.opacity = "1";
+  } else if (normState === "thinking" || normState === "understanding" || normState === "executing") {
+    if (annAudio) annAudio.style.display = "flex";
+    if (annAudioText) annAudioText.textContent = "Thinking...";
+    if (speakingIndicator) speakingIndicator.style.opacity = "0";
+  } else {
+    if (annAudio) annAudio.style.display = "none";
+    if (speakingIndicator) speakingIndicator.style.opacity = "0";
+  }
 }
 
 function wireHudControls() {
@@ -182,11 +357,12 @@ function wireHudControls() {
   };
 
   document.getElementById("btn-master-mic")?.addEventListener("click", () => trigger("toggle_mic"));
-  document.getElementById("btn-keyboard-toggle")?.addEventListener("click", () => trigger("toggle_workspace"));
+  document.getElementById("btn-keyboard-toggle")?.addEventListener("click", () => trigger("focus_text_chat"));
+  document.getElementById("btn-screen-toggle")?.addEventListener("click", () => trigger("toggle_display_mode"));
   document.getElementById("btn-close")?.addEventListener("click", () => trigger("exit_command_center"));
   document.getElementById("btn-minimize")?.addEventListener("click", () => trigger("minimize"));
   document.getElementById("btn-fullscreen")?.addEventListener("click", () => trigger("toggle_fullscreen"));
-  document.getElementById("btn-settings")?.addEventListener("click", () => trigger("settings"));
+  document.getElementById("btn-settings")?.addEventListener("click", () => trigger("open_settings"));
   document.getElementById("btn-pause-task")?.addEventListener("click", () => trigger("pause_task"));
   document.getElementById("btn-stop-task")?.addEventListener("click", () => trigger("emergency_stop"));
 
@@ -195,6 +371,16 @@ function wireHudControls() {
       document.querySelectorAll(".nav-item").forEach((n) => n.classList.remove("active"));
       item.classList.add("active");
       trigger("navigate", item.getAttribute("data-nav") || "home");
+    });
+  });
+
+  // Keyboard accessibility for interactive HUD elements (Enter or Space)
+  document.querySelectorAll('[role="button"], .nav-item, .hud-btn, .hud-win-btn').forEach((btn) => {
+    btn.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        btn.click();
+      }
     });
   });
 }
@@ -222,9 +408,23 @@ function updateClock() {
 
 function connectBridge(exposedBridge) {
   bridge = exposedBridge;
-  bridge.stateChanged.connect((value) => renderer.setState(value));
-  bridge.audioLevelChanged.connect((value) => renderer.setAudioLevel(value));
-  bridge.reducedMotionChanged.connect((value) => renderer.setReducedMotion(value));
+  bridge.stateChanged.connect((value) => {
+    renderer.setState(value);
+    updateAssistantStateUI(value);
+  });
+  bridge.audioLevelChanged.connect((value) => {
+    renderer.setAudioLevel(value);
+    // Dynamically scale speech wave visualizer
+    const waveBars = document.querySelectorAll(".speech-wave span");
+    waveBars.forEach((bar, idx) => {
+      const scale = 0.3 + (value || 0) * (0.4 + 0.6 * Math.sin(idx * 0.8));
+      bar.style.transform = `scaleY(${Math.max(0.2, Math.min(2.0, scale))})`;
+    });
+  });
+  bridge.reducedMotionChanged.connect((value) => {
+    renderer.setReducedMotion(value);
+    document.body.classList.toggle("reduced-motion", Boolean(value));
+  });
   bridge.animationIntensityChanged.connect((value) =>
     renderer.setAnimationIntensity(value),
   );
@@ -234,7 +434,7 @@ function connectBridge(exposedBridge) {
     if (stateNode) stateNode.textContent = safeTitle;
     if (messageNode) messageNode.textContent = safeMessage;
     const speechEl = document.getElementById("hud-speech-text");
-    if (speechEl && safeMessage) speechEl.textContent = safeMessage;
+    if (speechEl) speechEl.textContent = safeMessage || "Ready — awaiting voice or text input.";
     renderer.setOverlay?.(safeTitle, safeMessage);
   });
   bridge.gestureChanged.connect((rotationX, rotationY, expansion, mode) => {
@@ -268,25 +468,37 @@ try {
   renderer = createAsherOrbRenderer(container);
   window.asherOrbDebug = () => renderer?.snapshot?.() || { disposed: true };
   window.asherOrbShutdown = shutdown;
-  window.addEventListener("beforeunload", shutdown, { once: true });
-  document.addEventListener("visibilitychange", () => {
-    renderer?.setDocumentVisible(!document.hidden);
-    if (document.hidden) tracker?.stop();
-    else void syncTracker();
-  });
 
-  wireHudControls();
+  // Initialize Clock
   updateClock();
   setInterval(updateClock, 1000);
 
-  if (window.qt?.webChannelTransport && window.QWebChannel) {
-    channel = new QWebChannel(window.qt.webChannelTransport, (connected) => {
-      connectBridge(connected.objects.asherBridge);
-      if (connected.objects.asherHud) {
-        connectHud(connected.objects.asherHud);
+  // Wire HUD user controls
+  wireHudControls();
+
+  if (typeof QWebChannel !== "undefined") {
+    channel = new QWebChannel(qt.webChannelTransport, (ch) => {
+      if (ch.objects.bridge) {
+        window._bridge = ch.objects.bridge;
+        connectBridge(ch.objects.bridge);
+      }
+      if (ch.objects.asherHud) {
+        window._asherHud = ch.objects.asherHud;
+        connectHud(ch.objects.asherHud);
       }
     });
+  } else {
+    reportRendererError("QWebChannel unavailable in local environment");
   }
 } catch (error) {
   reportRendererError(error);
 }
+
+window.addEventListener("beforeunload", shutdown);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    renderer?.setActive(false);
+  } else if (active) {
+    renderer?.setActive(true);
+  }
+});

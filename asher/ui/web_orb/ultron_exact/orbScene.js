@@ -36,6 +36,20 @@ export function createOrbScene(container             )              {
   renderer.toneMappingExposure = 0.8;
   container.appendChild(renderer.domElement);
 
+  const onContextLost = (event) => {
+    event.preventDefault();
+    console.warn("WebGL context lost event received");
+    if (window._bridge && typeof window._bridge.rendererError === "function") {
+      window._bridge.rendererError("WebGL context lost");
+    }
+  };
+  const onContextRestored = () => {
+    console.info("WebGL context restored");
+    onResize();
+  };
+  renderer.domElement.addEventListener("webglcontextlost", onContextLost, false);
+  renderer.domElement.addEventListener("webglcontextrestored", onContextRestored, false);
+
   // ——— POST PROCESSING ———
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
@@ -106,6 +120,7 @@ export function createOrbScene(container             )              {
   // Every part of the orb (shells, core, orbiting debris, text, dust, rings)
   // lives under this group.
   const orbGroup = new THREE.Group();
+  orbGroup.position.y = 0.12;
   scene.add(orbGroup);
 
   // ——— MATERIAL HELPERS ———
@@ -806,25 +821,37 @@ export function createOrbScene(container             )              {
   // INTERTWINING BLUE & GOLD ENERGY RIBBONS
   // ═══════════════════════════════════════════════
   const ribbonGroup = new THREE.Group();
-  function makeEnergyRibbon(color, p, q, rBase, turns, segs = 500) {
+  function makeEnergyRibbon(color, p, q, rBase, turns, radius = 0.024, segs = 320) {
     const pts = [];
     for (let i = 0; i <= segs; i++) {
       const u = (i / segs) * Math.PI * 2 * turns;
-      const r = rBase * (1.0 + 0.28 * Math.sin(q * u));
+      const r = rBase * (1.0 + 0.22 * Math.sin(q * u));
       const x = r * Math.sin(p * u) * Math.cos(u);
-      const y = r * Math.cos(p * u) * 1.05;
+      const y = r * Math.cos(p * u) * 0.98;
       const z = r * Math.sin(p * u) * Math.sin(u);
       pts.push(new THREE.Vector3(x, y, z));
     }
-    return new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lineMat(color, 0.85));
+    const curve = new THREE.CatmullRomCurve3(pts, true);
+    const tubeGeo = new THREE.TubeGeometry(curve, 160, radius, 6, true);
+    const tubeMat = new THREE.MeshBasicMaterial({
+      color: color,
+      transparent: true,
+      opacity: 0.82,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const tubeMesh = new THREE.Mesh(tubeGeo, tubeMat);
+    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lineMat(color, 0.9));
+    tubeMesh.add(line);
+    return tubeMesh;
   }
 
-  const ribbonGold1 = makeEnergyRibbon(0xff9500, 2, 3, 1.70, 1);
-  const ribbonGold2 = makeEnergyRibbon(0xffa000, 3, 2, 1.60, 1);
-  const ribbonGold3 = makeEnergyRibbon(0xffb800, 2, 5, 1.50, 1);
-  const ribbonGold4 = makeEnergyRibbon(0xff8800, 4, 3, 1.75, 1);
-  const ribbonCyan1 = makeEnergyRibbon(0x00e5ff, 2, 5, 1.75, 1);
-  const ribbonCyan2 = makeEnergyRibbon(0x4f9dff, 3, 4, 1.45, 1);
+  const ribbonGold1 = makeEnergyRibbon(0xff9500, 2, 3, 1.70, 1, 0.030);
+  const ribbonGold2 = makeEnergyRibbon(0xffa000, 3, 2, 1.60, 1, 0.026);
+  const ribbonGold3 = makeEnergyRibbon(0xffb800, 2, 5, 1.50, 1, 0.028);
+  const ribbonGold4 = makeEnergyRibbon(0xff8800, 4, 3, 1.75, 1, 0.032);
+  const ribbonCyan1 = makeEnergyRibbon(0x00e5ff, 2, 5, 1.75, 1, 0.024);
+  const ribbonCyan2 = makeEnergyRibbon(0x4f9dff, 3, 4, 1.45, 1, 0.024);
 
   ribbonGroup.add(ribbonGold1, ribbonGold2, ribbonGold3, ribbonGold4, ribbonCyan1, ribbonCyan2);
   orbGroup.add(ribbonGroup);
@@ -888,7 +915,7 @@ export function createOrbScene(container             )              {
   // HOLOGRAPHIC EMITTER PEDESTAL (BASE PLATFORM)
   // ═══════════════════════════════════════════════
   const pedestalGroup = new THREE.Group();
-  pedestalGroup.position.y = -2.18;
+  pedestalGroup.position.y = -1.65;
 
   const pedRadii = [
     { r: 2.8, col: 0x00e5ff, op: 0.5 },
@@ -1168,6 +1195,13 @@ export function createOrbScene(container             )              {
   const resizeObserver = new ResizeObserver(onResize);
   resizeObserver.observe(container);
 
+  // ——— AUDIO REACTIVITY ———
+  let liveAudioLevel = 0.0;
+  function setAudioLevel(level) {
+    const num = Number(level);
+    liveAudioLevel = Number.isFinite(num) ? Math.max(0, Math.min(1, num)) : 0.0;
+  }
+
   // ——— CLEANUP ———
   function dispose() {
     disposed = true;
@@ -1175,6 +1209,8 @@ export function createOrbScene(container             )              {
     window.removeEventListener("resize", onResize);
     resizeObserver.disconnect();
     controls.dispose();
+    renderer.domElement.removeEventListener("webglcontextlost", onContextLost);
+    renderer.domElement.removeEventListener("webglcontextrestored", onContextRestored);
     scene.traverse((obj) => {
       const mesh = obj              ;
       if (mesh.geometry) mesh.geometry.dispose();
@@ -1186,6 +1222,16 @@ export function createOrbScene(container             )              {
         mat.dispose();
       }
     });
+    if (bloom && typeof bloom.dispose === "function") {
+      bloom.dispose();
+    }
+    if (composer && composer.passes) {
+      for (const pass of composer.passes) {
+        if (pass && typeof pass.dispose === "function" && pass !== composer) {
+          try { pass.dispose(); } catch (_) {}
+        }
+      }
+    }
     composer.dispose();
     renderer.dispose();
     renderer.domElement.remove();
@@ -1195,6 +1241,7 @@ export function createOrbScene(container             )              {
     setActive,
     setMotion,
     setAssistantPhase,
+    setAudioLevel,
     rotateBy,
     setExpansion,
     getExpansion,

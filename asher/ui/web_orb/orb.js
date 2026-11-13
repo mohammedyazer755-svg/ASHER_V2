@@ -95,6 +95,9 @@ export function createAsherOrbRenderer(container) {
   function setAudioLevel(value) {
     const number = Number(value);
     audioLevel = Number.isFinite(number) ? Math.max(0, Math.min(1, number)) : 0;
+    if (scene && typeof scene.setAudioLevel === "function") {
+      scene.setAudioLevel(audioLevel);
+    }
   }
 
   function setReducedMotion(value) {

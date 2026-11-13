@@ -123,20 +123,21 @@
         pointer-events: none;
         z-index: 10;
         display: grid;
-        grid-template-columns: 340px 1fr 340px;
-        grid-template-rows: 70px 1fr 140px;
-        padding: 16px 24px 20px 24px;
-        gap: 16px;
+        grid-template-columns: clamp(280px, 22vw, 340px) 1fr clamp(280px, 22vw, 340px);
+        grid-template-rows: clamp(52px, 7vh, 70px) 1fr clamp(110px, 16vh, 140px);
+        padding: clamp(8px, 1.4vh, 16px) clamp(12px, 1.8vw, 24px) clamp(10px, 1.8vh, 20px) clamp(12px, 1.8vw, 24px);
+        gap: clamp(8px, 1.4vh, 16px);
+        box-sizing: border-box;
       }
 
       /* Glass Panels Common */
       .glass-card {
-        background: var(--glass-bg);
+        background: radial-gradient(130% 100% at 0% 0%, rgba(14, 26, 46, 0.75) 0%, rgba(4, 10, 20, 0.88) 100%);
         border: 1px solid var(--glass-border);
         border-radius: 14px;
         backdrop-filter: blur(18px);
         -webkit-backdrop-filter: blur(18px);
-        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5), inset 0 0 18px rgba(0, 229, 255, 0.04);
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(0, 229, 255, 0.35), inset 0 0 16px rgba(0, 229, 255, 0.05);
         pointer-events: auto;
         position: relative;
         overflow: hidden;
@@ -1041,6 +1042,49 @@
         letter-spacing: 0.08em;
       }
 
+      .canopy-privacy-badge {
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        padding: 3px 10px;
+        border-radius: 4px;
+        background: rgba(0, 229, 255, 0.12);
+        color: var(--cyan);
+        border: 1px solid rgba(0, 229, 255, 0.35);
+        text-transform: uppercase;
+      }
+
+      .badge-offline {
+        background: rgba(142, 155, 176, 0.15);
+        color: var(--text-muted);
+        border: 1px solid rgba(142, 155, 176, 0.3);
+      }
+
+      .empty-task-placeholder {
+        color: var(--text-dim);
+        font-size: 11px;
+        padding: 14px 6px;
+        font-style: italic;
+        text-align: center;
+      }
+
+      /* Reduced Motion Compatibility */
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after {
+          animation-duration: 0.001ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 0.001ms !important;
+        }
+        .dot-pulse, .ekg-line, .speech-wave span, .mini-wave span, .halo-ring {
+          animation: none !important;
+        }
+      }
+
+      body.reduced-motion *, body.reduced-motion *::before, body.reduced-motion *::after {
+        animation: none !important;
+        transition: none !important;
+      }
+
       /* Hidden Elements for Tests & Hardware */
       #state, #message {
         display: none;
@@ -1090,6 +1134,7 @@
       <div class="canopy-frame">
         <div class="canopy-accent-gold"></div>
         <div class="canopy-accent-cyan"></div>
+        <span class="canopy-privacy-badge" id="hud-canopy-privacy">LOCAL ONLY</span>
       </div>
     </div>
 
@@ -1106,20 +1151,20 @@
 
       <!-- Top Right Window / Control Icons -->
       <div class="top-header-right">
-        <button class="hud-btn" id="btn-notifications" title="Notifications" aria-label="Notifications">
+        <button class="hud-btn" id="btn-notifications" title="Notifications" aria-label="Notifications" role="button" tabindex="0">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
           <span class="badge-dot"></span>
         </button>
-        <button class="hud-btn" id="btn-settings" title="Settings" aria-label="Settings">
+        <button class="hud-btn" id="btn-settings" title="Settings" aria-label="Settings" role="button" tabindex="0">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
         </button>
-        <button class="hud-btn" id="btn-minimize" title="Minimize" aria-label="Minimize">
+        <button class="hud-btn" id="btn-minimize" title="Minimize" aria-label="Minimize" role="button" tabindex="0">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"></line></svg>
         </button>
-        <button class="hud-btn" id="btn-fullscreen" title="Toggle Fullscreen" aria-label="Toggle Fullscreen">
+        <button class="hud-btn" id="btn-fullscreen" title="Toggle Fullscreen" aria-label="Toggle Fullscreen" role="button" tabindex="0">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path></svg>
         </button>
-        <button class="hud-btn" id="btn-close" title="Exit Command Center" aria-label="Exit Command Center">
+        <button class="hud-btn" id="btn-close" title="Exit Command Center" aria-label="Exit Command Center" role="button" tabindex="0">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
         </button>
       </div>
@@ -1128,25 +1173,25 @@
       <div class="left-column">
         <!-- Vertical Nav Rail -->
         <nav class="nav-rail" aria-label="Command Center Navigation">
-          <div class="nav-item active" data-nav="home" title="Home">
+          <div class="nav-item active" role="button" tabindex="0" data-nav="home" title="Home Workspace" aria-label="Home Workspace">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
           </div>
-          <div class="nav-item" data-nav="code" title="Code / Editor">
+          <div class="nav-item" role="button" tabindex="0" data-nav="code" title="Conversation and Code" aria-label="Conversation and Code">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
           </div>
-          <div class="nav-item" data-nav="layers" title="Workspaces">
+          <div class="nav-item" role="button" tabindex="0" data-nav="layers" title="Workflows and Tools" aria-label="Workflows and Tools">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
           </div>
-          <div class="nav-item" data-nav="brain" title="Neural Memory">
+          <div class="nav-item" role="button" tabindex="0" data-nav="brain" title="Neural Memory" aria-label="Neural Memory">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M12 2a10 10 0 0 0-10 10c0 4.42 2.87 8.17 6.84 9.5.5.08.66-.23.66-.5v-1.69c-2.77.6-3.36-1.34-3.36-1.34-.46-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.87 1.52 2.34 1.07 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.92 0-1.11.38-2 1.03-2.71-.1-.25-.45-1.29.1-2.64 0 0 .84-.27 2.75 1.02.79-.22 1.65-.33 2.5-.33.85 0 1.71.11 2.5.33 1.91-1.29 2.75-1.02 2.75-1.02.55 1.35.2 2.39.1 2.64.65.71 1.03 1.6 1.03 2.71 0 3.82-2.34 4.66-4.57 4.91.36.31.69.92.69 1.85V21c0 .27.16.59.67.5C19.14 20.16 22 16.42 22 12A10 10 0 0 0 12 2z"></path></svg>
           </div>
-          <div class="nav-item" data-nav="metrics" title="System Metrics">
+          <div class="nav-item" role="button" tabindex="0" data-nav="metrics" title="System Metrics" aria-label="System Metrics">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
           </div>
-          <div class="nav-item" data-nav="folder" title="Projects">
+          <div class="nav-item" role="button" tabindex="0" data-nav="folder" title="Projects and Files" aria-label="Projects and Files">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
           </div>
-          <div class="nav-item" data-nav="tools" title="Tools">
+          <div class="nav-item" role="button" tabindex="0" data-nav="tools" title="Settings and Tools" aria-label="Settings and Tools">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path></svg>
           </div>
         </nav>
@@ -1189,35 +1234,35 @@
                   <span class="core-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path></svg></span>
                   <span>Local Engine (Qwen)</span>
                 </div>
-                <span class="status-badge badge-online">Online</span>
+                <span class="status-badge badge-ready" id="hud-core-local-status">Standby</span>
               </div>
               <div class="core-row">
                 <div class="core-name-group">
                   <span class="core-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path></svg></span>
-                  <span>Cloud Engine (GPT-6.1 Sol)</span>
+                  <span>Cloud Engine</span>
                 </div>
-                <span class="status-badge badge-online">Online</span>
+                <span class="status-badge badge-offline" id="hud-core-cloud-status">Disabled (Local only)</span>
               </div>
               <div class="core-row">
                 <div class="core-name-group">
                   <span class="core-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5v14M7 8v8M22 10v4M2 10v4"></path></svg></span>
                   <span>Voice Interface</span>
                 </div>
-                <span class="status-badge badge-active">Active</span>
+                <span class="status-badge badge-ready" id="hud-core-voice-status">Standby</span>
               </div>
               <div class="core-row">
                 <div class="core-name-group">
                   <span class="core-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="8" height="8"></rect><rect x="13" y="3" width="8" height="8"></rect><rect x="3" y="13" width="8" height="8"></rect><rect x="13" y="13" width="8" height="8"></rect></svg></span>
                   <span>Windows Control</span>
                 </div>
-                <span class="status-badge badge-ready">Ready</span>
+                <span class="status-badge badge-ready" id="hud-core-windows-status">Ready</span>
               </div>
               <div class="core-row">
                 <div class="core-name-group">
                   <span class="core-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg></span>
                   <span>Project Supervisor</span>
                 </div>
-                <span class="status-badge badge-active">Active</span>
+                <span class="status-badge badge-ready" id="hud-core-supervisor-status">Idle</span>
               </div>
             </div>
           </div>
@@ -1234,56 +1279,56 @@
               <div class="radial-gauge">
                 <svg class="gauge-svg" viewBox="0 0 64 64">
                   <circle class="gauge-track" cx="32" cy="32" r="26"></circle>
-                  <circle class="gauge-fill" id="gauge-cpu-fill" cx="32" cy="32" r="26" stroke-dasharray="163.36" stroke-dashoffset="143"></circle>
+                  <circle class="gauge-fill" id="gauge-cpu-fill" cx="32" cy="32" r="26" stroke-dasharray="163.36" stroke-dashoffset="163.36"></circle>
                 </svg>
-                <span class="gauge-value" id="gauge-cpu-val">12%</span>
+                <span class="gauge-value" id="gauge-cpu-val">--%</span>
                 <span class="gauge-label">CPU</span>
               </div>
               <!-- RAM Gauge -->
               <div class="radial-gauge">
                 <svg class="gauge-svg" viewBox="0 0 64 64">
                   <circle class="gauge-track" cx="32" cy="32" r="26"></circle>
-                  <circle class="gauge-fill" id="gauge-ram-fill" cx="32" cy="32" r="26" stroke-dasharray="163.36" stroke-dashoffset="88"></circle>
+                  <circle class="gauge-fill" id="gauge-ram-fill" cx="32" cy="32" r="26" stroke-dasharray="163.36" stroke-dashoffset="163.36"></circle>
                 </svg>
-                <span class="gauge-value" id="gauge-ram-val">46%</span>
+                <span class="gauge-value" id="gauge-ram-val">--%</span>
                 <span class="gauge-label">RAM</span>
               </div>
               <!-- GPU Gauge -->
               <div class="radial-gauge">
                 <svg class="gauge-svg" viewBox="0 0 64 64">
                   <circle class="gauge-track" cx="32" cy="32" r="26"></circle>
-                  <circle class="gauge-fill" id="gauge-gpu-fill" cx="32" cy="32" r="26" stroke-dasharray="163.36" stroke-dashoffset="134"></circle>
+                  <circle class="gauge-fill" id="gauge-gpu-fill" cx="32" cy="32" r="26" stroke-dasharray="163.36" stroke-dashoffset="163.36"></circle>
                 </svg>
-                <span class="gauge-value" id="gauge-gpu-val">18%</span>
+                <span class="gauge-value" id="gauge-gpu-val">N/A</span>
                 <span class="gauge-label">GPU</span>
               </div>
             </div>
             <!-- Histogram Bar Waveform -->
             <div class="histogram-bars" id="hud-histogram">
-              <span class="hist-bar" style="height: 35%;"></span>
-              <span class="hist-bar" style="height: 48%;"></span>
-              <span class="hist-bar" style="height: 60%;"></span>
-              <span class="hist-bar" style="height: 85%;"></span>
-              <span class="hist-bar" style="height: 92%;"></span>
-              <span class="hist-bar" style="height: 70%;"></span>
-              <span class="hist-bar" style="height: 45%;"></span>
-              <span class="hist-bar" style="height: 60%;"></span>
-              <span class="hist-bar" style="height: 78%;"></span>
-              <span class="hist-bar" style="height: 90%;"></span>
-              <span class="hist-bar" style="height: 75%;"></span>
-              <span class="hist-bar" style="height: 50%;"></span>
-              <span class="hist-bar" style="height: 38%;"></span>
-              <span class="hist-bar" style="height: 65%;"></span>
-              <span class="hist-bar" style="height: 88%;"></span>
-              <span class="hist-bar" style="height: 95%;"></span>
-              <span class="hist-bar" style="height: 72%;"></span>
-              <span class="hist-bar" style="height: 55%;"></span>
-              <span class="hist-bar" style="height: 40%;"></span>
-              <span class="hist-bar" style="height: 70%;"></span>
-              <span class="hist-bar" style="height: 85%;"></span>
-              <span class="hist-bar" style="height: 60%;"></span>
-              <span class="hist-bar" style="height: 42%;"></span>
-              <span class="hist-bar" style="height: 25%;"></span>
+              <span class="hist-bar" style="height: 10%; opacity: 0.3;"></span>
+              <span class="hist-bar" style="height: 10%; opacity: 0.3;"></span>
+              <span class="hist-bar" style="height: 10%; opacity: 0.3;"></span>
+              <span class="hist-bar" style="height: 10%; opacity: 0.3;"></span>
+              <span class="hist-bar" style="height: 10%; opacity: 0.3;"></span>
+              <span class="hist-bar" style="height: 10%; opacity: 0.3;"></span>
+              <span class="hist-bar" style="height: 10%; opacity: 0.3;"></span>
+              <span class="hist-bar" style="height: 10%; opacity: 0.3;"></span>
+              <span class="hist-bar" style="height: 10%; opacity: 0.3;"></span>
+              <span class="hist-bar" style="height: 10%; opacity: 0.3;"></span>
+              <span class="hist-bar" style="height: 10%; opacity: 0.3;"></span>
+              <span class="hist-bar" style="height: 10%; opacity: 0.3;"></span>
+              <span class="hist-bar" style="height: 10%; opacity: 0.3;"></span>
+              <span class="hist-bar" style="height: 10%; opacity: 0.3;"></span>
+              <span class="hist-bar" style="height: 10%; opacity: 0.3;"></span>
+              <span class="hist-bar" style="height: 10%; opacity: 0.3;"></span>
+              <span class="hist-bar" style="height: 10%; opacity: 0.3;"></span>
+              <span class="hist-bar" style="height: 10%; opacity: 0.3;"></span>
+              <span class="hist-bar" style="height: 10%; opacity: 0.3;"></span>
+              <span class="hist-bar" style="height: 10%; opacity: 0.3;"></span>
+              <span class="hist-bar" style="height: 10%; opacity: 0.3;"></span>
+              <span class="hist-bar" style="height: 10%; opacity: 0.3;"></span>
+              <span class="hist-bar" style="height: 10%; opacity: 0.3;"></span>
+              <span class="hist-bar" style="height: 10%; opacity: 0.3;"></span>
             </div>
           </div>
         </div>
@@ -1292,29 +1337,29 @@
       <!-- Center Viewport: Floating HUD Annotations around 3D Orb -->
       <div class="center-viewport">
         <!-- Upper-Left Orb Annotation -->
-        <div class="hud-ann-top-left">
+        <div class="hud-ann-top-left" id="hud-ann-core">
           <span class="ann-label">Core</span>
           <div class="ann-status">
-            <span>Online</span>
+            <span>Standby</span>
             <span class="dot-pulse"></span>
           </div>
         </div>
 
         <!-- Upper-Right Orb Annotation -->
-        <div class="hud-ann-top-right">
+        <div class="hud-ann-top-right" id="hud-ann-audio" style="display: none;">
           <div class="mini-wave">
             <span></span><span></span><span></span><span></span><span></span>
           </div>
-          <span>Listening...</span>
+          <span id="hud-ann-audio-text">Listening...</span>
         </div>
 
         <!-- Bottom-Left Orb Annotation -->
         <div class="hud-ann-bottom-left">ASHER Core v1.0</div>
 
         <!-- Bottom-Right Orb Annotation -->
-        <div class="hud-ann-bottom-right">
+        <div class="hud-ann-bottom-right" id="hud-ann-engine">
           <span class="ann-label">Task Engine</span>
-          <span class="ann-active-tag">Active</span>
+          <span class="ann-active-tag">Standby</span>
         </div>
       </div>
 
@@ -1329,37 +1374,20 @@
             </div>
             <div class="task-timer">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-              <span id="hud-task-timer">03:24</span>
+              <span id="hud-task-timer">--:--</span>
             </div>
           </div>
           <div class="task-content">
-            <div class="task-subtitle" id="hud-task-title">Project Supervision - ASHER UI Revamp</div>
-            <div class="task-step done">
-              <span class="step-icon done"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
-              <span>Analyzing project structure...</span>
-            </div>
-            <div class="task-step done">
-              <span class="step-icon done"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
-              <span>Reviewing UI components...</span>
-            </div>
-            <div class="task-step active">
-              <span class="step-icon active"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="3" fill="currentColor"></circle></svg></span>
-              <span>Implementing design changes...</span>
+            <div class="task-subtitle" id="hud-task-title">No Active Task</div>
+            <div id="hud-task-steps">
+              <div class="empty-task-placeholder">System idle — awaiting task</div>
             </div>
             <!-- Progress Bar -->
             <div class="progress-container">
               <div class="progress-bar-bg">
-                <div class="progress-bar-fill" id="hud-task-progress-fill" style="width: 72%;"></div>
+                <div class="progress-bar-fill" id="hud-task-progress-fill" style="width: 0%;"></div>
               </div>
-              <span class="progress-text" id="hud-task-progress-pct">72%</span>
-            </div>
-            <div class="task-step">
-              <span class="step-icon"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle></svg></span>
-              <span>Running tests & verification...</span>
-            </div>
-            <div class="task-step">
-              <span class="step-icon"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle></svg></span>
-              <span>Generating update report...</span>
+              <span class="progress-text" id="hud-task-progress-pct">--%</span>
             </div>
           </div>
         </div>
@@ -1372,33 +1400,8 @@
               <span class="card-title">Agent Orchestration</span>
             </div>
           </div>
-          <div class="agent-list">
-            <div class="agent-row">
-              <div class="agent-meta">
-                <div class="agent-avatar codex">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path><path d="M2 12h20"></path></svg>
-                </div>
-                <div class="agent-text">
-                  <span class="agent-name">Codex</span>
-                  <span class="agent-sub">Implementing UI changes</span>
-                </div>
-              </div>
-              <div class="mini-wave"><span></span><span></span><span></span><span></span></div>
-              <span class="status-badge badge-running">Running</span>
-            </div>
-            <div class="agent-row">
-              <div class="agent-meta">
-                <div class="agent-avatar antigravity">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 22 20 2 20"></polygon></svg>
-                </div>
-                <div class="agent-text">
-                  <span class="agent-name">Antigravity</span>
-                  <span class="agent-sub">Pending review (auto)</span>
-                </div>
-              </div>
-              <div class="mini-wave" style="opacity: 0.4;"><span></span><span></span><span></span></div>
-              <span class="status-badge badge-queued">Queued</span>
-            </div>
+          <div class="agent-list" id="hud-agent-list">
+            <div class="empty-task-placeholder">No external agents currently active</div>
           </div>
         </div>
 
@@ -1411,35 +1414,8 @@
             </div>
             <span class="activity-view-all">View All →</span>
           </div>
-          <div class="activity-list">
-            <div class="activity-row">
-              <div class="activity-main">
-                <span class="step-icon done"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
-                <span>Opened VS Code</span>
-              </div>
-              <span class="activity-time">2 min ago</span>
-            </div>
-            <div class="activity-row">
-              <div class="activity-main">
-                <span class="step-icon done"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
-                <span>Read ASHER_PRD.md</span>
-              </div>
-              <span class="activity-time">4 min ago</span>
-            </div>
-            <div class="activity-row">
-              <div class="activity-main">
-                <span class="step-icon done"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
-                <span>Updated UI components (8 files)</span>
-              </div>
-              <span class="activity-time">6 min ago</span>
-            </div>
-            <div class="activity-row">
-              <div class="activity-main">
-                <span class="step-icon active"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="9"></circle></svg></span>
-                <span>Running build & validation...</span>
-              </div>
-              <span class="activity-time" style="color: var(--cyan); font-weight: 700;">Now</span>
-            </div>
+          <div class="activity-list" id="hud-activity-list">
+            <div class="empty-task-placeholder">No recent activity recorded</div>
           </div>
         </div>
       </div>
@@ -1458,7 +1434,7 @@
               </div>
             </div>
             <div class="speech-text" id="hud-speech-text">
-              Implementing the UI revamp now. I've updated the core components and the radiant orb. Running tests to verify everything works as expected...
+              Ready — awaiting voice or text input.
             </div>
           </div>
         </div>
@@ -1478,13 +1454,13 @@
           <div class="deck-controls-center">
             <!-- Left Pill Controls -->
             <div class="control-pill">
-              <button class="pill-btn" id="btn-audio-wave" title="Audio Wave" aria-label="Audio Wave">
+              <button class="pill-btn" id="btn-audio-wave" title="Audio Wave" aria-label="Audio Wave" role="button" tabindex="0">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5v14M7 8v8M22 10v4M2 10v4"></path></svg>
               </button>
-              <button class="pill-btn" id="btn-keyboard-toggle" title="Switch to Keyboard / Workspace" aria-label="Keyboard Workspace">
+              <button class="pill-btn" id="btn-keyboard-toggle" title="Focus Text Chat" aria-label="Focus Text Chat" role="button" tabindex="0">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"></rect><line x1="6" y1="8" x2="6.01" y2="8"></line><line x1="10" y1="8" x2="10.01" y2="8"></line><line x1="14" y1="8" x2="14.01" y2="8"></line><line x1="18" y1="8" x2="18.01" y2="8"></line><line x1="6" y1="12" x2="6.01" y2="12"></line><line x1="18" y1="12" x2="18.01" y2="12"></line><line x1="7" y1="16" x2="17" y2="16"></line></svg>
               </button>
-              <button class="pill-btn" id="btn-display-mode" title="Display Mode" aria-label="Display Mode">
+              <button class="pill-btn" id="btn-screen-toggle" title="Toggle Display Mode" aria-label="Toggle Display Mode" role="button" tabindex="0">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
               </button>
             </div>
@@ -1493,27 +1469,27 @@
             <div class="master-mic-container">
               <div class="mic-ring-outer"></div>
               <div class="mic-ring-cyan"></div>
-              <button class="master-mic-btn" id="btn-master-mic" title="Voice Input" aria-label="Voice Input">
+              <button class="master-mic-btn" id="btn-master-mic" title="Voice Input" aria-label="Voice Input" role="button" tabindex="0">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>
               </button>
             </div>
 
             <!-- Right Pill Controls -->
             <div class="control-pill">
-              <button class="pill-btn" id="btn-pause-task" title="Pause Task" aria-label="Pause Task">
+              <button class="pill-btn" id="btn-pause-task" title="Pause Task" aria-label="Pause Task" role="button" tabindex="0">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="10" y1="4" x2="10" y2="20"></line><line x1="14" y1="4" x2="14" y2="20"></line></svg>
               </button>
-              <button class="pill-btn" id="btn-stop-task" title="Emergency Stop" aria-label="Emergency Stop">
+              <button class="pill-btn" id="btn-stop-task" title="Emergency Stop" aria-label="Emergency Stop" role="button" tabindex="0">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="2"></rect></svg>
               </button>
-              <button class="pill-btn" id="btn-sparkle" title="AI Capabilities" aria-label="AI Capabilities">
+              <button class="pill-btn" id="btn-sparkle" title="AI Capabilities" aria-label="AI Capabilities" role="button" tabindex="0">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"></path></svg>
               </button>
             </div>
           </div>
 
           <!-- Right Speaking Tag -->
-          <div class="deck-status-right">
+          <div class="deck-status-right" id="hud-speaking-indicator" style="opacity: 0;">
             <div class="mini-wave" style="color: var(--gold-bright);">
               <span style="background: var(--gold-bright);"></span>
               <span style="background: var(--gold-bright);"></span>

@@ -1,0 +1,29 @@
+{
+  "sample_scope": "unmodified idle orb component; shared desktop; not a clean performance benchmark",
+  "observed_ready_by_seconds": 2.6877748999977484,
+  "raf_observation_elapsed": 44.719,
+  "raf_n": 952,
+  "raf_p50_ms": 49.900000000001455,
+  "raf_p95_ms": 66.60000000000218,
+  "raf_median_hz": 20.040080160320056,
+  "process_sample_count": 55,
+  "process_windows": {
+    "visible_samples_2_20": {
+      "cpu_machine_percent": 7.565,
+      "cpu_one_core_percent": 151.3,
+      "working_set_mib": 1674.2,
+      "private_mib": 1632.8
+    },
+    "minimized_samples_35_54": {
+      "cpu_machine_percent": 0.0,
+      "cpu_one_core_percent": 0.0,
+      "working_set_mib": 1490.4,
+      "private_mib": 1453.9
+    }
+  },
+  "gpu_global_range_percent": [
+    13,
+    66
+  ],
+  "last_elapsed_seconds": 271.075
+}

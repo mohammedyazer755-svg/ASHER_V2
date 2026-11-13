@@ -1,0 +1,56 @@
+{
+  "failed_metric_values": {
+    "ram": 45,
+    "cpu": 12,
+    "gpu": 0
+  },
+  "raw_synthetic_secret_in_log": true,
+  "poller_on_gui_thread": true,
+  "mock_gpu_block_seconds": 0.25,
+  "max_heartbeat_gap_ms": 255.13,
+  "fixture_initial_microphone_active": false,
+  "f11_from_workspace_return": false,
+  "manual_entry_immediate": {
+    "companion": true,
+    "fullscreen": true,
+    "elapsed_ms": 13.41
+  },
+  "after_authoritative_refresh": {
+    "workspace": true,
+    "fullscreen": false
+  },
+  "pause_button_dispatch": [
+    "cancel_current_task"
+  ],
+  "registered_hud_actions": [
+    "emergency_stop",
+    "exit_command_center",
+    "minimize",
+    "pause_task",
+    "toggle_fullscreen",
+    "toggle_mic",
+    "toggle_workspace"
+  ],
+  "native_fallback": {
+    "uses_webgl": false,
+    "error": ""
+  },
+  "default_companion_diagnostics": {
+    "mode": "STATIC FALLBACK MODE",
+    "status": "STATIC FALLBACK ACTIVE",
+    "experimental_3d_enabled": true,
+    "webengine_available": true,
+    "web_ready": false,
+    "active_character": "male",
+    "vrm_assets": {
+      "male": {
+        "path": "D:\\VOICE AI-CINEMATIC\\asher\\ui\\home_companion\\assets\\male_asher.vrm",
+        "exists": false
+      },
+      "female": {
+        "path": "D:\\VOICE AI-CINEMATIC\\asher\\ui\\home_companion\\assets\\female_asher.vrm",
+        "exists": false
+      }
+    }
+  }
+}

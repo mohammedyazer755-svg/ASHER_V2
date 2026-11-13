@@ -8,7 +8,14 @@ from typing import Any
 class CompanionPresentationMixin:
     """Controller-backed UI operations retained on the main window interface."""
 
-    def _set_companion_mode(self, enabled: bool) -> None:
+    _manual_companion_mode: bool = False
+
+    def _set_companion_mode(self, enabled: bool, manual: Any = None) -> None:
+        if manual is not None:
+            self._manual_companion_mode = bool(manual)
+        elif not enabled:
+            self._manual_companion_mode = False
+
         target = self.companion_mode if enabled else self.workspace
         if self.mode_stack.currentWidget() is target:
             return
@@ -61,7 +68,8 @@ class CompanionPresentationMixin:
         """Toggle F11 presentation mode while preserving the active scene."""
 
         if self.mode_stack.currentWidget() is not self.companion_mode:
-            return False
+            self._set_companion_mode(True, manual=True)
+            return True
         if self.isFullScreen():
             return self._leave_companion_fullscreen()
         self.showFullScreen()
@@ -73,6 +81,10 @@ class CompanionPresentationMixin:
 
         if os.getenv("ASHER_IMMERSIVE_ORB", "1") != "1":
             self._set_companion_mode(False)
+            return
+        if self._manual_companion_mode:
+            # Preserved manual immersive command center entry:
+            # Do not kick out to workspace on idle mic ticks!
             return
         self._set_companion_mode(
             should_use_companion_mode(

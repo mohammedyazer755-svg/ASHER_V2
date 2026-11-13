@@ -537,6 +537,8 @@ else:
             self._renderer_error = str(reason or "WebGL renderer unavailable")[:500]
             self._gesture_enabled = False
             self.bridge.set_gesture_enabled(False)
+            if hasattr(self, "_hud_poller"):
+                self._hud_poller.stop()
             self._layout.setCurrentWidget(self._minimal if self._low_resource else self._fallback)
             self.rendererChanged.emit(False, self._renderer_error)
             self.gestureStateChanged.emit(False, self._renderer_error)
@@ -687,8 +689,14 @@ else:
             self._minimal.set_active(visible and self._low_resource)
             if not visible or self._low_resource:
                 self._fallback._timer.stop()
+                if hasattr(self, "_hud_poller"):
+                    self._hud_poller.stop()
             elif self._layout.currentWidget() is self._fallback:
                 self._fallback._sync_timer()
+                if hasattr(self, "_hud_poller"):
+                    self._hud_poller.stop()
+            elif hasattr(self, "_hud_poller") and self._web_ready and not self._renderer_failed:
+                self._hud_poller.start()
 
         def showEvent(self, event: Any) -> None:  # noqa: N802
             super().showEvent(event)
@@ -696,10 +704,14 @@ else:
             self._sync_rendering()
             self.prewarm()
             QTimer.singleShot(0, self._sync_web_viewport)
+            if hasattr(self, "_hud_poller") and self._web_ready and not self._renderer_failed:
+                self._hud_poller.start()
 
         def hideEvent(self, event: Any) -> None:  # noqa: N802
             self._active = False
             self._gesture_enabled = False
+            if hasattr(self, "_hud_poller"):
+                self._hud_poller.stop()
             self._sync_rendering()
             self.gestureStateChanged.emit(False, "Gestures off")
             super().hideEvent(event)
@@ -713,7 +725,7 @@ else:
                 return
             self._shutdown = True
             if hasattr(self, "_hud_poller"):
-                self._hud_poller.stop()
+                self._hud_poller.shutdown()
             self._minimal.set_active(False)
             self._fallback._timer.stop()
             self._active = False
