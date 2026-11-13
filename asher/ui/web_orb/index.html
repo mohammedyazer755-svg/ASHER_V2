@@ -571,6 +571,26 @@
         letter-spacing: 0.08em;
       }
 
+      .hud-ann-top-right.state-error {
+        color: #ff3344;
+      }
+
+      .hud-ann-top-right.state-error .mini-wave span {
+        background: #ff3344;
+      }
+
+      .hud-ann-top-right.state-locked,
+      .hud-ann-top-right.state-paused,
+      .hud-ann-top-right.state-stopped {
+        color: var(--gold-bright);
+      }
+
+      .hud-ann-top-right.state-locked .mini-wave span,
+      .hud-ann-top-right.state-paused .mini-wave span,
+      .hud-ann-top-right.state-stopped .mini-wave span {
+        background: var(--gold-bright);
+      }
+
       .mini-wave {
         display: flex;
         align-items: center;
@@ -676,6 +696,14 @@
         font-weight: 600;
       }
 
+      .task-step.failed {
+        color: #ff6677;
+      }
+
+      .task-step.waiting {
+        color: var(--gold-bright);
+      }
+
       .step-icon {
         width: 14px;
         height: 14px;
@@ -690,6 +718,14 @@
 
       .step-icon.active {
         color: var(--cyan);
+      }
+
+      .step-icon.failed {
+        color: #ff3344;
+      }
+
+      .step-icon.waiting {
+        color: var(--gold-bright);
       }
 
       .progress-container {

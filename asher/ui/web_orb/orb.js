@@ -38,8 +38,30 @@ export function createAsherOrbRenderer(container) {
 
   function setState(value) {
     state = String(value ?? "standby").trim().toLowerCase() || "standby";
-    phase = state === 'speaking' ? 'speaking' : ['wake_detected','authenticated','listening'].includes(state) ? 'listening' : ['authenticating','transcribing','thinking','understanding','executing','acting','observing'].includes(state) ? 'thinking' : 'idle';
+    if (state === "speaking") {
+      phase = "speaking";
+    } else if (["wake_detected", "authenticated", "listening"].includes(state)) {
+      phase = "listening";
+    } else if (
+      [
+        "authenticating",
+        "transcribing",
+        "thinking",
+        "understanding",
+        "executing",
+        "acting",
+        "observing",
+        "working",
+      ].includes(state)
+    ) {
+      phase = "thinking";
+    } else {
+      phase = "idle";
+    }
     scene.setAssistantPhase(phase);
+    if (typeof scene.setAssistantState === "function") {
+      scene.setAssistantState(state);
+    }
   }
 
   function animateSpeakingBreath(now) {

@@ -67,6 +67,16 @@ def main() -> int:
         target_path = out_dir / "asher_command_center_cinematic.png"
 
     def do_capture() -> None:
+        try:
+            import ctypes
+            hwnd = int(window.winId())
+            ctypes.windll.user32.ShowWindow(hwnd, 3)  # SW_MAXIMIZE
+            ctypes.windll.user32.SetForegroundWindow(hwnd)
+        except Exception:
+            pass
+        window.raise_()
+        window.activateWindow()
+        app.processEvents()
         screen = app.primaryScreen()
         if screen is not None and window.winId():
             pm = screen.grabWindow(window.winId())

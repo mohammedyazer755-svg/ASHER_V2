@@ -474,7 +474,9 @@ else:
 
             self._channel = QWebChannel(self._page)
             self._channel.registerObject("asherBridge", self.bridge)
+            self._channel.registerObject("bridge", self.bridge)
             self._channel.registerObject("asherHud", self.hud_bridge)
+            self._channel.registerObject("hud", self.hud_bridge)
             self._page.setWebChannel(self._channel)
             self._page.consoleMessage.connect(self._on_console_message)
             self._page.renderProcessTerminated.connect(
@@ -491,6 +493,11 @@ else:
                 self._activate_fallback("Local WebGL page failed to load")
                 return
             QTimer.singleShot(50, self._sync_web_viewport)
+            QTimer.singleShot(6000, self._check_startup_watchdog)
+
+        def _check_startup_watchdog(self) -> None:
+            if not self._shutdown and not self._web_ready and not self._renderer_failed:
+                self._activate_fallback("Renderer handshake timeout: WebGL bridge unready")
 
         def _on_console_message(self, message: str) -> None:
             # Informational WebEngine messages are intentionally ignored by the

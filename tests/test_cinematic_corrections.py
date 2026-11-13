@@ -113,12 +113,26 @@ class CinematicTelemetryAndBridgeTests(unittest.TestCase):
             self.assertIsNone(meter2.get_cpu_percent())
 
     def test_ui_08_bridge_rejects_unwhitelisted_actions(self) -> None:
-        """UI-08: Bridge drops unwhitelisted actions without dispatching."""
+        """UI-08 / R6: Bridge drops unwhitelisted actions without dispatching or leaking secret names to log."""
+        import io
+        import logging
+        from asher.ui import hud_telemetry as h
+
         bridge = AsherHudBridge()
         dispatched: list[str] = []
         bridge.actionTriggered.connect(lambda a, _p: dispatched.append(a))
-        bridge.hudAction("malicious_shell_exec", "rm -rf /")
-        self.assertEqual(dispatched, [])
+
+        stream = io.StringIO()
+        handler = logging.StreamHandler(stream)
+        h.logger.addHandler(handler)
+        try:
+            bridge.hudAction("password=synthetic-only", "rm -rf /")
+            self.assertEqual(dispatched, [])
+            # Secret action name must not appear verbatim in log
+            self.assertNotIn("password=synthetic-only", stream.getvalue())
+            self.assertIn("unapproved action name", stream.getvalue())
+        finally:
+            h.logger.removeHandler(handler)
 
     def test_ui_08_bridge_rejects_oversized_payloads(self) -> None:
         """UI-08: Bridge drops oversized payloads."""
@@ -286,6 +300,116 @@ class CinematicPresentationAndWindowTests(unittest.TestCase):
         host.shutdown()
         self.assertFalse(poller.is_running)
         window.close()
+
+    def test_r1_handshake_canonical_and_alias_names(self) -> None:
+        """R1: Both asherBridge and bridge are registered on QWebChannel."""
+        from asher.ui.web_orb_widget import CompanionOrbHost
+
+        host = CompanionOrbHost()
+        try:
+            host.prewarm()
+            registered = host._channel.registeredObjects()
+            self.assertIn("asherBridge", registered)
+            self.assertIn("bridge", registered)
+            self.assertIn("asherHud", registered)
+            self.assertIn("hud", registered)
+        finally:
+            host.shutdown()
+            host.close()
+
+    def test_r2_no_inner_html_injection(self) -> None:
+        """R2: Agent and activity updates use textContent rather than innerHTML interpolation."""
+        bridge_js = WEB_ORB_BRIDGE.read_text(encoding="utf-8")
+        # Ensure safeText is not interpolated directly into innerHTML
+        self.assertNotIn("${safeText(ag.name", bridge_js)
+        self.assertNotIn("${safeText(item.title", bridge_js)
+        self.assertIn("nameSpan.textContent = nameClean", bridge_js)
+        self.assertIn("titleSpan.textContent = safeText(item.title", bridge_js)
+
+    def test_r3_canonical_steps_and_status_core(self) -> None:
+        """R3: Canonical 'verified' counts as completed; offline locked core reports truthfully."""
+        from tests.test_ui import _controller
+        from asher.ui.window import AsherMainWindow
+        from asher.ui.controller import LiveStep
+        from dataclasses import replace
+
+        controller = _controller()
+        window = AsherMainWindow(controller)
+        try:
+            status = replace(
+                controller.status(),
+                offline=True,
+                api_configured=False,
+                cloud_provider_configured=True,
+                reasoning_mode="offline_only",
+                state=AssistantState.LOCKED,
+                owner_session_active=False,
+            )
+            controller.live_steps = lambda: (
+                LiveStep("step-1", "Independent verification", "verified"),
+                LiveStep("step-2", "Denied operation", "failed"),
+            )
+
+            core_events: list[dict] = []
+            task_events: list[dict] = []
+            window.companion_mode.orb.hud_bridge.systemCoreUpdated.connect(
+                lambda v: core_events.append(json.loads(v))
+            )
+            window.companion_mode.orb.hud_bridge.activeTaskUpdated.connect(
+                lambda v: task_events.append(json.loads(v))
+            )
+
+            window.companion_mode.refresh_status(status)
+
+            self.assertTrue(len(core_events) > 0)
+            core = core_events[-1]
+            self.assertEqual(core["local_engine"], "Locked")
+            self.assertEqual(core["cloud_engine"], "Configured (Offline)")
+            self.assertEqual(core["windows"], "Locked")
+            self.assertEqual(core["supervisor"], "Locked")
+
+            self.assertTrue(len(task_events) > 0)
+            task = task_events[-1]
+            # 1 verified out of 2 total = 50%
+            self.assertEqual(task["progress"], 50)
+            self.assertEqual(len(task["steps"]), 2)
+            self.assertEqual(task["steps"][0]["status"], "verified")
+            self.assertEqual(task["steps"][1]["status"], "failed")
+        finally:
+            window.close()
+
+    def test_r5_esc_two_step_return_contract(self) -> None:
+        """R5: First ESC leaves fullscreen to windowed companion; second ESC returns to workspace."""
+        from tests.test_ui import _controller
+        from asher.ui.window import AsherMainWindow
+
+        window = AsherMainWindow(_controller())
+        try:
+            window.show()
+            window._toggle_companion_fullscreen()
+            self.app.processEvents()
+            self.assertIs(window.mode_stack.currentWidget(), window.companion_mode)
+            self.assertTrue(window.isFullScreen())
+
+            # First Esc: leaves fullscreen but preserves companion mode
+            window._handle_esc_key()
+            self.app.processEvents()
+            self.assertIs(window.mode_stack.currentWidget(), window.companion_mode)
+            self.assertFalse(window.isFullScreen())
+
+            # Second Esc: returns to workspace
+            window._handle_esc_key()
+            self.app.processEvents()
+            self.assertIs(window.mode_stack.currentWidget(), window.workspace)
+            self.assertFalse(window.isFullScreen())
+        finally:
+            window.close()
+
+    def test_r7_exactly_once_disposal(self) -> None:
+        """R7: Postprocessing disposal tracks disposed passes in a Set for exactly-once cleanup."""
+        scene_js = WEB_ORB_SCENE.read_text(encoding="utf-8")
+        self.assertIn("const disposedPasses = new Set();", scene_js)
+        self.assertIn("!disposedPasses.has(pass)", scene_js)
 
 
 if __name__ == "__main__":

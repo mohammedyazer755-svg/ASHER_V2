@@ -1,0 +1,19 @@
+Full confirmed runner exit=0
+test_renderer_preserves_reference_geometry_and_only_changes_color_identity (test_web_orb.WebOrbRendererSourceContractTests.test_renderer_preserves_reference_geometry_and_only_changes_color_identity) ... ok
+
+----------------------------------------------------------------------
+Ran 716 tests in 122.845s
+
+OK
+Release of profile requested but WebEnginePage still not deleted. Expect troubles !
+
+[PASSED] All offline voice-accuracy tests passed.
+All requested checks completed.
+Focused confirmed exit=0
+When WebEngine is disabled or unavailable, fallback widget takes over cleanly. ... ok
+
+----------------------------------------------------------------------
+Ran 66 tests in 4.185s
+
+OK
+Release of profile requested but WebEnginePage still not deleted. Expect troubles !

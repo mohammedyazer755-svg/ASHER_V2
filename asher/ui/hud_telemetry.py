@@ -161,6 +161,9 @@ ALLOWED_HUD_ACTIONS: Set[str] = frozenset({
     "nav_tools",
     "focus_text_chat",
     "toggle_display_mode",
+    "open_notifications",
+    "toggle_audio_wave",
+    "open_capabilities",
 })
 
 MAX_PAYLOAD_CHARS = 256
@@ -193,7 +196,7 @@ if QT_AVAILABLE:
             """Receive user interaction from the HUD UI (buttons, toggles, controls)."""
             clean_action = str(action or "").strip()
             if clean_action not in ALLOWED_HUD_ACTIONS:
-                logger.warning("HUD action rejected: unapproved action '%s'", clean_action[:32])
+                logger.warning("HUD action rejected: unapproved action name (length: %d)", len(clean_action))
                 return
 
             if len(payload) > MAX_PAYLOAD_CHARS:

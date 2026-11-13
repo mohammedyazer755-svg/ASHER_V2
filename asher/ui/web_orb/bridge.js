@@ -16,8 +16,14 @@ let active = true;
 let gestureRequested = false;
 let lastTrackerStatus = "";
 
+let clockTimer = null;
+
 function safeText(value, maximum = 240) {
-  return String(value || "").replace(/[\u0000-\u001f]/g, " ").slice(0, maximum);
+  return String(value || "")
+    .replace(/[\u0000-\u001f]/g, " ")
+    .replace(/[<>]/g, "")
+    .trim()
+    .slice(0, maximum);
 }
 
 function showError(message) {
@@ -189,19 +195,29 @@ function updateTaskUI(task) {
     if (Array.isArray(task.steps) && task.steps.length > 0) {
       stepsContainer.innerHTML = "";
       task.steps.forEach((step) => {
+        const status = String(step.status || "pending").toLowerCase();
+        const isDone = status === "done" || status === "verified";
+        const isRunning = status === "running" || status === "executing" || status === "dispatched_unverified";
+        const isFailed = status === "failed" || status === "cancelled";
+        const isWaiting = status === "waiting_owner" || status === "paused";
+
         const row = document.createElement("div");
-        row.className = `task-step ${step.status === "done" ? "done" : (step.status === "running" ? "active" : "")}`;
+        row.className = `task-step ${isDone ? "done" : (isRunning ? "active" : (isFailed ? "failed" : (isWaiting ? "waiting" : "")))}`;
         const iconSpan = document.createElement("span");
-        iconSpan.className = `step-icon ${step.status === "done" ? "done" : (step.status === "running" ? "active" : "")}`;
-        if (step.status === "done") {
+        iconSpan.className = `step-icon ${isDone ? "done" : (isRunning ? "active" : (isFailed ? "failed" : (isWaiting ? "waiting" : "")))}`;
+        if (isDone) {
           iconSpan.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>';
-        } else if (step.status === "running") {
+        } else if (isRunning) {
           iconSpan.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="3" fill="currentColor"></circle></svg>';
+        } else if (isFailed) {
+          iconSpan.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+        } else if (isWaiting) {
+          iconSpan.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>';
         } else {
           iconSpan.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle></svg>';
         }
         const textSpan = document.createElement("span");
-        textSpan.textContent = step.title || step.detail || "Step";
+        textSpan.textContent = safeText(step.title || step.detail || "Step", 120);
         row.appendChild(iconSpan);
         row.appendChild(textSpan);
         stepsContainer.appendChild(row);
@@ -220,18 +236,38 @@ function updateOrchestrationUI(agents) {
     agents.forEach((ag) => {
       const row = document.createElement("div");
       row.className = "agent-row";
-      row.innerHTML = `
-        <div class="agent-meta">
-          <div class="agent-avatar ${ag.name?.toLowerCase() === 'codex' ? 'codex' : 'antigravity'}">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path><path d="M2 12h20"></path></svg>
-          </div>
-          <div class="agent-text">
-            <span class="agent-name">${safeText(ag.name, 32)}</span>
-            <span class="agent-sub">${safeText(ag.role || ag.status, 48)}</span>
-          </div>
-        </div>
-        <span class="status-badge badge-${ag.status === 'running' ? 'running' : 'queued'}">${safeText(ag.status, 20)}</span>
-      `;
+
+      const meta = document.createElement("div");
+      meta.className = "agent-meta";
+
+      const avatar = document.createElement("div");
+      const nameClean = safeText(ag.name, 32);
+      const isCodex = nameClean.toLowerCase().includes("codex");
+      avatar.className = `agent-avatar ${isCodex ? "codex" : "antigravity"}`;
+      avatar.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path><path d="M2 12h20"></path></svg>';
+
+      const textDiv = document.createElement("div");
+      textDiv.className = "agent-text";
+      const nameSpan = document.createElement("span");
+      nameSpan.className = "agent-name";
+      nameSpan.textContent = nameClean;
+      const subSpan = document.createElement("span");
+      subSpan.className = "agent-sub";
+      subSpan.textContent = safeText(ag.role || ag.status, 48);
+      textDiv.appendChild(nameSpan);
+      textDiv.appendChild(subSpan);
+
+      meta.appendChild(avatar);
+      meta.appendChild(textDiv);
+
+      const badge = document.createElement("span");
+      const statusText = safeText(ag.status, 20);
+      const badgeVariant = statusText.toLowerCase() === "running" ? "running" : "queued";
+      badge.className = `status-badge badge-${badgeVariant}`;
+      badge.textContent = statusText;
+
+      row.appendChild(meta);
+      row.appendChild(badge);
       container.appendChild(row);
     });
   } else {
@@ -247,13 +283,26 @@ function updateActivityUI(items) {
     items.forEach((item) => {
       const row = document.createElement("div");
       row.className = "activity-row";
-      row.innerHTML = `
-        <div class="activity-main">
-          <span class="step-icon done"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
-          <span>${safeText(item.title || item.action, 64)}</span>
-        </div>
-        <span class="activity-time">${safeText(item.time || "Recent", 20)}</span>
-      `;
+
+      const main = document.createElement("div");
+      main.className = "activity-main";
+
+      const icon = document.createElement("span");
+      icon.className = "step-icon done";
+      icon.innerHTML = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+
+      const titleSpan = document.createElement("span");
+      titleSpan.textContent = safeText(item.title || item.action, 64);
+
+      main.appendChild(icon);
+      main.appendChild(titleSpan);
+
+      const timeSpan = document.createElement("span");
+      timeSpan.className = "activity-time";
+      timeSpan.textContent = safeText(item.time || "Recent", 20);
+
+      row.appendChild(main);
+      row.appendChild(timeSpan);
       container.appendChild(row);
     });
   } else {
@@ -331,18 +380,32 @@ function updateAssistantStateUI(stateStr) {
   const annAudioText = document.getElementById("hud-ann-audio-text");
   const speakingIndicator = document.getElementById("hud-speaking-indicator");
 
-  if (normState === "listening" || normState === "wake_detected") {
-    if (annAudio) annAudio.style.display = "flex";
-    if (annAudioText) annAudioText.textContent = "Listening...";
-    if (speakingIndicator) speakingIndicator.style.opacity = "0";
-  } else if (normState === "speaking") {
-    if (annAudio) annAudio.style.display = "flex";
-    if (annAudioText) annAudioText.textContent = "Speaking...";
-    if (speakingIndicator) speakingIndicator.style.opacity = "1";
-  } else if (normState === "thinking" || normState === "understanding" || normState === "executing") {
-    if (annAudio) annAudio.style.display = "flex";
-    if (annAudioText) annAudioText.textContent = "Thinking...";
-    if (speakingIndicator) speakingIndicator.style.opacity = "0";
+  const stateMap = {
+    listening: "Listening...",
+    wake_detected: "Listening...",
+    authenticated: "Listening...",
+    speaking: "Speaking...",
+    thinking: "Thinking...",
+    understanding: "Thinking...",
+    transcribing: "Thinking...",
+    working: "Working...",
+    executing: "Executing...",
+    acting: "Acting...",
+    observing: "Observing...",
+    error: "System Error",
+    locked: "System Locked",
+    paused: "Task Paused",
+    waiting_owner: "Waiting Approval",
+    stopped: "System Stopped",
+  };
+
+  if (stateMap[normState]) {
+    if (annAudio) {
+      annAudio.style.display = "flex";
+      annAudio.className = `hud-ann-top-right state-${normState}`;
+    }
+    if (annAudioText) annAudioText.textContent = stateMap[normState];
+    if (speakingIndicator) speakingIndicator.style.opacity = normState === "speaking" ? "1" : "0";
   } else {
     if (annAudio) annAudio.style.display = "none";
     if (speakingIndicator) speakingIndicator.style.opacity = "0";
@@ -365,6 +428,9 @@ function wireHudControls() {
   document.getElementById("btn-settings")?.addEventListener("click", () => trigger("open_settings"));
   document.getElementById("btn-pause-task")?.addEventListener("click", () => trigger("pause_task"));
   document.getElementById("btn-stop-task")?.addEventListener("click", () => trigger("emergency_stop"));
+  document.getElementById("btn-notifications")?.addEventListener("click", () => trigger("open_notifications"));
+  document.getElementById("btn-audio-wave")?.addEventListener("click", () => trigger("toggle_audio_wave"));
+  document.getElementById("btn-sparkle")?.addEventListener("click", () => trigger("open_capabilities"));
 
   document.querySelectorAll(".nav-item").forEach((item) => {
     item.addEventListener("click", () => {
@@ -453,6 +519,10 @@ function connectBridge(exposedBridge) {
 }
 
 function shutdown() {
+  if (clockTimer) {
+    clearInterval(clockTimer);
+    clockTimer = null;
+  }
   gestureRequested = false;
   active = false;
   tracker?.dispose();
@@ -471,20 +541,24 @@ try {
 
   // Initialize Clock
   updateClock();
-  setInterval(updateClock, 1000);
+  clockTimer = setInterval(updateClock, 1000);
 
   // Wire HUD user controls
   wireHudControls();
 
   if (typeof QWebChannel !== "undefined") {
     channel = new QWebChannel(qt.webChannelTransport, (ch) => {
-      if (ch.objects.bridge) {
-        window._bridge = ch.objects.bridge;
-        connectBridge(ch.objects.bridge);
+      const bridgeObj = ch.objects.asherBridge || ch.objects.bridge;
+      if (bridgeObj) {
+        window._bridge = bridgeObj;
+        connectBridge(bridgeObj);
+      } else {
+        reportRendererError("asherBridge not found on QWebChannel");
       }
-      if (ch.objects.asherHud) {
-        window._asherHud = ch.objects.asherHud;
-        connectHud(ch.objects.asherHud);
+      const hudObj = ch.objects.asherHud || ch.objects.hud;
+      if (hudObj) {
+        window._asherHud = hudObj;
+        connectHud(hudObj);
       }
     });
   } else {

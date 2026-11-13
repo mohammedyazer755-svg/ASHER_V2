@@ -1,0 +1,3803 @@
+{
+  "unmodified": [
+    {
+      "elapsed": 2.0,
+      "label": "unmodified",
+      "uses_webgl": false,
+      "error": "three.core.min.js:6: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "poller": false,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "",
+            "message": ""
+          }
+        },
+        "bridge": false,
+        "hud": true,
+        "agentXss": 0,
+        "activityXss": 0,
+        "agentMarkup": false,
+        "activityMarkup": false,
+        "speech": "\n              Ready \u2014 awaiting voice or text input.\n            ",
+        "viewport": [
+          0,
+          0,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": [
+          "btn-notifications",
+          "btn-settings",
+          "btn-minimize",
+          "btn-fullscreen",
+          "btn-close",
+          "btn-audio-wave",
+          "btn-keyboard-toggle",
+          "btn-screen-toggle",
+          "btn-master-mic",
+          "btn-pause-task",
+          "btn-stop-task",
+          "btn-sparkle"
+        ]
+      }
+    },
+    {
+      "elapsed": 4.0,
+      "label": "unmodified",
+      "uses_webgl": false,
+      "error": "three.core.min.js:6: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "poller": false,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "",
+            "message": ""
+          }
+        },
+        "bridge": false,
+        "hud": true,
+        "agentXss": 0,
+        "activityXss": 0,
+        "agentMarkup": false,
+        "activityMarkup": false,
+        "speech": "\n              Ready \u2014 awaiting voice or text input.\n            ",
+        "viewport": [
+          0,
+          0,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": [
+          "btn-notifications",
+          "btn-settings",
+          "btn-minimize",
+          "btn-fullscreen",
+          "btn-close",
+          "btn-audio-wave",
+          "btn-keyboard-toggle",
+          "btn-screen-toggle",
+          "btn-master-mic",
+          "btn-pause-task",
+          "btn-stop-task",
+          "btn-sparkle"
+        ]
+      }
+    },
+    {
+      "elapsed": 6.0,
+      "label": "unmodified",
+      "uses_webgl": false,
+      "error": "three.core.min.js:6: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "poller": false,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "",
+            "message": ""
+          }
+        },
+        "bridge": false,
+        "hud": true,
+        "agentXss": 0,
+        "activityXss": 0,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "\n              Ready \u2014 awaiting voice or text input.\n            ",
+        "viewport": [
+          0,
+          0,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": [
+          "btn-notifications",
+          "btn-settings",
+          "btn-minimize",
+          "btn-fullscreen",
+          "btn-close",
+          "btn-audio-wave",
+          "btn-keyboard-toggle",
+          "btn-screen-toggle",
+          "btn-master-mic",
+          "btn-pause-task",
+          "btn-stop-task",
+          "btn-sparkle"
+        ]
+      }
+    },
+    {
+      "elapsed": 7.99,
+      "label": "unmodified",
+      "uses_webgl": false,
+      "error": "three.core.min.js:6: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "poller": false,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "",
+            "message": ""
+          }
+        },
+        "bridge": false,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "\n              Ready \u2014 awaiting voice or text input.\n            ",
+        "viewport": [
+          0,
+          0,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": [
+          "btn-notifications",
+          "btn-settings",
+          "btn-minimize",
+          "btn-fullscreen",
+          "btn-close",
+          "btn-audio-wave",
+          "btn-keyboard-toggle",
+          "btn-screen-toggle",
+          "btn-master-mic",
+          "btn-pause-task",
+          "btn-stop-task",
+          "btn-sparkle"
+        ]
+      }
+    },
+    {
+      "elapsed": 10.0,
+      "label": "unmodified",
+      "uses_webgl": false,
+      "error": "three.core.min.js:6: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "poller": false,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "",
+            "message": ""
+          }
+        },
+        "bridge": false,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "\n              Ready \u2014 awaiting voice or text input.\n            ",
+        "viewport": [
+          0,
+          0,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": [
+          "btn-notifications",
+          "btn-settings",
+          "btn-minimize",
+          "btn-fullscreen",
+          "btn-close",
+          "btn-audio-wave",
+          "btn-keyboard-toggle",
+          "btn-screen-toggle",
+          "btn-master-mic",
+          "btn-pause-task",
+          "btn-stop-task",
+          "btn-sparkle"
+        ]
+      }
+    },
+    {
+      "elapsed": 12.0,
+      "label": "unmodified",
+      "uses_webgl": false,
+      "error": "three.core.min.js:6: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "poller": false,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "",
+            "message": ""
+          }
+        },
+        "bridge": false,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "\n              Ready \u2014 awaiting voice or text input.\n            ",
+        "viewport": [
+          0,
+          0,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": [
+          "btn-notifications",
+          "btn-settings",
+          "btn-minimize",
+          "btn-fullscreen",
+          "btn-close",
+          "btn-audio-wave",
+          "btn-keyboard-toggle",
+          "btn-screen-toggle",
+          "btn-master-mic",
+          "btn-pause-task",
+          "btn-stop-task",
+          "btn-sparkle"
+        ]
+      }
+    },
+    {
+      "elapsed": 14.0,
+      "label": "unmodified",
+      "uses_webgl": false,
+      "error": "three.core.min.js:6: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "poller": false,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "",
+            "message": ""
+          }
+        },
+        "bridge": false,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "\n              Ready \u2014 awaiting voice or text input.\n            ",
+        "viewport": [
+          0,
+          0,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": [
+          "btn-notifications",
+          "btn-settings",
+          "btn-minimize",
+          "btn-fullscreen",
+          "btn-close",
+          "btn-audio-wave",
+          "btn-keyboard-toggle",
+          "btn-screen-toggle",
+          "btn-master-mic",
+          "btn-pause-task",
+          "btn-stop-task",
+          "btn-sparkle"
+        ]
+      }
+    },
+    {
+      "elapsed": 16.0,
+      "label": "unmodified",
+      "uses_webgl": false,
+      "error": "three.core.min.js:6: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "poller": false,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "",
+            "message": ""
+          }
+        },
+        "bridge": false,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "\n              Ready \u2014 awaiting voice or text input.\n            ",
+        "viewport": [
+          0,
+          0,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": [
+          "btn-notifications",
+          "btn-settings",
+          "btn-minimize",
+          "btn-fullscreen",
+          "btn-close",
+          "btn-audio-wave",
+          "btn-keyboard-toggle",
+          "btn-screen-toggle",
+          "btn-master-mic",
+          "btn-pause-task",
+          "btn-stop-task",
+          "btn-sparkle"
+        ]
+      }
+    },
+    {
+      "elapsed": 18.01,
+      "label": "unmodified",
+      "uses_webgl": false,
+      "error": "three.core.min.js:6: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "poller": false,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "",
+            "message": ""
+          }
+        },
+        "bridge": false,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "\n              Ready \u2014 awaiting voice or text input.\n            ",
+        "viewport": [
+          0,
+          0,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": [
+          "btn-notifications",
+          "btn-settings",
+          "btn-minimize",
+          "btn-fullscreen",
+          "btn-close",
+          "btn-audio-wave",
+          "btn-keyboard-toggle",
+          "btn-screen-toggle",
+          "btn-master-mic",
+          "btn-pause-task",
+          "btn-stop-task",
+          "btn-sparkle"
+        ]
+      }
+    },
+    {
+      "elapsed": 20.01,
+      "label": "unmodified",
+      "uses_webgl": false,
+      "error": "three.core.min.js:6: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "poller": false,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "",
+            "message": ""
+          }
+        },
+        "bridge": false,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "\n              Ready \u2014 awaiting voice or text input.\n            ",
+        "viewport": [
+          0,
+          0,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": [
+          "btn-notifications",
+          "btn-settings",
+          "btn-minimize",
+          "btn-fullscreen",
+          "btn-close",
+          "btn-audio-wave",
+          "btn-keyboard-toggle",
+          "btn-screen-toggle",
+          "btn-master-mic",
+          "btn-pause-task",
+          "btn-stop-task",
+          "btn-sparkle"
+        ]
+      }
+    },
+    {
+      "elapsed": 22.02,
+      "label": "unmodified",
+      "uses_webgl": false,
+      "error": "three.core.min.js:6: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "poller": false,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "",
+            "message": ""
+          }
+        },
+        "bridge": false,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "\n              Ready \u2014 awaiting voice or text input.\n            ",
+        "viewport": [
+          0,
+          0,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": [
+          "btn-notifications",
+          "btn-settings",
+          "btn-minimize",
+          "btn-fullscreen",
+          "btn-close",
+          "btn-audio-wave",
+          "btn-keyboard-toggle",
+          "btn-screen-toggle",
+          "btn-master-mic",
+          "btn-pause-task",
+          "btn-stop-task",
+          "btn-sparkle"
+        ]
+      }
+    },
+    {
+      "elapsed": 24.02,
+      "label": "unmodified",
+      "uses_webgl": false,
+      "error": "three.core.min.js:6: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "poller": false,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "",
+            "message": ""
+          }
+        },
+        "bridge": false,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "\n              Ready \u2014 awaiting voice or text input.\n            ",
+        "viewport": [
+          0,
+          0,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": [
+          "btn-notifications",
+          "btn-settings",
+          "btn-minimize",
+          "btn-fullscreen",
+          "btn-close",
+          "btn-audio-wave",
+          "btn-keyboard-toggle",
+          "btn-screen-toggle",
+          "btn-master-mic",
+          "btn-pause-task",
+          "btn-stop-task",
+          "btn-sparkle"
+        ]
+      }
+    },
+    {
+      "elapsed": 26.03,
+      "label": "unmodified",
+      "uses_webgl": false,
+      "error": "three.core.min.js:6: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "poller": false,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "",
+            "message": ""
+          }
+        },
+        "bridge": false,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "\n              Ready \u2014 awaiting voice or text input.\n            ",
+        "viewport": [
+          0,
+          0,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": [
+          "btn-notifications",
+          "btn-settings",
+          "btn-minimize",
+          "btn-fullscreen",
+          "btn-close",
+          "btn-audio-wave",
+          "btn-keyboard-toggle",
+          "btn-screen-toggle",
+          "btn-master-mic",
+          "btn-pause-task",
+          "btn-stop-task",
+          "btn-sparkle"
+        ]
+      }
+    },
+    {
+      "elapsed": 28.02,
+      "label": "unmodified",
+      "uses_webgl": false,
+      "error": "three.core.min.js:6: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "poller": false,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "",
+            "message": ""
+          }
+        },
+        "bridge": false,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "\n              Ready \u2014 awaiting voice or text input.\n            ",
+        "viewport": [
+          0,
+          0,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": [
+          "btn-notifications",
+          "btn-settings",
+          "btn-minimize",
+          "btn-fullscreen",
+          "btn-close",
+          "btn-audio-wave",
+          "btn-keyboard-toggle",
+          "btn-screen-toggle",
+          "btn-master-mic",
+          "btn-pause-task",
+          "btn-stop-task",
+          "btn-sparkle"
+        ]
+      }
+    },
+    {
+      "elapsed": 30.03,
+      "label": "unmodified",
+      "uses_webgl": false,
+      "error": "three.core.min.js:6: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "poller": false,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "",
+            "message": ""
+          }
+        },
+        "bridge": false,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "\n              Ready \u2014 awaiting voice or text input.\n            ",
+        "viewport": [
+          0,
+          0,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": [
+          "btn-notifications",
+          "btn-settings",
+          "btn-minimize",
+          "btn-fullscreen",
+          "btn-close",
+          "btn-audio-wave",
+          "btn-keyboard-toggle",
+          "btn-screen-toggle",
+          "btn-master-mic",
+          "btn-pause-task",
+          "btn-stop-task",
+          "btn-sparkle"
+        ]
+      }
+    },
+    {
+      "elapsed": 32.02,
+      "label": "unmodified",
+      "uses_webgl": false,
+      "error": "three.core.min.js:6: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "poller": false,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "",
+            "message": ""
+          }
+        },
+        "bridge": false,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "\n              Ready \u2014 awaiting voice or text input.\n            ",
+        "viewport": [
+          0,
+          0,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": [
+          "btn-notifications",
+          "btn-settings",
+          "btn-minimize",
+          "btn-fullscreen",
+          "btn-close",
+          "btn-audio-wave",
+          "btn-keyboard-toggle",
+          "btn-screen-toggle",
+          "btn-master-mic",
+          "btn-pause-task",
+          "btn-stop-task",
+          "btn-sparkle"
+        ]
+      }
+    },
+    {
+      "elapsed": 34.04,
+      "label": "unmodified",
+      "uses_webgl": false,
+      "error": "three.core.min.js:6: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "poller": false,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "",
+            "message": ""
+          }
+        },
+        "bridge": false,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "\n              Ready \u2014 awaiting voice or text input.\n            ",
+        "viewport": [
+          0,
+          0,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": [
+          "btn-notifications",
+          "btn-settings",
+          "btn-minimize",
+          "btn-fullscreen",
+          "btn-close",
+          "btn-audio-wave",
+          "btn-keyboard-toggle",
+          "btn-screen-toggle",
+          "btn-master-mic",
+          "btn-pause-task",
+          "btn-stop-task",
+          "btn-sparkle"
+        ]
+      }
+    },
+    {
+      "elapsed": 36.03,
+      "label": "unmodified",
+      "uses_webgl": false,
+      "error": "three.core.min.js:6: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "poller": false,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "",
+            "message": ""
+          }
+        },
+        "bridge": false,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "\n              Ready \u2014 awaiting voice or text input.\n            ",
+        "viewport": [
+          0,
+          0,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": [
+          "btn-notifications",
+          "btn-settings",
+          "btn-minimize",
+          "btn-fullscreen",
+          "btn-close",
+          "btn-audio-wave",
+          "btn-keyboard-toggle",
+          "btn-screen-toggle",
+          "btn-master-mic",
+          "btn-pause-task",
+          "btn-stop-task",
+          "btn-sparkle"
+        ]
+      }
+    },
+    {
+      "elapsed": 38.03,
+      "label": "unmodified",
+      "uses_webgl": false,
+      "error": "three.core.min.js:6: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "poller": false,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "",
+            "message": ""
+          }
+        },
+        "bridge": false,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "\n              Ready \u2014 awaiting voice or text input.\n            ",
+        "viewport": [
+          0,
+          0,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": [
+          "btn-notifications",
+          "btn-settings",
+          "btn-minimize",
+          "btn-fullscreen",
+          "btn-close",
+          "btn-audio-wave",
+          "btn-keyboard-toggle",
+          "btn-screen-toggle",
+          "btn-master-mic",
+          "btn-pause-task",
+          "btn-stop-task",
+          "btn-sparkle"
+        ]
+      }
+    },
+    {
+      "elapsed": 40.03,
+      "label": "unmodified",
+      "uses_webgl": false,
+      "error": "three.core.min.js:6: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "poller": false,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "",
+            "message": ""
+          }
+        },
+        "bridge": false,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "\n              Ready \u2014 awaiting voice or text input.\n            ",
+        "viewport": [
+          0,
+          0,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": [
+          "btn-notifications",
+          "btn-settings",
+          "btn-minimize",
+          "btn-fullscreen",
+          "btn-close",
+          "btn-audio-wave",
+          "btn-keyboard-toggle",
+          "btn-screen-toggle",
+          "btn-master-mic",
+          "btn-pause-task",
+          "btn-stop-task",
+          "btn-sparkle"
+        ]
+      }
+    },
+    {
+      "elapsed": 42.04,
+      "label": "unmodified",
+      "uses_webgl": false,
+      "error": "three.core.min.js:6: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "poller": false,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "",
+            "message": ""
+          }
+        },
+        "bridge": false,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "\n              Ready \u2014 awaiting voice or text input.\n            ",
+        "viewport": [
+          0,
+          0,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": [
+          "btn-notifications",
+          "btn-settings",
+          "btn-minimize",
+          "btn-fullscreen",
+          "btn-close",
+          "btn-audio-wave",
+          "btn-keyboard-toggle",
+          "btn-screen-toggle",
+          "btn-master-mic",
+          "btn-pause-task",
+          "btn-stop-task",
+          "btn-sparkle"
+        ]
+      }
+    },
+    {
+      "elapsed": 44.03,
+      "label": "unmodified",
+      "uses_webgl": false,
+      "error": "three.core.min.js:6: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "poller": false,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "",
+            "message": ""
+          }
+        },
+        "bridge": false,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "\n              Ready \u2014 awaiting voice or text input.\n            ",
+        "viewport": [
+          0,
+          0,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": [
+          "btn-notifications",
+          "btn-settings",
+          "btn-minimize",
+          "btn-fullscreen",
+          "btn-close",
+          "btn-audio-wave",
+          "btn-keyboard-toggle",
+          "btn-screen-toggle",
+          "btn-master-mic",
+          "btn-pause-task",
+          "btn-stop-task",
+          "btn-sparkle"
+        ]
+      }
+    },
+    {
+      "elapsed": 46.03,
+      "label": "unmodified",
+      "uses_webgl": false,
+      "error": "three.core.min.js:6: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "poller": false,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "",
+            "message": ""
+          }
+        },
+        "bridge": false,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "\n              Ready \u2014 awaiting voice or text input.\n            ",
+        "viewport": [
+          0,
+          0,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": [
+          "btn-notifications",
+          "btn-settings",
+          "btn-minimize",
+          "btn-fullscreen",
+          "btn-close",
+          "btn-audio-wave",
+          "btn-keyboard-toggle",
+          "btn-screen-toggle",
+          "btn-master-mic",
+          "btn-pause-task",
+          "btn-stop-task",
+          "btn-sparkle"
+        ]
+      }
+    },
+    {
+      "elapsed": 48.03,
+      "label": "unmodified",
+      "uses_webgl": false,
+      "error": "three.core.min.js:6: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "poller": false,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "",
+            "message": ""
+          }
+        },
+        "bridge": false,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "\n              Ready \u2014 awaiting voice or text input.\n            ",
+        "viewport": [
+          0,
+          0,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": [
+          "btn-notifications",
+          "btn-settings",
+          "btn-minimize",
+          "btn-fullscreen",
+          "btn-close",
+          "btn-audio-wave",
+          "btn-keyboard-toggle",
+          "btn-screen-toggle",
+          "btn-master-mic",
+          "btn-pause-task",
+          "btn-stop-task",
+          "btn-sparkle"
+        ]
+      }
+    },
+    {
+      "elapsed": 50.03,
+      "label": "unmodified",
+      "uses_webgl": false,
+      "error": "three.core.min.js:6: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "poller": false,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "",
+            "message": ""
+          }
+        },
+        "bridge": false,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "\n              Ready \u2014 awaiting voice or text input.\n            ",
+        "viewport": [
+          0,
+          0,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": [
+          "btn-notifications",
+          "btn-settings",
+          "btn-minimize",
+          "btn-fullscreen",
+          "btn-close",
+          "btn-audio-wave",
+          "btn-keyboard-toggle",
+          "btn-screen-toggle",
+          "btn-master-mic",
+          "btn-pause-task",
+          "btn-stop-task",
+          "btn-sparkle"
+        ]
+      }
+    },
+    {
+      "elapsed": 52.03,
+      "label": "unmodified",
+      "uses_webgl": false,
+      "error": "three.core.min.js:6: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "poller": false,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "",
+            "message": ""
+          }
+        },
+        "bridge": false,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "\n              Ready \u2014 awaiting voice or text input.\n            ",
+        "viewport": [
+          0,
+          0,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": [
+          "btn-notifications",
+          "btn-settings",
+          "btn-minimize",
+          "btn-fullscreen",
+          "btn-close",
+          "btn-audio-wave",
+          "btn-keyboard-toggle",
+          "btn-screen-toggle",
+          "btn-master-mic",
+          "btn-pause-task",
+          "btn-stop-task",
+          "btn-sparkle"
+        ]
+      }
+    },
+    {
+      "elapsed": 54.03,
+      "label": "unmodified",
+      "uses_webgl": false,
+      "error": "three.core.min.js:6: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "poller": false,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "",
+            "message": ""
+          }
+        },
+        "bridge": false,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "\n              Ready \u2014 awaiting voice or text input.\n            ",
+        "viewport": [
+          0,
+          0,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": [
+          "btn-notifications",
+          "btn-settings",
+          "btn-minimize",
+          "btn-fullscreen",
+          "btn-close",
+          "btn-audio-wave",
+          "btn-keyboard-toggle",
+          "btn-screen-toggle",
+          "btn-master-mic",
+          "btn-pause-task",
+          "btn-stop-task",
+          "btn-sparkle"
+        ]
+      }
+    },
+    {
+      "elapsed": 56.03,
+      "label": "unmodified",
+      "uses_webgl": false,
+      "error": "three.core.min.js:6: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "poller": false,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "",
+            "message": ""
+          }
+        },
+        "bridge": false,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "\n              Ready \u2014 awaiting voice or text input.\n            ",
+        "viewport": [
+          0,
+          0,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": [
+          "btn-notifications",
+          "btn-settings",
+          "btn-minimize",
+          "btn-fullscreen",
+          "btn-close",
+          "btn-audio-wave",
+          "btn-keyboard-toggle",
+          "btn-screen-toggle",
+          "btn-master-mic",
+          "btn-pause-task",
+          "btn-stop-task",
+          "btn-sparkle"
+        ]
+      }
+    },
+    {
+      "elapsed": 58.03,
+      "label": "unmodified",
+      "uses_webgl": false,
+      "error": "three.core.min.js:6: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "poller": false,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "",
+            "message": ""
+          }
+        },
+        "bridge": false,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "\n              Ready \u2014 awaiting voice or text input.\n            ",
+        "viewport": [
+          0,
+          0,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": [
+          "btn-notifications",
+          "btn-settings",
+          "btn-minimize",
+          "btn-fullscreen",
+          "btn-close",
+          "btn-audio-wave",
+          "btn-keyboard-toggle",
+          "btn-screen-toggle",
+          "btn-master-mic",
+          "btn-pause-task",
+          "btn-stop-task",
+          "btn-sparkle"
+        ]
+      }
+    },
+    {
+      "elapsed": 60.03,
+      "label": "unmodified",
+      "uses_webgl": false,
+      "error": "three.core.min.js:6: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "poller": false,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "",
+            "message": ""
+          }
+        },
+        "bridge": false,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "\n              Ready \u2014 awaiting voice or text input.\n            ",
+        "viewport": [
+          0,
+          0,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": [
+          "btn-notifications",
+          "btn-settings",
+          "btn-minimize",
+          "btn-fullscreen",
+          "btn-close",
+          "btn-audio-wave",
+          "btn-keyboard-toggle",
+          "btn-screen-toggle",
+          "btn-master-mic",
+          "btn-pause-task",
+          "btn-stop-task",
+          "btn-sparkle"
+        ]
+      }
+    },
+    {
+      "elapsed": 62.03,
+      "label": "unmodified",
+      "uses_webgl": false,
+      "error": "three.core.min.js:6: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "poller": false,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "",
+            "message": ""
+          }
+        },
+        "bridge": false,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "\n              Ready \u2014 awaiting voice or text input.\n            ",
+        "viewport": [
+          0,
+          0,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": [
+          "btn-notifications",
+          "btn-settings",
+          "btn-minimize",
+          "btn-fullscreen",
+          "btn-close",
+          "btn-audio-wave",
+          "btn-keyboard-toggle",
+          "btn-screen-toggle",
+          "btn-master-mic",
+          "btn-pause-task",
+          "btn-stop-task",
+          "btn-sparkle"
+        ]
+      }
+    },
+    {
+      "elapsed": 64.03,
+      "label": "unmodified",
+      "uses_webgl": false,
+      "error": "three.core.min.js:6: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "poller": false,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "",
+            "message": ""
+          }
+        },
+        "bridge": false,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "\n              Ready \u2014 awaiting voice or text input.\n            ",
+        "viewport": [
+          0,
+          0,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": [
+          "btn-notifications",
+          "btn-settings",
+          "btn-minimize",
+          "btn-fullscreen",
+          "btn-close",
+          "btn-audio-wave",
+          "btn-keyboard-toggle",
+          "btn-screen-toggle",
+          "btn-master-mic",
+          "btn-pause-task",
+          "btn-stop-task",
+          "btn-sparkle"
+        ]
+      }
+    },
+    {
+      "elapsed": 66.03,
+      "label": "unmodified",
+      "uses_webgl": false,
+      "error": "three.core.min.js:6: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "poller": false,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "",
+            "message": ""
+          }
+        },
+        "bridge": false,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "\n              Ready \u2014 awaiting voice or text input.\n            ",
+        "viewport": [
+          0,
+          0,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": [
+          "btn-notifications",
+          "btn-settings",
+          "btn-minimize",
+          "btn-fullscreen",
+          "btn-close",
+          "btn-audio-wave",
+          "btn-keyboard-toggle",
+          "btn-screen-toggle",
+          "btn-master-mic",
+          "btn-pause-task",
+          "btn-stop-task",
+          "btn-sparkle"
+        ]
+      }
+    },
+    {
+      "elapsed": 68.02,
+      "label": "unmodified",
+      "uses_webgl": false,
+      "error": "three.core.min.js:6: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "poller": false,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "",
+            "message": ""
+          }
+        },
+        "bridge": false,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "\n              Ready \u2014 awaiting voice or text input.\n            ",
+        "viewport": [
+          0,
+          0,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": [
+          "btn-notifications",
+          "btn-settings",
+          "btn-minimize",
+          "btn-fullscreen",
+          "btn-close",
+          "btn-audio-wave",
+          "btn-keyboard-toggle",
+          "btn-screen-toggle",
+          "btn-master-mic",
+          "btn-pause-task",
+          "btn-stop-task",
+          "btn-sparkle"
+        ]
+      }
+    },
+    {
+      "elapsed": 70.03,
+      "label": "unmodified",
+      "uses_webgl": false,
+      "error": "three.core.min.js:6: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "poller": false,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "",
+            "message": ""
+          }
+        },
+        "bridge": false,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "\n              Ready \u2014 awaiting voice or text input.\n            ",
+        "viewport": [
+          0,
+          0,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": [
+          "btn-notifications",
+          "btn-settings",
+          "btn-minimize",
+          "btn-fullscreen",
+          "btn-close",
+          "btn-audio-wave",
+          "btn-keyboard-toggle",
+          "btn-screen-toggle",
+          "btn-master-mic",
+          "btn-pause-task",
+          "btn-stop-task",
+          "btn-sparkle"
+        ]
+      }
+    },
+    {
+      "elapsed": 72.02,
+      "label": "unmodified",
+      "uses_webgl": false,
+      "error": "three.core.min.js:6: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "poller": false,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "",
+            "message": ""
+          }
+        },
+        "bridge": false,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "\n              Ready \u2014 awaiting voice or text input.\n            ",
+        "viewport": [
+          0,
+          0,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": [
+          "btn-notifications",
+          "btn-settings",
+          "btn-minimize",
+          "btn-fullscreen",
+          "btn-close",
+          "btn-audio-wave",
+          "btn-keyboard-toggle",
+          "btn-screen-toggle",
+          "btn-master-mic",
+          "btn-pause-task",
+          "btn-stop-task",
+          "btn-sparkle"
+        ]
+      }
+    },
+    {
+      "elapsed": 74.03,
+      "label": "unmodified",
+      "uses_webgl": false,
+      "error": "three.core.min.js:6: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "poller": false,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "",
+            "message": ""
+          }
+        },
+        "bridge": false,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "\n              Ready \u2014 awaiting voice or text input.\n            ",
+        "viewport": [
+          0,
+          0,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": [
+          "btn-notifications",
+          "btn-settings",
+          "btn-minimize",
+          "btn-fullscreen",
+          "btn-close",
+          "btn-audio-wave",
+          "btn-keyboard-toggle",
+          "btn-screen-toggle",
+          "btn-master-mic",
+          "btn-pause-task",
+          "btn-stop-task",
+          "btn-sparkle"
+        ]
+      }
+    },
+    {
+      "elapsed": 76.04,
+      "label": "unmodified",
+      "uses_webgl": false,
+      "error": "three.core.min.js:6: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "poller": false,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "",
+            "message": ""
+          }
+        },
+        "bridge": false,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "\n              Ready \u2014 awaiting voice or text input.\n            ",
+        "viewport": [
+          0,
+          0,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": [
+          "btn-notifications",
+          "btn-settings",
+          "btn-minimize",
+          "btn-fullscreen",
+          "btn-close",
+          "btn-audio-wave",
+          "btn-keyboard-toggle",
+          "btn-screen-toggle",
+          "btn-master-mic",
+          "btn-pause-task",
+          "btn-stop-task",
+          "btn-sparkle"
+        ]
+      }
+    },
+    {
+      "elapsed": 78.03,
+      "label": "unmodified",
+      "uses_webgl": false,
+      "error": "three.core.min.js:6: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "poller": false,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "",
+            "message": ""
+          }
+        },
+        "bridge": false,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "\n              Ready \u2014 awaiting voice or text input.\n            ",
+        "viewport": [
+          0,
+          0,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": [
+          "btn-notifications",
+          "btn-settings",
+          "btn-minimize",
+          "btn-fullscreen",
+          "btn-close",
+          "btn-audio-wave",
+          "btn-keyboard-toggle",
+          "btn-screen-toggle",
+          "btn-master-mic",
+          "btn-pause-task",
+          "btn-stop-task",
+          "btn-sparkle"
+        ]
+      }
+    },
+    {
+      "elapsed": 80.03,
+      "label": "unmodified",
+      "uses_webgl": false,
+      "error": "three.core.min.js:6: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "poller": false,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "",
+            "message": ""
+          }
+        },
+        "bridge": false,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "\n              Ready \u2014 awaiting voice or text input.\n            ",
+        "viewport": [
+          0,
+          0,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": [
+          "btn-notifications",
+          "btn-settings",
+          "btn-minimize",
+          "btn-fullscreen",
+          "btn-close",
+          "btn-audio-wave",
+          "btn-keyboard-toggle",
+          "btn-screen-toggle",
+          "btn-master-mic",
+          "btn-pause-task",
+          "btn-stop-task",
+          "btn-sparkle"
+        ]
+      }
+    },
+    {
+      "elapsed": 82.03,
+      "label": "unmodified",
+      "uses_webgl": false,
+      "error": "three.core.min.js:6: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "poller": false,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "",
+            "message": ""
+          }
+        },
+        "bridge": false,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "\n              Ready \u2014 awaiting voice or text input.\n            ",
+        "viewport": [
+          0,
+          0,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": [
+          "btn-notifications",
+          "btn-settings",
+          "btn-minimize",
+          "btn-fullscreen",
+          "btn-close",
+          "btn-audio-wave",
+          "btn-keyboard-toggle",
+          "btn-screen-toggle",
+          "btn-master-mic",
+          "btn-pause-task",
+          "btn-stop-task",
+          "btn-sparkle"
+        ]
+      }
+    },
+    {
+      "elapsed": 84.03,
+      "label": "unmodified",
+      "uses_webgl": false,
+      "error": "three.core.min.js:6: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "poller": false,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "",
+            "message": ""
+          }
+        },
+        "bridge": false,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "\n              Ready \u2014 awaiting voice or text input.\n            ",
+        "viewport": [
+          0,
+          0,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": [
+          "btn-notifications",
+          "btn-settings",
+          "btn-minimize",
+          "btn-fullscreen",
+          "btn-close",
+          "btn-audio-wave",
+          "btn-keyboard-toggle",
+          "btn-screen-toggle",
+          "btn-master-mic",
+          "btn-pause-task",
+          "btn-stop-task",
+          "btn-sparkle"
+        ]
+      }
+    },
+    {
+      "elapsed": 86.03,
+      "label": "unmodified",
+      "uses_webgl": false,
+      "error": "three.core.min.js:6: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "poller": false,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "",
+            "message": ""
+          }
+        },
+        "bridge": false,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "\n              Ready \u2014 awaiting voice or text input.\n            ",
+        "viewport": [
+          0,
+          0,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": [
+          "btn-notifications",
+          "btn-settings",
+          "btn-minimize",
+          "btn-fullscreen",
+          "btn-close",
+          "btn-audio-wave",
+          "btn-keyboard-toggle",
+          "btn-screen-toggle",
+          "btn-master-mic",
+          "btn-pause-task",
+          "btn-stop-task",
+          "btn-sparkle"
+        ]
+      }
+    },
+    {
+      "elapsed": 88.03,
+      "label": "unmodified",
+      "uses_webgl": false,
+      "error": "three.core.min.js:6: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "poller": false,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "",
+            "message": ""
+          }
+        },
+        "bridge": false,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "\n              Ready \u2014 awaiting voice or text input.\n            ",
+        "viewport": [
+          0,
+          0,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": [
+          "btn-notifications",
+          "btn-settings",
+          "btn-minimize",
+          "btn-fullscreen",
+          "btn-close",
+          "btn-audio-wave",
+          "btn-keyboard-toggle",
+          "btn-screen-toggle",
+          "btn-master-mic",
+          "btn-pause-task",
+          "btn-stop-task",
+          "btn-sparkle"
+        ]
+      }
+    }
+  ],
+  "diagnostic-alias": [
+    {
+      "elapsed": 2.0,
+      "label": "diagnostic-alias",
+      "uses_webgl": true,
+      "error": "",
+      "poller": true,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": true,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "STANDBY",
+            "message": ""
+          }
+        },
+        "bridge": true,
+        "hud": true,
+        "agentXss": 0,
+        "activityXss": 0,
+        "agentMarkup": false,
+        "activityMarkup": false,
+        "speech": "Ready \u2014 awaiting voice or text input.",
+        "viewport": [
+          100,
+          30,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": [
+          "btn-notifications",
+          "btn-settings",
+          "btn-minimize",
+          "btn-fullscreen",
+          "btn-close",
+          "btn-audio-wave",
+          "btn-keyboard-toggle",
+          "btn-screen-toggle",
+          "btn-master-mic",
+          "btn-pause-task",
+          "btn-stop-task",
+          "btn-sparkle"
+        ]
+      }
+    },
+    {
+      "elapsed": 4.0,
+      "label": "diagnostic-alias",
+      "uses_webgl": true,
+      "error": "",
+      "poller": true,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": true,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "STANDBY",
+            "message": ""
+          }
+        },
+        "bridge": true,
+        "hud": true,
+        "agentXss": 0,
+        "activityXss": 0,
+        "agentMarkup": false,
+        "activityMarkup": false,
+        "speech": "Ready \u2014 awaiting voice or text input.",
+        "viewport": [
+          1280,
+          760,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": []
+      }
+    },
+    {
+      "elapsed": 6.0,
+      "label": "diagnostic-alias",
+      "uses_webgl": true,
+      "error": "",
+      "poller": true,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": true,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "STANDBY",
+            "message": ""
+          }
+        },
+        "bridge": true,
+        "hud": true,
+        "agentXss": 0,
+        "activityXss": 0,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "Ready \u2014 awaiting voice or text input.",
+        "viewport": [
+          1280,
+          760,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": []
+      }
+    },
+    {
+      "elapsed": 8.0,
+      "label": "diagnostic-alias",
+      "uses_webgl": true,
+      "error": "",
+      "poller": true,
+      "state": "standby",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "standby",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": true,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "STANDBY",
+            "message": ""
+          }
+        },
+        "bridge": true,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "Ready \u2014 awaiting voice or text input.",
+        "viewport": [
+          1280,
+          760,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": []
+      }
+    },
+    {
+      "elapsed": 10.0,
+      "label": "diagnostic-alias",
+      "uses_webgl": true,
+      "error": "",
+      "poller": true,
+      "state": "error",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "error",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": true,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "STANDBY",
+            "message": ""
+          }
+        },
+        "bridge": true,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "Ready \u2014 awaiting voice or text input.",
+        "viewport": [
+          1280,
+          760,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": []
+      }
+    },
+    {
+      "elapsed": 12.0,
+      "label": "diagnostic-alias",
+      "uses_webgl": true,
+      "error": "",
+      "poller": true,
+      "state": "error",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "error",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": true,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "STANDBY",
+            "message": ""
+          }
+        },
+        "bridge": true,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "Ready \u2014 awaiting voice or text input.",
+        "viewport": [
+          1280,
+          760,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": true,
+        "clipped": []
+      }
+    },
+    {
+      "elapsed": 14.0,
+      "label": "diagnostic-alias",
+      "uses_webgl": false,
+      "error": "WebGL context lost",
+      "poller": false,
+      "state": "error",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "error",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "STANDBY",
+            "message": ""
+          }
+        },
+        "bridge": true,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "Ready \u2014 awaiting voice or text input.",
+        "viewport": [
+          1280,
+          760,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": true,
+        "clipped": []
+      }
+    },
+    {
+      "elapsed": 16.0,
+      "label": "diagnostic-alias",
+      "uses_webgl": false,
+      "error": "WebGL context lost",
+      "poller": false,
+      "state": "error",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "error",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "STANDBY",
+            "message": ""
+          }
+        },
+        "bridge": true,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "Ready \u2014 awaiting voice or text input.",
+        "viewport": [
+          1280,
+          760,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": true,
+        "clipped": []
+      }
+    },
+    {
+      "elapsed": 17.99,
+      "label": "diagnostic-alias",
+      "uses_webgl": false,
+      "error": "WebGL context lost",
+      "poller": false,
+      "state": "error",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "error",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "STANDBY",
+            "message": ""
+          }
+        },
+        "bridge": true,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "Ready \u2014 awaiting voice or text input.",
+        "viewport": [
+          1280,
+          760,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": true,
+        "clipped": []
+      }
+    },
+    {
+      "elapsed": 20.0,
+      "label": "diagnostic-alias",
+      "uses_webgl": false,
+      "error": "WebGL context lost",
+      "poller": false,
+      "state": "error",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "error",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": false,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "STANDBY",
+            "message": ""
+          }
+        },
+        "bridge": true,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "Ready \u2014 awaiting voice or text input.",
+        "viewport": [
+          1280,
+          760,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": []
+      }
+    },
+    {
+      "elapsed": 22.08,
+      "label": "diagnostic-alias",
+      "uses_webgl": false,
+      "error": "WebGL context lost",
+      "poller": false,
+      "state": "error",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "error",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": true,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "STANDBY",
+            "message": ""
+          }
+        },
+        "bridge": true,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "Ready \u2014 awaiting voice or text input.",
+        "viewport": [
+          1280,
+          760,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": []
+      }
+    },
+    {
+      "elapsed": 24.01,
+      "label": "diagnostic-alias",
+      "uses_webgl": false,
+      "error": "WebGL context lost",
+      "poller": false,
+      "state": "error",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "error",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": true,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "STANDBY",
+            "message": ""
+          }
+        },
+        "bridge": true,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "Ready \u2014 awaiting voice or text input.",
+        "viewport": [
+          1280,
+          760,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": []
+      }
+    },
+    {
+      "elapsed": 26.02,
+      "label": "diagnostic-alias",
+      "uses_webgl": false,
+      "error": "WebGL context lost",
+      "poller": false,
+      "state": "error",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "error",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": true,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "STANDBY",
+            "message": ""
+          }
+        },
+        "bridge": true,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "Ready \u2014 awaiting voice or text input.",
+        "viewport": [
+          1280,
+          760,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": []
+      }
+    },
+    {
+      "elapsed": 28.03,
+      "label": "diagnostic-alias",
+      "uses_webgl": false,
+      "error": "WebGL context lost",
+      "poller": false,
+      "state": "error",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "error",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": true,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "STANDBY",
+            "message": ""
+          }
+        },
+        "bridge": true,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "Ready \u2014 awaiting voice or text input.",
+        "viewport": [
+          1280,
+          760,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": []
+      }
+    },
+    {
+      "elapsed": 30.03,
+      "label": "diagnostic-alias",
+      "uses_webgl": false,
+      "error": "WebGL context lost",
+      "poller": false,
+      "state": "error",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "error",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": true,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "STANDBY",
+            "message": ""
+          }
+        },
+        "bridge": true,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "Ready \u2014 awaiting voice or text input.",
+        "viewport": [
+          1280,
+          760,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": []
+      }
+    },
+    {
+      "elapsed": 32.03,
+      "label": "diagnostic-alias",
+      "uses_webgl": false,
+      "error": "WebGL context lost",
+      "poller": false,
+      "state": "error",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "error",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": true,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "STANDBY",
+            "message": ""
+          }
+        },
+        "bridge": true,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "Ready \u2014 awaiting voice or text input.",
+        "viewport": [
+          1280,
+          760,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": []
+      }
+    },
+    {
+      "elapsed": 34.03,
+      "label": "diagnostic-alias",
+      "uses_webgl": false,
+      "error": "WebGL context lost",
+      "poller": false,
+      "state": "error",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "error",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": true,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "STANDBY",
+            "message": ""
+          }
+        },
+        "bridge": true,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "Ready \u2014 awaiting voice or text input.",
+        "viewport": [
+          1280,
+          760,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": []
+      }
+    },
+    {
+      "elapsed": 36.04,
+      "label": "diagnostic-alias",
+      "uses_webgl": false,
+      "error": "WebGL context lost",
+      "poller": false,
+      "state": "error",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "error",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": true,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "STANDBY",
+            "message": ""
+          }
+        },
+        "bridge": true,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "Ready \u2014 awaiting voice or text input.",
+        "viewport": [
+          1280,
+          760,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": []
+      }
+    },
+    {
+      "elapsed": 38.04,
+      "label": "diagnostic-alias",
+      "uses_webgl": false,
+      "error": "WebGL context lost",
+      "poller": false,
+      "state": "error",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "error",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": true,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "STANDBY",
+            "message": ""
+          }
+        },
+        "bridge": true,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "Ready \u2014 awaiting voice or text input.",
+        "viewport": [
+          1280,
+          760,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": []
+      }
+    },
+    {
+      "elapsed": 40.03,
+      "label": "diagnostic-alias",
+      "uses_webgl": false,
+      "error": "WebGL context lost",
+      "poller": false,
+      "state": "error",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "error",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": true,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "STANDBY",
+            "message": ""
+          }
+        },
+        "bridge": true,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "Ready \u2014 awaiting voice or text input.",
+        "viewport": [
+          1280,
+          760,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": []
+      }
+    },
+    {
+      "elapsed": 42.05,
+      "label": "diagnostic-alias",
+      "uses_webgl": false,
+      "error": "WebGL context lost",
+      "poller": false,
+      "state": "error",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "error",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": true,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "STANDBY",
+            "message": ""
+          }
+        },
+        "bridge": true,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "Ready \u2014 awaiting voice or text input.",
+        "viewport": [
+          1280,
+          760,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": []
+      }
+    },
+    {
+      "elapsed": 44.05,
+      "label": "diagnostic-alias",
+      "uses_webgl": false,
+      "error": "WebGL context lost",
+      "poller": false,
+      "state": "error",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "error",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": true,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "STANDBY",
+            "message": ""
+          }
+        },
+        "bridge": true,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "Ready \u2014 awaiting voice or text input.",
+        "viewport": [
+          1280,
+          760,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": []
+      }
+    },
+    {
+      "elapsed": 46.06,
+      "label": "diagnostic-alias",
+      "uses_webgl": false,
+      "error": "WebGL context lost",
+      "poller": false,
+      "state": "error",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "error",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": true,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "STANDBY",
+            "message": ""
+          }
+        },
+        "bridge": true,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "Ready \u2014 awaiting voice or text input.",
+        "viewport": [
+          1280,
+          760,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": []
+      }
+    },
+    {
+      "elapsed": 48.06,
+      "label": "diagnostic-alias",
+      "uses_webgl": false,
+      "error": "WebGL context lost",
+      "poller": false,
+      "state": "error",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "error",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": true,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "STANDBY",
+            "message": ""
+          }
+        },
+        "bridge": true,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "Ready \u2014 awaiting voice or text input.",
+        "viewport": [
+          1280,
+          760,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": []
+      }
+    },
+    {
+      "elapsed": 50.08,
+      "label": "diagnostic-alias",
+      "uses_webgl": false,
+      "error": "WebGL context lost",
+      "poller": false,
+      "state": "error",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "error",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": true,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "STANDBY",
+            "message": ""
+          }
+        },
+        "bridge": true,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "Ready \u2014 awaiting voice or text input.",
+        "viewport": [
+          1280,
+          760,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": []
+      }
+    },
+    {
+      "elapsed": 52.09,
+      "label": "diagnostic-alias",
+      "uses_webgl": false,
+      "error": "WebGL context lost",
+      "poller": false,
+      "state": "error",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "error",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": true,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "STANDBY",
+            "message": ""
+          }
+        },
+        "bridge": true,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "Ready \u2014 awaiting voice or text input.",
+        "viewport": [
+          1280,
+          760,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": []
+      }
+    },
+    {
+      "elapsed": 54.12,
+      "label": "diagnostic-alias",
+      "uses_webgl": false,
+      "error": "WebGL context lost",
+      "poller": false,
+      "state": "error",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "error",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": true,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "STANDBY",
+            "message": ""
+          }
+        },
+        "bridge": true,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "Ready \u2014 awaiting voice or text input.",
+        "viewport": [
+          1280,
+          760,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": []
+      }
+    },
+    {
+      "elapsed": 56.11,
+      "label": "diagnostic-alias",
+      "uses_webgl": false,
+      "error": "WebGL context lost",
+      "poller": false,
+      "state": "error",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "error",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": true,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "STANDBY",
+            "message": ""
+          }
+        },
+        "bridge": true,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "Ready \u2014 awaiting voice or text input.",
+        "viewport": [
+          1280,
+          760,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": []
+      }
+    },
+    {
+      "elapsed": 58.12,
+      "label": "diagnostic-alias",
+      "uses_webgl": false,
+      "error": "WebGL context lost",
+      "poller": false,
+      "state": "error",
+      "browser": {
+        "debug": {
+          "renderer": "exact-supplied-ultron-orb",
+          "exactReferenceRenderer": true,
+          "recolored": false,
+          "state": "error",
+          "phase": "idle",
+          "audioLevel": 0,
+          "reducedMotion": true,
+          "animationIntensity": 1,
+          "active": false,
+          "documentVisible": true,
+          "gestureExpansion": 0,
+          "renderedParticleExpansion": 0,
+          "gestureMode": "idle",
+          "overlay": {
+            "title": "STANDBY",
+            "message": ""
+          }
+        },
+        "bridge": true,
+        "hud": true,
+        "agentXss": 1,
+        "activityXss": 1,
+        "agentMarkup": true,
+        "activityMarkup": true,
+        "speech": "Ready \u2014 awaiting voice or text input.",
+        "viewport": [
+          1280,
+          760,
+          1.25
+        ],
+        "phase": "idle",
+        "contextLost": false,
+        "clipped": []
+      }
+    }
+  ]
+}

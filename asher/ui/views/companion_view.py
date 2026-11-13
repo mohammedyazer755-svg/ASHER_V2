@@ -161,9 +161,30 @@ class CompanionModePage(QWidget):
                 else:
                     self.window.select_page("Home")
 
+            def _handle_notifications(_p: str) -> None:
+                self.window._set_companion_mode(False)
+                if hasattr(self.window, "select_page"):
+                    self.window.select_page("Activity")
+
+            def _handle_audio_wave(_p: str) -> None:
+                controller = getattr(self.window, "controller", None)
+                if controller is not None and hasattr(controller, "toggle_listening"):
+                    try:
+                        controller.toggle_listening()
+                    except Exception:
+                        pass
+
+            def _handle_capabilities(_p: str) -> None:
+                self.window._set_companion_mode(False)
+                if hasattr(self.window, "select_page"):
+                    self.window.select_page("Diagnostics")
+
             self.orb.hud_bridge.register_handler("settings", _handle_settings)
             self.orb.hud_bridge.register_handler("open_settings", _handle_settings)
             self.orb.hud_bridge.register_handler("focus_text_chat", _handle_chat)
+            self.orb.hud_bridge.register_handler("open_notifications", _handle_notifications)
+            self.orb.hud_bridge.register_handler("toggle_audio_wave", _handle_audio_wave)
+            self.orb.hud_bridge.register_handler("open_capabilities", _handle_capabilities)
             self.orb.hud_bridge.register_handler("navigate", _handle_nav)
             self.orb.hud_bridge.register_handler("nav_home", lambda _p: _handle_nav("home"))
             self.orb.hud_bridge.register_handler("nav_code", lambda _p: _handle_nav("code"))
@@ -330,14 +351,35 @@ class CompanionModePage(QWidget):
         if hasattr(self.orb, "hud_bridge"):
             voice_status = "Active" if status.microphone_active else "Standby"
             privacy_label = self.privacy_badge.text() if hasattr(self, "privacy_badge") else ("LOCAL ONLY" if status.offline else "LOCAL + API")
-            cloud_status = "Connected" if ("CLOUD" in privacy_label.upper() or not status.offline) else "Disabled (Local only)"
-            local_status = "Stopped" if status.emergency_stopped else "Online"
+
+            reasoning_mode = getattr(status, "reasoning_mode", "")
+            cloud_configured = bool(getattr(status, "cloud_provider_configured", False) or getattr(status, "api_configured", False))
+            if status.offline or reasoning_mode == "offline_only":
+                cloud_status = "Configured (Offline)" if cloud_configured else "Disabled (Local only)"
+            elif getattr(status, "api_configured", False) or (cloud_configured and not status.offline):
+                cloud_status = "Connected"
+            else:
+                cloud_status = "Not Configured"
+
+            if status.emergency_stopped:
+                local_status = "Stopped"
+                windows_status = "Blocked"
+                supervisor_status = "Blocked"
+            elif status.state == AssistantState.LOCKED or not getattr(status, "owner_session_active", True):
+                local_status = "Locked"
+                windows_status = "Locked"
+                supervisor_status = "Locked"
+            else:
+                local_status = "Online"
+                windows_status = "Ready"
+                supervisor_status = "Active" if getattr(status, "busy", False) else "Idle"
+
             self.orb.hud_bridge.push_system_core(
                 local_engine=local_status,
                 cloud_engine=cloud_status,
                 voice=voice_status,
-                windows="Ready",
-                supervisor="Idle",
+                windows=windows_status,
+                supervisor=supervisor_status,
             )
             self.orb.hud_bridge.push_privacy(privacy_label)
             controller = getattr(self.window, "controller", None)
@@ -352,10 +394,19 @@ class CompanionModePage(QWidget):
                         }
                         for s in raw_steps
                     ]
-                    done_count = sum(1 for s in raw_steps if getattr(s, "status", "") == "done")
+                    completed_count = sum(
+                        1 for s in raw_steps if str(getattr(s, "status", "")).lower() in ("done", "verified")
+                    )
                     total = len(raw_steps)
-                    pct = int(100 * done_count / total) if total > 0 else 0
-                    self.orb.hud_bridge.push_active_task("Task Execution", "--:--", steps_data, pct)
+                    pct = int(100 * completed_count / total) if total > 0 else 0
+                    req_id = getattr(status, "request_id", "")
+                    if getattr(status, "busy", False) or (req_id and pct < 100):
+                        task_title = f"Task: {req_id[:16]}" if req_id else "Active Execution"
+                    elif raw_steps:
+                        task_title = f"Task Completed ({req_id[:12]})" if req_id else "Task History"
+                    else:
+                        task_title = "No Active Task"
+                    self.orb.hud_bridge.push_active_task(task_title, "--:--", steps_data, pct)
                 else:
                     self.orb.hud_bridge.push_active_task("No Active Task", "--:--", [], 0)
 

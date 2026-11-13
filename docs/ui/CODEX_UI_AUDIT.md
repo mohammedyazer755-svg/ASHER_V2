@@ -1,5 +1,7 @@
 # Independent cinematic UI reconstruction audit
 
+> **Follow-up:** Corrections at `4b1f745` were independently re-reviewed on 2026-11-13. See [CODEX_UI_REAUDIT.md](CODEX_UI_REAUDIT.md) for the latest findings and 716-test result. The original audit below remains historical evidence for `5dade23`.
+
 **Verdict: FAIL — IMPORTANT VISUAL OR FUNCTIONAL PROBLEMS REMAIN**
 
 Audited on 2026-11-13 on the owner's Windows PC. This is an audit, not an implementation approval. Production files, credentials, authentication and unrelated work were not changed. No commit, push, merge or reset was performed.

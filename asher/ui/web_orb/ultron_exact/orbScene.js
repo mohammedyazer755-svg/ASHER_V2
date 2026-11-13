@@ -29,7 +29,7 @@ export function createOrbScene(container             )              {
   const camera = new THREE.PerspectiveCamera(55, width / height, 0.1, 500);
   camera.position.copy(HOME_POSITION);
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: false });
   renderer.setSize(width, height);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -85,8 +85,8 @@ export function createOrbScene(container             )              {
         vec2 dir = vUv - vec2(0.5);
         float d = length(dir);
         float offset = uIntensity * d;
-        // Slight flicker
-        float flicker = 1.0 + 0.02 * sin(uTime * 30.0) * sin(uTime * 7.3);
+        // Stable chromatic response without high-frequency flicker
+        float flicker = 1.0;
         vec4 cr = texture2D(tDiffuse, vUv + dir * offset);
         vec4 cg = texture2D(tDiffuse, vUv);
         vec4 cb = texture2D(tDiffuse, vUv - dir * offset * 0.5);
@@ -1010,7 +1010,9 @@ export function createOrbScene(container             )              {
   let renderingActive = false;
   let motionIntensity = 1;
   let assistantPhase = 'idle';
+  let assistantState = 'standby';
   let elapsedTime = 0;
+  let liveAudioLevel = 0.0;
 
   function setActive(value) {
     renderingActive = Boolean(value);
@@ -1029,18 +1031,59 @@ export function createOrbScene(container             )              {
     setActive(renderingActive);
   }
 
+  function setAudioLevel(level) {
+    const num = Number(level);
+    liveAudioLevel = Number.isFinite(num) ? Math.max(0, Math.min(1, num)) : 0.0;
+  }
+
+  function updateCoreColors() {
+    if (!coreSphereMat || !glowSphereMat) return;
+    if (assistantState === 'error' || assistantPhase === 'error') {
+      coreSphereMat.color.setHex(0xff3322);
+      glowSphereMat.color.setHex(0xff5533);
+    } else {
+      coreSphereMat.color.setHex(C_HOT);
+      glowSphereMat.color.setHex(C_MID);
+    }
+  }
+
+  function setAssistantState(value) {
+    assistantState = String(value ?? 'standby').trim().toLowerCase() || 'standby';
+    updateCoreColors();
+    if (renderingActive && motionIntensity === 0) composer.render();
+  }
+
   function setAssistantPhase(value) {
-    assistantPhase = ['idle','listening','thinking','speaking'].includes(value) ? value : 'idle';
+    const validPhases = ['idle', 'listening', 'thinking', 'speaking', 'working', 'error', 'paused', 'locked'];
+    assistantPhase = validPhases.includes(value) ? value : 'idle';
+    updateCoreColors();
     if (renderingActive && motionIntensity === 0) composer.render();
   }
 
   function animate() {
     if (disposed || !renderingActive || motionIntensity <= 0) return;
     rafId = requestAnimationFrame(animate);
-    const speed = {idle:0.35,listening:0.7,thinking:1.15,speaking:0.9}[assistantPhase];
+    const speedMap = {
+      idle: 0.35,
+      listening: 0.7,
+      thinking: 1.15,
+      speaking: 0.9,
+      working: 1.25,
+      error: 0.25,
+      paused: 0.15,
+      locked: 0.0,
+    };
+    let currentKey = assistantPhase;
+    if (assistantState === 'error' || assistantState === 'locked' || assistantState === 'paused') {
+      currentKey = assistantState;
+    }
+    const speed = speedMap[currentKey] ?? speedMap[assistantPhase] ?? 0.35;
     const step = Math.min(.05, clock.getDelta()) * 60 * speed * motionIntensity;
     elapsedTime += step / 60;
     const t = elapsedTime;
+
+    // Audio envelope modulation
+    const audioBoost = liveAudioLevel * 0.8;
 
     // Outer shell rotation
     outerShell.rotation.y += 0.0015 * step;
@@ -1063,25 +1106,15 @@ export function createOrbScene(container             )              {
     icoWire.rotation.x += 0.008 * step;
     icoWire.rotation.y += 0.012 * step;
 
-    // Core pulse — dramatic surges but mostly transparent
-    const wave1 = Math.sin(t * 1.2);
-    const wave3 = Math.pow(Math.max(0, Math.sin(t * 0.4)), 5); // rare big surge
-    const wave4 = Math.pow(Math.max(0, Math.sin(t * 0.7 + 2)), 8); // mega surge
-    const fadeOut = Math.pow(Math.max(0, Math.sin(t * 0.25)), 3); // periodic full transparency
-    const surge = wave3 * 1.5 + wave4 * 2.0;
-    const coreScale = 1 + surge + Math.sin(t * 5) * 0.05;
+    // Core pulse — smooth breathing modulated by audio, no abrupt flash or blackout
+    const breathe = Math.sin(t * 1.2) * 0.08;
+    const coreScale = 1.0 + breathe + audioBoost * 0.35;
     coreSphere.scale.setScalar(coreScale);
-    // Opacity: mostly very low (0-0.15), sometimes fully transparent, brief bright on surge
-    const coreOpacity = Math.max(
-      0,
-      (0.08 + wave1 * 0.05 + surge * 0.2) * (1 - fadeOut * 0.95),
-    );
-    coreSphereMat.opacity = Math.min(0.6, coreOpacity);
-    glowSphere.scale.setScalar(1 + surge * 0.8);
-    glowSphereMat.opacity = Math.max(0, (0.03 + surge * 0.08) * (1 - fadeOut * 0.9));
-    // Icosahedron wireframe stays visible even when glow fades
-    icoWire.scale.setScalar(1 + surge * 0.6);
-    icoWireMat.opacity = Math.min(1, 0.5 + surge * 0.4);
+    coreSphereMat.opacity = Math.max(0.08, Math.min(0.45, 0.18 + breathe * 0.06 + audioBoost * 0.2));
+    glowSphere.scale.setScalar(1.0 + breathe * 0.6 + audioBoost * 0.3);
+    glowSphereMat.opacity = Math.max(0.04, Math.min(0.35, 0.12 + breathe * 0.04 + audioBoost * 0.15));
+    icoWire.scale.setScalar(1.0 + breathe * 0.4);
+    icoWireMat.opacity = Math.min(0.85, 0.45 + breathe * 0.1);
 
     // Debris orbits
     debris.forEach((d) => {
@@ -1151,27 +1184,43 @@ export function createOrbScene(container             )              {
     ring1Group.rotation.z += 0.0016 * step;
     ring2Group.rotation.y -= 0.0014 * step;
 
-    // Energy ribbons rotation & undulation
-    ribbonGroup.rotation.y += 0.003 * step;
+    // Energy ribbons rotation & undulation dynamically modulated by audio
+    ribbonGroup.rotation.y += (0.003 + audioBoost * 0.008) * step;
     ribbonGroup.rotation.x = Math.sin(t * 0.2) * 0.08;
-    ribbonGroup.rotation.z = Math.cos(t * 0.15) * 0.06;
+    ribbonGroup.rotation.z = Math.cos(t * 0.15) * (0.06 + audioBoost * 0.04);
+
+    // Dynamic particle swarm size modulation
+    if (vortexMat) {
+      vortexMat.size = 0.045 + audioBoost * 0.035;
+    }
 
     // Holographic pedestal subtle rotation
     pedestalGroup.rotation.y += 0.0005 * step;
 
-    // Random flicker on some panels
+    // Soft subtle panel activity in thinking phase without jarring flashes
     flickerTimer += step / 60;
-    if (flickerTimer > 0.1) {
+    if (flickerTimer > 0.4) {
       flickerTimer = 0;
       panelGroup.children.forEach((p) => {
-        if (assistantPhase === 'thinking' && Math.random() > 0.95) {
+        if (assistantPhase === 'thinking' && Math.random() > 0.98) {
           p.visible = !p.visible;
         }
       });
     }
 
     // Bloom pulse
-    bloom.strength = ({idle:1.2,listening:1.4,thinking:1.6,speaking:1.5}[assistantPhase]) + Math.sin(t * .8) * .15 * motionIntensity;
+    const bloomMap = {
+      idle: 1.2,
+      listening: 1.4,
+      thinking: 1.6,
+      speaking: 1.5,
+      working: 1.55,
+      error: 1.4,
+      paused: 1.0,
+      locked: 0.8,
+    };
+    const baseBloom = bloomMap[assistantPhase] ?? 1.2;
+    bloom.strength = baseBloom + (audioBoost * 0.3) + Math.sin(t * .8) * .1 * motionIntensity;
 
     // Update chromatic aberration time
     chromaticPass.uniforms.uTime.value = t;
@@ -1195,13 +1244,6 @@ export function createOrbScene(container             )              {
   const resizeObserver = new ResizeObserver(onResize);
   resizeObserver.observe(container);
 
-  // ——— AUDIO REACTIVITY ———
-  let liveAudioLevel = 0.0;
-  function setAudioLevel(level) {
-    const num = Number(level);
-    liveAudioLevel = Number.isFinite(num) ? Math.max(0, Math.min(1, num)) : 0.0;
-  }
-
   // ——— CLEANUP ———
   function dispose() {
     disposed = true;
@@ -1222,15 +1264,19 @@ export function createOrbScene(container             )              {
         mat.dispose();
       }
     });
-    if (bloom && typeof bloom.dispose === "function") {
-      bloom.dispose();
-    }
+    // Exactly-once disposal of postprocessing passes
+    const disposedPasses = new Set();
     if (composer && composer.passes) {
       for (const pass of composer.passes) {
-        if (pass && typeof pass.dispose === "function" && pass !== composer) {
+        if (pass && typeof pass.dispose === "function" && !disposedPasses.has(pass) && pass !== composer) {
+          disposedPasses.add(pass);
           try { pass.dispose(); } catch (_) {}
         }
       }
+    }
+    if (bloom && typeof bloom.dispose === "function" && !disposedPasses.has(bloom)) {
+      disposedPasses.add(bloom);
+      try { bloom.dispose(); } catch (_) {}
     }
     composer.dispose();
     renderer.dispose();
@@ -1241,6 +1287,7 @@ export function createOrbScene(container             )              {
     setActive,
     setMotion,
     setAssistantPhase,
+    setAssistantState,
     setAudioLevel,
     rotateBy,
     setExpansion,

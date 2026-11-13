@@ -1,0 +1,51 @@
+{
+  "unavailable_metrics": [
+    null,
+    null,
+    null
+  ],
+  "slow_gpu_on_gui_thread": [
+    false
+  ],
+  "heartbeat_gap_ms": 20.77,
+  "payload_logged": false,
+  "invalid_action_secret_logged": true,
+  "manual_persists": true,
+  "esc_once": {
+    "workspace": false,
+    "fullscreen": false
+  },
+  "esc_twice": {
+    "workspace": true,
+    "fullscreen": false
+  },
+  "offline_privacy_label": "\ud83d\udfe2 Local reasoning only \u00b7 cloud configured",
+  "offline_locked_core": {
+    "local_engine": "Online",
+    "cloud_engine": "Connected",
+    "voice": "Standby",
+    "windows": "Ready",
+    "supervisor": "Idle"
+  },
+  "canonical_steps": {
+    "title": "Task Execution",
+    "timer": "--:--",
+    "steps": [
+      {
+        "title": "Independent observation",
+        "status": "verified",
+        "detail": ""
+      },
+      {
+        "title": "Denied action",
+        "status": "failed",
+        "detail": ""
+      }
+    ],
+    "progress": 0
+  },
+  "fixture_controller_has_pause_api": false,
+  "fixture_pause_cancel_calls": [],
+  "fallback_poller_running": false,
+  "stale_worker_probe": "INCONCLUSIVE: no callbacks observed; not credited as a pass or defect"
+}
