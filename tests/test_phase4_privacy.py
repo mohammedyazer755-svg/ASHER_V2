@@ -88,6 +88,16 @@ class Phase4Contracts(unittest.TestCase):
         source = (ROOT / 'asher/ui/web_orb/orb.js').read_text(encoding='utf-8')
         source = re.sub(r'^import .*?;\s*', '', source)
         expected = {s.value: orb_phase(s) for s in AssistantState}
+        # The native fallback keeps its four-phase compatibility palette;
+        # the live 3D renderer now distinguishes execution and blocked states.
+        for state in ('executing', 'acting', 'observing', 'working'):
+            if state in expected:
+                expected[state] = 'working'
+        for state in ('paused', 'stopped', 'cancelled', 'waiting_owner', 'awaiting_confirmation'):
+            if state in expected:
+                expected[state] = 'paused'
+        expected['error'] = 'error'
+        expected['locked'] = 'locked'
         script = """
 import assert from 'node:assert/strict';
 const frames=new Map(); let next=0;

@@ -42,6 +42,14 @@ export function createAsherOrbRenderer(container) {
       phase = "speaking";
     } else if (["wake_detected", "authenticated", "listening"].includes(state)) {
       phase = "listening";
+    } else if (["error"].includes(state)) {
+      phase = "error";
+    } else if (["paused", "stopped", "cancelled", "waiting_owner", "awaiting_confirmation"].includes(state)) {
+      phase = "paused";
+    } else if (state === "locked") {
+      phase = "locked";
+    } else if (["executing", "acting", "observing", "working"].includes(state)) {
+      phase = "working";
     } else if (
       [
         "authenticating",

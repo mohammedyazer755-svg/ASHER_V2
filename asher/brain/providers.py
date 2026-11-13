@@ -155,6 +155,11 @@ not evidence about the user's mental state. Do not claim sensory access you lack
 class OpenAIResponsesProvider:
     name = "openai_responses"
     offline = False
+    supports_streaming = True
+    schema_budget = 16384
+    context_budget = 12000
+    output_budget = 1200
+    complex_effort = 'medium'
 
     def __init__(self, model: str = "gpt-5.6-luna", *, reasoning_model: str = "gpt-5.6-terra", timeout: float = 25.0, client: Any | None = None) -> None:
         self.model = model
@@ -178,10 +183,15 @@ class OpenAIResponsesProvider:
 
     def plan(self, command: str, *, context: dict[str, Any], tool_schemas: list[dict[str, Any]], registry: ToolRegistry, on_token=None) -> ProposedPlan:
         started = time.perf_counter()
+        bounded_schemas = []
+        for schema in tool_schemas:
+            if len(json.dumps(bounded_schemas + [schema])) <= self.schema_budget:
+                bounded_schemas.append(schema)
+        tool_schemas = bounded_schemas
         plan_schema, tool_schemas = schema_for_tools(tool_schemas)
         complexity = len(command.split()) > 14 or any(word in command.casefold() for word in ("why", "emotion", "frustrated", "several", "plan"))
         model = self.reasoning_model if complexity else self.model
-        prompt_context = safe_context(context, local=False)
+        prompt_context = safe_context(context, local=False, limit=self.context_budget)
         kwargs: dict[str, Any] = {
             "model": model,
             "instructions": SYSTEM_INSTRUCTIONS,
@@ -189,14 +199,14 @@ class OpenAIResponsesProvider:
             "text": {"format": {"type": "json_schema", "name": "asher_plan", "schema": plan_schema, "strict": True}},
             # Tools are selected as plan JSON and executed only by ASHER policy.
             # Sending function tools here could produce a separate unchecked path.
-            "max_output_tokens": 1200,
+            "max_output_tokens": self.output_budget,
             "store": False,
         }
         # GPT-5.6 supports intentional effort levels; low keeps routine voice
         # requests responsive while Terra receives medium effort for complex goals.
-        kwargs["reasoning"] = {"effort": "medium" if complexity else "low"}
+        kwargs["reasoning"] = {"effort": self.complex_effort if complexity else "low"}
         kwargs['instructions'] += '\nAvailable tool schemas (data): ' + json.dumps(tool_schemas)
-        if current_request() or on_token is not None:
+        if self.supports_streaming and (current_request() or on_token is not None):
             kwargs["stream"] = True
         try:
             check_request()
@@ -254,7 +264,36 @@ class OpenAIResponsesProvider:
         except Exception as error:
             if isinstance(error, ProviderError):
                 raise
-            raise ProviderError(f"OpenAI planner failed: {type(error).__name__}") from error
+            raise ProviderError(f"{self.name} planner failed: {type(error).__name__}") from error
+
+
+class GroqResponsesProvider(OpenAIResponsesProvider):
+    """Documented Responses transport; strict plans still enter ASHER policy.
+
+    Groq structured output does not support streaming. No tools run remotely;
+    this provider only returns validated plan JSON. Free-tier quota is finite.
+    """
+    name = 'groq_responses'
+    supports_streaming = False
+    schema_budget = 6000
+    context_budget = 3000
+    output_budget = 2048
+    complex_effort = 'low'
+
+    def __init__(self, model='openai/gpt-oss-20b', *, timeout=25.0, client=None):
+        super().__init__(model, reasoning_model=model, timeout=timeout, client=client)
+
+    @property
+    def client(self):
+        if self._client is None:
+            from openai import OpenAI
+            from asher.security.secrets import groq_key
+            key = groq_key()
+            if not key:
+                raise ProviderError('GROQ_API_KEY is not configured')
+            self._client = OpenAI(api_key=key, base_url='https://api.groq.com/openai/v1',
+                                  timeout=self.timeout, max_retries=0)
+        return self._client
 
 
 

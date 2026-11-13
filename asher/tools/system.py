@@ -45,6 +45,9 @@ class SystemTools:
                 input_schema=empty, policy=ToolPolicy("public_clock", RiskLevel.CONVERSATION),
                 timeout_seconds=2, handler=self.local_time, idempotent=True,
                 preview=lambda args: ("system clock", "Read local date and time", {}),
+                verifier=self.verify_local_time,
+                expected_postcondition='Reported time agrees with a fresh local clock observation.',
+                verification_method='system.clock.readback',
             ),
             ToolDefinition(
                 name="system.volume_up", description="Increase Windows master volume.", input_schema=empty,
@@ -145,6 +148,22 @@ class SystemTools:
             (Evidence("system_clock", "Read from this computer", {"iso8601": now.isoformat()}),),
             dry_run=context.dry_run,
         )
+
+    def verify_local_time(self, arguments: dict[str, Any], context: ToolContext, result: ToolResult) -> VerificationResult:
+        context.cancellation.raise_if_cancelled()
+        postcondition = 'Reported time agrees with a fresh local clock observation.'
+        method = 'system.clock.readback'
+        try:
+            timestamp = next(item.data['iso8601'] for item in result.evidence if item.kind == 'system_clock')
+            observed = datetime.fromisoformat(timestamp)
+            now = datetime.now().astimezone()
+            if observed.tzinfo is not None and abs((now - observed).total_seconds()) <= 2:
+                evidence = Evidence('clock_readback', 'Fresh local clock agrees with the reported timestamp',
+                                    {'iso8601': now.isoformat()}, source=method)
+                return VerificationResult(EvidenceGrade.CONFIRMED, postcondition, method, (evidence,))
+        except (StopIteration, KeyError, TypeError, ValueError):
+            pass
+        return VerificationResult(EvidenceGrade.NOT_OBSERVED, postcondition, method)
 
     @staticmethod
     def _audio_evidence(before: CoreAudioState, after: CoreAudioState) -> tuple[Evidence, ...]:

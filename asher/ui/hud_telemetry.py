@@ -164,6 +164,7 @@ ALLOWED_HUD_ACTIONS: Set[str] = frozenset({
     "open_notifications",
     "toggle_audio_wave",
     "open_capabilities",
+    "submit_text",
 })
 
 MAX_PAYLOAD_CHARS = 256
@@ -199,11 +200,12 @@ if QT_AVAILABLE:
                 logger.warning("HUD action rejected: unapproved action name (length: %d)", len(clean_action))
                 return
 
-            if len(payload) > MAX_PAYLOAD_CHARS:
+            limit = 4000 if clean_action == 'submit_text' else MAX_PAYLOAD_CHARS
+            if len(payload) > limit:
                 logger.warning(
                     "HUD action payload rejected: exceeds max length (%d > %d)",
                     len(payload),
-                    MAX_PAYLOAD_CHARS,
+                    limit,
                 )
                 return
 

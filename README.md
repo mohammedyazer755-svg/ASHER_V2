@@ -1,5 +1,7 @@
 # ASHER
 
+**Working Windows checkout:** `D:\VOICE AI` on `main`. Double-click **`START_ASHER.cmd`** for the live cinematic assistant. See [START_HERE.md](START_HERE.md) for controls and [ONLINE_SETUP.md](ONLINE_SETUP.md) for the optional Groq free-tier key setup. Archived phase worktrees are private recovery copies under `.git/asher-recovery/`, not additional launch folders.
+
 ASHER is a private, local-first Windows 11 voice assistant for conversation, desktop actions, and user-controlled memory.
 
 Speech recognition uses Faster-Whisper, reasoning uses Ollama, and the desktop uses PySide6 with a local web chat surface. The companion follows assistant state and pauses when hidden or minimized. **Settings → Appearance → Low-Resource / Minimal Mode** selects a lightweight 2D Qt orb.

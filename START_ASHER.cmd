@@ -1,9 +1,4 @@
 @echo off
 cd /d "%~dp0"
-if not exist ".venv\Scripts\python.exe" (
-  echo Run setup_release.ps1 first. See START_HERE.md.
-  pause
-  exit /b 1
-)
-".venv\Scripts\python.exe" -B main.py --ui
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0start_asher_live.ps1"
 if errorlevel 1 pause

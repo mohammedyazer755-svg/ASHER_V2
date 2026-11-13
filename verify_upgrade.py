@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import ast
 import importlib.util
+import os
 from pathlib import Path
 
 from asher.brain.deterministic import ContactResolver, DeterministicPlanner
@@ -20,13 +21,18 @@ ROOT = Path(__file__).resolve().parent
 
 def main() -> int:
     failures: list[str] = []
-    for path in ROOT.rglob("*.py"):
-        if any(part.startswith(".venv") or part == "__pycache__" for part in path.parts):
-            continue
-        try:
-            ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-        except (OSError, SyntaxError) as error:
-            failures.append(f"{path.relative_to(ROOT)}: {type(error).__name__}")
+    for parent, dirs, files in os.walk(ROOT, followlinks=False):
+        dirs[:] = [name for name in dirs if not name.startswith('.venv')
+                   and name not in {'.git', '__pycache__', 'logs', 'artifacts', 'build', 'dist', 'node_modules'}
+                   and not os.path.isjunction(Path(parent) / name)]
+        for name in files:
+            if not name.endswith('.py'):
+                continue
+            path = Path(parent) / name
+            try:
+                ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+            except (OSError, SyntaxError) as error:
+                failures.append(f"{path.relative_to(ROOT)}: {type(error).__name__}")
     planner = DeterministicPlanner(ContactResolver(("Demo Contact",), {"demo": "Demo Contact"}))
     if planner.plan("search D E M O").steps[0].call.arguments.get("contact") != "Demo Contact":
         failures.append("spelled contact resolution")

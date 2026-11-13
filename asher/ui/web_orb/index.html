@@ -1246,8 +1246,8 @@
             <div class="weather-block">
               <svg class="weather-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path></svg>
               <div>
-                <div class="weather-temp" id="hud-weather-temp">28°C</div>
-                <div class="weather-city" id="hud-weather-city">Chennai</div>
+                <div class="weather-temp" id="hud-weather-temp">—</div>
+                <div class="weather-city" id="hud-weather-city">Weather not connected</div>
               </div>
             </div>
           </div>
@@ -1469,8 +1469,12 @@
                 <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
               </div>
             </div>
-            <div class="speech-text" id="hud-speech-text">
+            <div class="speech-text" id="hud-speech-text" role="status" aria-live="polite">
               Ready — awaiting voice or text input.
+            </div>
+            <div style="display:flex;gap:8px;margin-top:8px;pointer-events:auto">
+              <input id="hud-command-input" aria-label="Message ASHER" maxlength="4000" placeholder="Type a request and press Enter…" style="flex:1;min-width:0;background:#06101c;color:#ecf8ff;border:1px solid #23637a;border-radius:6px;padding:8px;font:inherit" />
+              <button id="hud-command-send" aria-label="Send request" style="background:#07556a;color:white;border:1px solid #00bedc;border-radius:6px;padding:6px 14px;cursor:pointer">Send</button>
             </div>
           </div>
         </div>

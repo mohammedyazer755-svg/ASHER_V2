@@ -116,6 +116,9 @@ else:
             self._audio_timer.timeout.connect(self._refresh_orb_audio)
             self._sync_audio_timer()
             self._setup_tray()
+            import os
+            if os.getenv('ASHER_START_IN_COMMAND_CENTER', '0') == '1':
+                QTimer.singleShot(150, lambda: self._set_companion_mode(True, manual=True))
 
         def select_page(self, name: str) -> None:
             # Keep legacy 'Conversation' as the timeline route. The primary
@@ -176,6 +179,8 @@ else:
 
         def _show_error(self, message: str) -> None:
             self.header_message.setText(message)
+            self.companion_mode.orb.set_state(AssistantState.ERROR)
+            self.companion_mode.orb.set_overlay_text('ERROR', message)
             if getattr(self.home, "web_chat", None) is not None:
                 self.home.web_chat.report_error(message)
             self.header_message.setVisible(True)
@@ -255,10 +260,9 @@ else:
         def pause_current_task(self):
             controller = getattr(self, "controller", None)
             if controller is not None and hasattr(controller, "pause_task") and callable(controller.pause_task):
-                try:
-                    return controller.pause_task()
-                except Exception as exc:
-                    logging.getLogger(__name__).warning("Failed to pause task: %s", exc)
+                self._run(controller.pause_task, on_result=lambda _result: self._refresh_views())
+                return
+            self._show_error('No pausable task is available in this controller.')
             return None
 
         def stop_current_task(self):

@@ -302,7 +302,7 @@ class CinematicPresentationAndWindowTests(unittest.TestCase):
         window.close()
 
     def test_r1_handshake_canonical_and_alias_names(self) -> None:
-        """R1: Both asherBridge and bridge are registered on QWebChannel."""
+        """Use one object ID per QObject so signal updates reach its JS proxy."""
         from asher.ui.web_orb_widget import CompanionOrbHost
 
         host = CompanionOrbHost()
@@ -310,9 +310,9 @@ class CinematicPresentationAndWindowTests(unittest.TestCase):
             host.prewarm()
             registered = host._channel.registeredObjects()
             self.assertIn("asherBridge", registered)
-            self.assertIn("bridge", registered)
+            self.assertNotIn("bridge", registered)
             self.assertIn("asherHud", registered)
-            self.assertIn("hud", registered)
+            self.assertNotIn("hud", registered)
         finally:
             host.shutdown()
             host.close()

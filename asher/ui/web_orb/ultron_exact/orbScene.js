@@ -836,12 +836,12 @@ export function createOrbScene(container             )              {
     const tubeMat = new THREE.MeshBasicMaterial({
       color: color,
       transparent: true,
-      opacity: 0.82,
+      opacity: 0.30,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
     const tubeMesh = new THREE.Mesh(tubeGeo, tubeMat);
-    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lineMat(color, 0.9));
+    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lineMat(color, 0.45));
     tubeMesh.add(line);
     return tubeMesh;
   }
@@ -1199,25 +1199,18 @@ export function createOrbScene(container             )              {
 
     // Soft subtle panel activity in thinking phase without jarring flashes
     flickerTimer += step / 60;
-    if (flickerTimer > 0.4) {
-      flickerTimer = 0;
-      panelGroup.children.forEach((p) => {
-        if (assistantPhase === 'thinking' && Math.random() > 0.98) {
-          p.visible = !p.visible;
-        }
-      });
-    }
+    if (flickerTimer > 0.4) flickerTimer = 0;
 
     // Bloom pulse
     const bloomMap = {
-      idle: 1.2,
-      listening: 1.4,
-      thinking: 1.6,
-      speaking: 1.5,
-      working: 1.55,
-      error: 1.4,
-      paused: 1.0,
-      locked: 0.8,
+      idle: 0.65,
+      listening: 0.80,
+      thinking: 0.85,
+      speaking: 0.80,
+      working: 0.85,
+      error: 0.75,
+      paused: 0.55,
+      locked: 0.45,
     };
     const baseBloom = bloomMap[assistantPhase] ?? 1.2;
     bloom.strength = baseBloom + (audioBoost * 0.3) + Math.sin(t * .8) * .1 * motionIntensity;

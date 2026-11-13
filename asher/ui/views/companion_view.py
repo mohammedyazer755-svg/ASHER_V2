@@ -182,6 +182,7 @@ class CompanionModePage(QWidget):
             self.orb.hud_bridge.register_handler("settings", _handle_settings)
             self.orb.hud_bridge.register_handler("open_settings", _handle_settings)
             self.orb.hud_bridge.register_handler("focus_text_chat", _handle_chat)
+            self.orb.hud_bridge.register_handler("submit_text", self.window.submit_text_from)
             self.orb.hud_bridge.register_handler("open_notifications", _handle_notifications)
             self.orb.hud_bridge.register_handler("toggle_audio_wave", _handle_audio_wave)
             self.orb.hud_bridge.register_handler("open_capabilities", _handle_capabilities)
@@ -357,7 +358,7 @@ class CompanionModePage(QWidget):
             if status.offline or reasoning_mode == "offline_only":
                 cloud_status = "Configured (Offline)" if cloud_configured else "Disabled (Local only)"
             elif getattr(status, "api_configured", False) or (cloud_configured and not status.offline):
-                cloud_status = "Connected"
+                cloud_status = "Configured (Online allowed)"
             else:
                 cloud_status = "Not Configured"
 
@@ -370,7 +371,8 @@ class CompanionModePage(QWidget):
                 windows_status = "Locked"
                 supervisor_status = "Locked"
             else:
-                local_status = "Online"
+                route = getattr(status, 'last_reasoning_route', None)
+                local_status = "Responded" if route and getattr(route, 'local', False) and getattr(route, 'provider', '') == 'ollama' and getattr(route, 'status', '') == 'used' else "Not checked"
                 windows_status = "Ready"
                 supervisor_status = "Active" if getattr(status, "busy", False) else "Idle"
 
@@ -385,6 +387,9 @@ class CompanionModePage(QWidget):
             controller = getattr(self.window, "controller", None)
             if controller is not None and hasattr(controller, "live_steps"):
                 raw_steps = controller.live_steps()
+                req_id = getattr(status, 'request_id', '')
+                if req_id:
+                    raw_steps = tuple(s for s in raw_steps if getattr(s, 'request_id', '') in {'', req_id})
                 if raw_steps:
                     steps_data = [
                         {
@@ -400,10 +405,19 @@ class CompanionModePage(QWidget):
                     total = len(raw_steps)
                     pct = int(100 * completed_count / total) if total > 0 else 0
                     req_id = getattr(status, "request_id", "")
-                    if getattr(status, "busy", False) or (req_id and pct < 100):
+                    statuses = {str(getattr(s, 'status', '')).lower() for s in raw_steps}
+                    if statuses & {'failed', 'error'}:
+                        task_title = 'Task failed'
+                    elif 'cancelled' in statuses:
+                        task_title = 'Task cancelled'
+                    elif statuses & {'paused', 'waiting_owner', 'awaiting_confirmation'}:
+                        task_title = 'Task paused / awaiting approval'
+                    elif getattr(status, "busy", False):
                         task_title = f"Task: {req_id[:16]}" if req_id else "Active Execution"
+                    elif statuses <= {'verified'}:
+                        task_title = 'Task verified'
                     elif raw_steps:
-                        task_title = f"Task Completed ({req_id[:12]})" if req_id else "Task History"
+                        task_title = 'Task history — check outcome'
                     else:
                         task_title = "No Active Task"
                     self.orb.hud_bridge.push_active_task(task_title, "--:--", steps_data, pct)

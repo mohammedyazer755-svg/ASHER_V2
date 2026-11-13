@@ -71,6 +71,10 @@ class CompanionDesktopController:
         self._ptt_released = threading.Event()
         self._reauth_lock = threading.Lock()
         self._owner_session = companion.create_owner_session(AuthMethod.LOCAL_UI)
+        # A newly created local UI session follows a successful desktop gate.
+        # Real lock/unlock notifications still revoke it and require re-auth.
+        if companion.loop.states.current is AssistantState.LOCKED:
+            companion.loop.states.transition(AssistantState.STANDBY, 'Local workspace ready')
         self._tts = tts or build_default_tts(selected_profile=companion.config.voice_profile)
         self._strong_auth = strong_authenticator or companion.strong_authenticator or DenyStrongAuthenticator()
         if voiceguard is None:
@@ -101,7 +105,7 @@ class CompanionDesktopController:
             speech_speed=self._tts.selected_profile.speed,
             speech_style=self._tts.selected_profile.style,
             offline_only=companion.planner.policy.mode is ReasoningMode.OFFLINE_ONLY,
-            api_enabled=companion.config.openai_enabled and companion.planner.policy.cloud_approved,
+            api_enabled=companion.config.cloud_reasoning_configured and companion.planner.policy.cloud_approved,
             microphone_index=(
                 companion.config.microphone_index
                 if isinstance(companion.config.microphone_index, int)
@@ -186,13 +190,13 @@ class CompanionDesktopController:
                 state=state,
                 message=("Shared microphone · " if os.getenv("ASHER_SHARED_VOICE", "0") == "1" else "") + self._message,
                 offline=self._settings.offline_only,
-                api_configured=self.companion.config.openai_enabled
+                api_configured=self.companion.config.cloud_reasoning_configured
                 and importlib.util.find_spec("openai") is not None,
                 emergency_stopped=self.companion.emergency_stopped,
                 microphone_active=microphone_active,
                 owner_session_active=owner_session_active,
                 microphone_level=microphone_level,
-                cloud_provider_configured=bool(self.companion.config.openai_enabled or not self.companion.config.ollama_local or getattr(self._tts.selected_profile, "provider", "sapi") == "openai" or getattr(runtime, "cloud_transcriber", None) is not None),
+                cloud_provider_configured=bool(self.companion.config.cloud_reasoning_configured or not self.companion.config.ollama_local or getattr(self._tts.selected_profile, "provider", "sapi") == "openai" or getattr(runtime, "cloud_transcriber", None) is not None),
                 privacy_description="Provider configuration is shown even when cloud use is disabled. Local memories stay on this device; external search or communication tools can use the network after policy checks.",
                 reasoning_mode=self.companion.planner.policy.mode.value,
                 last_reasoning_route=self.companion.planner.last_route,
@@ -1343,11 +1347,13 @@ class CompanionDesktopController:
                 raise ValueError("Unknown companion appearance")
             updated = replace(self._settings, **changes)
             profile = self._tts.registry.get(updated.voice_profile)
+            if profile.provider == 'openai' and not self.companion.config.openai_enabled:
+                raise ValueError('OpenAI speech requires its own OpenAI credential; a Groq reasoning key cannot provide speech.')
             if updated.offline_only and profile.provider != "sapi":
                 raise ValueError("Select an offline voice while offline-only mode is enabled")
-            api_ready = self.companion.config.openai_enabled and importlib.util.find_spec("openai") is not None
+            api_ready = self.companion.config.cloud_reasoning_configured and importlib.util.find_spec("openai") is not None
             if updated.api_enabled and not api_ready:
-                raise ValueError("OpenAI API key and package are not configured")
+                raise ValueError("The selected cloud provider key and SDK are not configured")
             if profile.provider == "openai" and not updated.api_enabled:
                 raise ValueError("Enable the configured API before selecting an online voice")
             if not 0.5 <= float(updated.speech_speed) <= 2.0:

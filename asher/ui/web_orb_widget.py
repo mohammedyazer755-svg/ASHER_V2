@@ -454,7 +454,7 @@ else:
             self._view = QWebEngineView(self)
             self._view.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
             self._view.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
-            self._view.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            self._view.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
             self._view.setStyleSheet("background: #02050b; border: 0;")
             self._page = _LocalOrbPage(self._profile, self._view)
             self._view.setPage(self._page)
@@ -474,9 +474,7 @@ else:
 
             self._channel = QWebChannel(self._page)
             self._channel.registerObject("asherBridge", self.bridge)
-            self._channel.registerObject("bridge", self.bridge)
             self._channel.registerObject("asherHud", self.hud_bridge)
-            self._channel.registerObject("hud", self.hud_bridge)
             self._page.setWebChannel(self._channel)
             self._page.consoleMessage.connect(self._on_console_message)
             self._page.renderProcessTerminated.connect(

@@ -78,3 +78,16 @@ def openai_key():
         return WindowsCredentialStore().get('openai')
     except (OSError, ValueError, UnicodeError):
         return ''
+
+
+def groq_key():
+    """Resolve a Groq key without conflating it with speech/OpenAI credentials."""
+    ephemeral = os.getenv('GROQ_API_KEY', '').strip()
+    if ephemeral:
+        return ephemeral
+    if os.getenv('ASHER_CREDENTIAL_STORE', '') != 'windows':
+        return ''
+    try:
+        return WindowsCredentialStore().get('groq')
+    except (OSError, ValueError, UnicodeError):
+        return ''

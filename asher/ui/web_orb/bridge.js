@@ -431,6 +431,20 @@ function wireHudControls() {
   document.getElementById("btn-notifications")?.addEventListener("click", () => trigger("open_notifications"));
   document.getElementById("btn-audio-wave")?.addEventListener("click", () => trigger("toggle_audio_wave"));
   document.getElementById("btn-sparkle")?.addEventListener("click", () => trigger("open_capabilities"));
+  const input = document.getElementById("hud-command-input");
+  const submit = () => {
+    const text = String(input?.value || "").trim();
+    if (!text || !hudBridge) return;
+    trigger("submit_text", text);
+    input.value = "";
+  };
+  document.getElementById("hud-command-send")?.addEventListener("click", submit);
+  input?.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.isComposing) {
+      event.preventDefault();
+      submit();
+    }
+  });
 
   document.querySelectorAll(".nav-item").forEach((item) => {
     item.addEventListener("click", () => {

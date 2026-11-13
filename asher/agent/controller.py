@@ -11,7 +11,7 @@ from asher.agent.loop import AgentLoop, ExecutionUpdate
 from asher.agent.jobs import JobStore, JobBlocked
 from asher.brain.deterministic import ContactResolver, DeterministicPlanner
 from asher.brain.plans import as_execution_plan
-from asher.brain.providers import HybridPlanner, OllamaProvider, OpenAIResponsesProvider
+from asher.brain.providers import HybridPlanner, OllamaProvider, OpenAIResponsesProvider, GroqResponsesProvider
 from asher.brain.routing import ReasoningPolicy, ReasoningRoute, ReasoningMode
 from asher.config import AsherConfig
 from asher.core.cancellation import EmergencyStop, CancellationToken
@@ -106,7 +106,9 @@ class CompanionController:
         self.planner = HybridPlanner(
             DeterministicPlanner(self.resolver),
             self.registry,
-            openai=OpenAIResponsesProvider(self.config.openai_routine_model, reasoning_model=self.config.openai_reasoning_model) if self.config.openai_enabled else None,
+            openai=(GroqResponsesProvider(self.config.groq_model) if self.config.cloud_provider == 'groq'
+                    else OpenAIResponsesProvider(self.config.openai_routine_model, reasoning_model=self.config.openai_reasoning_model))
+                    if self.config.cloud_reasoning_configured else None,
             ollama=OllamaProvider(
                 self.config.ollama_url,
                 self.config.ollama_model,
@@ -703,6 +705,12 @@ class CompanionController:
         self._update_context(updates, session)
         confirmation_id = next((item.confirmation_id for item in updates if item.confirmation_id), None)
         text_reply = next((item.message for item in reversed(updates) if item.message), plan.response or "Working on it.")
+        # Speak observed read results instead of replacing them with a generic
+        # dispatch summary. Canonical verification outcomes remain unchanged.
+        clock_result = next((item.result for item in updates if item.result is not None
+                             and item.result.tool_name == 'system.local_time' and item.result.success), None)
+        if len(plan.steps) == 1 and confirmation_id is None and clock_result is not None:
+            text_reply = clock_result.message
         referenced_memories = list(self._memory_reference(item.record) for item in candidate_memories) if plan.provider == "ollama" else []
         memory_step = next((step for step in plan.steps if step.call.tool_name == "memory.search"), None)
         if confirmation_id is None and memory_step is not None and session.actor.role in {Role.OWNER, Role.TRUSTED}:

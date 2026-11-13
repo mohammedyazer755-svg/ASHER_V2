@@ -98,6 +98,15 @@ class AsherConfig:
     microphone_index: int | str | None = None
     reasoning_mode: str = 'offline_only'
     allow_cloud_reasoning: bool = False
+    cloud_provider: str = 'openai'
+    groq_model: str = 'openai/gpt-oss-20b'
+
+    @property
+    def cloud_reasoning_configured(self) -> bool:
+        if self.cloud_provider == 'groq':
+            from asher.security.secrets import groq_key
+            return bool(groq_key())
+        return self.openai_enabled
 
     @property
     def openai_enabled(self) -> bool:
@@ -122,6 +131,9 @@ class AsherConfig:
         from asher.brain.routing import ReasoningMode, ReasoningPolicy
         reasoning = ReasoningPolicy(mode=ReasoningMode(os.getenv('ASHER_REASONING_MODE', 'offline_only').strip()),
                                     cloud_approved=_boolean('ASHER_ALLOW_CLOUD_REASONING', False))
+        cloud_provider = os.getenv('ASHER_CLOUD_PROVIDER', 'openai').strip().lower()
+        if cloud_provider not in {'openai', 'groq'}:
+            raise ValueError('ASHER_CLOUD_PROVIDER must be openai or groq')
 
         return cls(
             owner_name=owner_name,
@@ -143,4 +155,6 @@ class AsherConfig:
             microphone_index=_microphone_index(),
             reasoning_mode=reasoning.mode.value,
             allow_cloud_reasoning=reasoning.cloud_approved,
+            cloud_provider=cloud_provider,
+            groq_model=os.getenv('ASHER_GROQ_MODEL', 'openai/gpt-oss-20b').strip(),
         )
