@@ -189,6 +189,9 @@ class OpenAIResponsesProvider:
                 bounded_schemas.append(schema)
         tool_schemas = bounded_schemas
         plan_schema, tool_schemas = schema_for_tools(tool_schemas)
+        prepare_schema = getattr(self, '_prepare_schema', None)
+        if prepare_schema is not None:
+            plan_schema = prepare_schema(plan_schema)
         complexity = len(command.split()) > 14 or any(word in command.casefold() for word in ("why", "emotion", "frustrated", "several", "plan"))
         model = self.reasoning_model if complexity else self.model
         prompt_context = safe_context(context, local=False, limit=self.context_budget)
@@ -282,6 +285,23 @@ class GroqResponsesProvider(OpenAIResponsesProvider):
 
     def __init__(self, model='openai/gpt-oss-20b', *, timeout=25.0, client=None):
         super().__init__(model, reasoning_model=model, timeout=timeout, client=client)
+
+    @staticmethod
+    def _prepare_schema(schema):
+        # Groq treats an empty properties map as absent and rejects required=[]
+        # in that case. Omitting that vacuous constraint still permits only {}
+        # because additionalProperties remains false. Local validation is intact.
+        def visit(value):
+            if isinstance(value, dict):
+                if value.get('type') == 'object' and value.get('properties') == {} and value.get('required') == []:
+                    value.pop('required')
+                for child in value.values():
+                    visit(child)
+            elif isinstance(value, list):
+                for child in value:
+                    visit(child)
+        visit(schema)
+        return schema
 
     @property
     def client(self):

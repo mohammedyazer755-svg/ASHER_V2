@@ -45,6 +45,10 @@ class GroqRecoveryTests(unittest.TestCase):
                 self.assertTrue(calls[0]['text']['format']['strict'])
                 self.assertEqual(calls[0]['reasoning']['effort'], 'low')
                 self.assertEqual(calls[0]['max_output_tokens'], 2048)
+                arguments = calls[0]['text']['format']['schema']['properties']['steps']['items']['properties']['arguments']
+                self.assertFalse(arguments['additionalProperties'])
+                self.assertEqual(arguments['properties'], {})
+                self.assertNotIn('required', arguments)
                 self.assertNotIn('private fixture', calls[0]['input'])
                 self.assertFalse(reply.steps)
             finally:
@@ -54,6 +58,15 @@ class GroqRecoveryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, {'ASHER_CLOUD_PROVIDER':'unknown'}):
             with self.assertRaises(ValueError):
                 AsherConfig.load(temp)
+
+    def test_groq_empty_arguments_remain_closed_without_vacuous_required(self):
+        schema = {'type':'object','properties':{'args':{
+            'type':'object','properties':{},'required':[], 'additionalProperties':False}},
+            'required':['args'],'additionalProperties':False}
+        result = GroqResponsesProvider._prepare_schema(schema)
+        self.assertEqual(result['required'], ['args'])
+        self.assertNotIn('required',result['properties']['args'])
+        self.assertFalse(result['properties']['args']['additionalProperties'])
 
     def test_clock_returns_observed_time_with_readback_evidence(self):
         with tempfile.TemporaryDirectory() as temp:
