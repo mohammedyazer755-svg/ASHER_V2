@@ -96,6 +96,35 @@ class CompanionModePage(QWidget):
             self.orb.uses_webgl,
             self.orb.renderer_error or "Local WebGL renderer is starting",
         )
+        if hasattr(self.orb, "hud_bridge"):
+            self.orb.hud_bridge.register_handler(
+                "toggle_mic",
+                lambda _p: self.window.toggle_listening() if hasattr(self.window, "toggle_listening") else None,
+            )
+            self.orb.hud_bridge.register_handler(
+                "toggle_workspace",
+                lambda _p: self.window._set_companion_mode(False) if hasattr(self.window, "_set_companion_mode") else None,
+            )
+            self.orb.hud_bridge.register_handler(
+                "exit_command_center",
+                lambda _p: self.window._set_companion_mode(False) if hasattr(self.window, "_set_companion_mode") else None,
+            )
+            self.orb.hud_bridge.register_handler(
+                "emergency_stop",
+                lambda _p: self.window.emergency_stop() if hasattr(self.window, "emergency_stop") else None,
+            )
+            self.orb.hud_bridge.register_handler(
+                "pause_task",
+                lambda _p: self.window.stop_current_task() if hasattr(self.window, "stop_current_task") else None,
+            )
+            self.orb.hud_bridge.register_handler(
+                "toggle_fullscreen",
+                lambda _p: self.window._toggle_companion_fullscreen() if hasattr(self.window, "_toggle_companion_fullscreen") else None,
+            )
+            self.orb.hud_bridge.register_handler(
+                "minimize",
+                lambda _p: self.window.showMinimized() if hasattr(self.window, "showMinimized") else None,
+            )
         root.addWidget(self.orb, 1)
 
         # Hidden compatibility labels keep real state/message text available
@@ -156,6 +185,25 @@ class CompanionModePage(QWidget):
         if not webgl_active and self.gesture_button.isChecked():
             self.gesture_button.setChecked(False)
 
+        # In WebGL mode, the cinematic HUD provides its own canopy arch,
+        # header, window buttons, and controls directly on the canvas.
+        if webgl_active:
+            self.brand.setVisible(False)
+            self.presence.setVisible(False)
+            self.privacy_badge.setVisible(False)
+            self.gesture_button.setVisible(False)
+            self.cancel_task_button.setVisible(False)
+            self.stop_button.setVisible(False)
+            self.top_layout.setContentsMargins(0, 0, 0, 0)
+        else:
+            self.brand.setVisible(True)
+            self.presence.setVisible(True)
+            self.privacy_badge.setVisible(True)
+            self.gesture_button.setVisible(True)
+            self.cancel_task_button.setVisible(True)
+            self.stop_button.setVisible(True)
+            self.top_layout.setContentsMargins(24, 16, 24, 8)
+
     def _toggle_gestures(self, enabled: bool) -> None:
         applied = self.orb.set_gesture_enabled(bool(enabled))
         if applied != bool(enabled):
@@ -190,8 +238,17 @@ class CompanionModePage(QWidget):
             QSizePolicy.Policy.Expanding,
             QSizePolicy.Policy.Expanding,
         )
+        self.orb.resize(available_width, available_height)
         self.orb.updateGeometry()
+        if hasattr(self.orb, "_sync_web_viewport"):
+            QTimer.singleShot(60, self.orb._sync_web_viewport)
         return min(available_width, available_height)
+
+    def showEvent(self, event: Any) -> None:  # noqa: N802
+        super().showEvent(event)
+        self._fit_orb_to_viewport()
+        if hasattr(self.orb, "_sync_web_viewport"):
+            self.orb._sync_web_viewport()
 
     def resizeEvent(self, event: Any) -> None:  # noqa: N802 - Qt callback
         super().resizeEvent(event)

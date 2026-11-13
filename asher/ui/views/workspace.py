@@ -149,6 +149,28 @@ class WorkspaceMixin:
         self.reauthenticate_button.clicked.connect(self.reauthenticate_owner)
         self.reauthenticate_button.setVisible(False)
         header_layout.addWidget(self.reauthenticate_button)
+        cmd_center = QPushButton("COMMAND CENTER")
+        cmd_center.setObjectName("commandCenterButton")
+        cmd_center.setToolTip("Switch to Fullscreen Holographic Command Center (F11)")
+        cmd_center.setMinimumHeight(32)
+        cmd_center.setStyleSheet(
+            "QPushButton#commandCenterButton {"
+            "  background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #005f73, stop:1 #0a9396);"
+            "  color: #ffffff;"
+            "  font-weight: 700;"
+            "  font-size: 11px;"
+            "  border: 1px solid #00e5ff;"
+            "  border-radius: 6px;"
+            "  padding: 4px 12px;"
+            "}"
+            "QPushButton#commandCenterButton:hover {"
+            "  background: #00e5ff;"
+            "  color: #02050b;"
+            "}"
+        )
+        cmd_center.clicked.connect(lambda: self._set_companion_mode(True))
+        self.command_center_button = cmd_center
+        header_layout.addWidget(cmd_center)
         stop = QPushButton("Emergency stop")
         stop.setObjectName("dangerButton")
         stop.setMinimumHeight(32)

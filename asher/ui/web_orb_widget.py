@@ -374,6 +374,10 @@ else:
             self.bridge.rendererFailedSignal.connect(self._activate_fallback)
             self.bridge.trackerStatusSignal.connect(self._on_tracker_status)
 
+            from .hud_telemetry import AsherHudBridge, HudTelemetryPoller
+            self.hud_bridge = AsherHudBridge(self)
+            self._hud_poller = HudTelemetryPoller(self.hud_bridge, self)
+
             self._view: Any | None = None
             self._page: Any | None = None
             self._profile: Any | None = None
@@ -448,6 +452,7 @@ else:
             self._profile.setUrlRequestInterceptor(self._interceptor)
 
             self._view = QWebEngineView(self)
+            self._view.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
             self._view.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
             self._view.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             self._view.setStyleSheet("background: #02050b; border: 0;")
@@ -469,6 +474,7 @@ else:
 
             self._channel = QWebChannel(self._page)
             self._channel.registerObject("asherBridge", self.bridge)
+            self._channel.registerObject("asherHud", self.hud_bridge)
             self._page.setWebChannel(self._channel)
             self._page.consoleMessage.connect(self._on_console_message)
             self._page.renderProcessTerminated.connect(
@@ -483,6 +489,8 @@ else:
         def _on_load_finished(self, loaded: bool) -> None:
             if not loaded:
                 self._activate_fallback("Local WebGL page failed to load")
+                return
+            QTimer.singleShot(50, self._sync_web_viewport)
 
         def _on_console_message(self, message: str) -> None:
             # Informational WebEngine messages are intentionally ignored by the
@@ -504,17 +512,24 @@ else:
             # default 100x30 viewport. Deliver the current host geometry once
             # the native view is attached and visible.
             QTimer.singleShot(0, self._sync_web_viewport)
+            QTimer.singleShot(350, self._sync_web_viewport)
             self._fallback.set_audio_level(0.0)
+            if hasattr(self, "_hud_poller"):
+                self._hud_poller.start()
             self.rendererChanged.emit(True, "Local Three.js renderer active")
             self.bridge.publish_snapshot()
 
         def _sync_web_viewport(self) -> None:
-            if self._shutdown or self._view is None or not self.isVisible():
+            if self._shutdown or self._view is None:
                 return
-            self._view.resize(max(1, self.width() - 1), self.height())
-            self._layout.invalidate()
-            self._layout.activate()
-            self._view.resize(self.size())
+            w, h = max(1, self.width()), max(1, self.height())
+            if w <= 100 and h <= 30:
+                return
+            self._view.resize(max(1, w - 4), max(1, h - 4))
+            QTimer.singleShot(
+                120,
+                lambda: self._view.resize(w, h) if self._view is not None else None,
+            )
 
         def _activate_fallback(self, reason: str = "") -> None:
             self._web_ready = False
@@ -585,6 +600,8 @@ else:
             self._overlay_message = str(message or "").strip()
             self._fallback.set_overlay_text(self._overlay_title, self._overlay_message)
             self.bridge.set_overlay_text(self._overlay_title, self._overlay_message)
+            if hasattr(self, "hud_bridge"):
+                self.hud_bridge.push_speech(self._overlay_title, self._overlay_message)
             description = ". ".join(
                 part for part in (self._overlay_title, self._overlay_message) if part
             )
@@ -687,10 +704,16 @@ else:
             self.gestureStateChanged.emit(False, "Gestures off")
             super().hideEvent(event)
 
+        def resizeEvent(self, event: Any) -> None:  # noqa: N802
+            super().resizeEvent(event)
+            self._sync_web_viewport()
+
         def shutdown(self) -> None:
             if self._shutdown:
                 return
             self._shutdown = True
+            if hasattr(self, "_hud_poller"):
+                self._hud_poller.stop()
             self._minimal.set_active(False)
             self._fallback._timer.stop()
             self._active = False

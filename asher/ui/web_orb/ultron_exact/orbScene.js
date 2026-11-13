@@ -29,7 +29,7 @@ export function createOrbScene(container             )              {
   const camera = new THREE.PerspectiveCamera(55, width / height, 0.1, 500);
   camera.position.copy(HOME_POSITION);
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   renderer.setSize(width, height);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -758,6 +758,183 @@ export function createOrbScene(container             )              {
   }
 
   // ═══════════════════════════════════════════════
+  // CINEMATIC TILTED ORBITAL RINGS (TARGET SPEC)
+  // ═══════════════════════════════════════════════
+  const orbitalRingsGroup = new THREE.Group();
+
+  // Primary prominent tilted ring (cyan & gold dual tracks at ~40 deg inclination)
+  const ring1Group = new THREE.Group();
+  ring1Group.rotation.x = 0.68;
+  ring1Group.rotation.y = 0.22;
+  ring1Group.rotation.z = -0.15;
+
+  const R_RING1 = 2.75;
+  // Outer gold track
+  ring1Group.add(new THREE.Line(latRing(R_RING1, 0, 180), lineMat(0xff9500, 0.75)));
+  // Mid cyan track
+  ring1Group.add(new THREE.Line(latRing(R_RING1 * 0.97, 0, 180), lineMat(0x00e5ff, 0.65)));
+  // Inner thin gold track
+  ring1Group.add(new THREE.Line(latRing(R_RING1 * 0.94, 0, 180), lineMat(0xffb800, 0.4)));
+
+  // Dashed accent segments along Ring 1
+  for (let i = 0; i < 12; i++) {
+    const startA = (i / 12) * Math.PI * 2;
+    const arcLen = 0.12;
+    const pts = [];
+    for (let j = 0; j <= 10; j++) {
+      const a = startA + (j / 10) * arcLen;
+      pts.push(new THREE.Vector3(R_RING1 * 1.02 * Math.cos(a), 0, R_RING1 * 1.02 * Math.sin(a)));
+    }
+    const dashCol = i % 2 === 0 ? 0x00e5ff : 0xff9500;
+    ring1Group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lineMat(dashCol, 0.85)));
+  }
+
+  // Secondary orbital ring tilted at opposing angle
+  const ring2Group = new THREE.Group();
+  ring2Group.rotation.x = -0.52;
+  ring2Group.rotation.y = -0.35;
+  ring2Group.rotation.z = 0.38;
+
+  const R_RING2 = 2.55;
+  ring2Group.add(new THREE.Line(latRing(R_RING2, 0, 180), lineMat(0x00e5ff, 0.6)));
+  ring2Group.add(new THREE.Line(latRing(R_RING2 * 0.96, 0, 180), lineMat(0xff8800, 0.45)));
+
+  orbitalRingsGroup.add(ring1Group, ring2Group);
+  orbGroup.add(orbitalRingsGroup);
+
+  // ═══════════════════════════════════════════════
+  // INTERTWINING BLUE & GOLD ENERGY RIBBONS
+  // ═══════════════════════════════════════════════
+  const ribbonGroup = new THREE.Group();
+  function makeEnergyRibbon(color, p, q, rBase, turns, segs = 500) {
+    const pts = [];
+    for (let i = 0; i <= segs; i++) {
+      const u = (i / segs) * Math.PI * 2 * turns;
+      const r = rBase * (1.0 + 0.28 * Math.sin(q * u));
+      const x = r * Math.sin(p * u) * Math.cos(u);
+      const y = r * Math.cos(p * u) * 1.05;
+      const z = r * Math.sin(p * u) * Math.sin(u);
+      pts.push(new THREE.Vector3(x, y, z));
+    }
+    return new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lineMat(color, 0.85));
+  }
+
+  const ribbonGold1 = makeEnergyRibbon(0xff9500, 2, 3, 1.70, 1);
+  const ribbonGold2 = makeEnergyRibbon(0xffa000, 3, 2, 1.60, 1);
+  const ribbonGold3 = makeEnergyRibbon(0xffb800, 2, 5, 1.50, 1);
+  const ribbonGold4 = makeEnergyRibbon(0xff8800, 4, 3, 1.75, 1);
+  const ribbonCyan1 = makeEnergyRibbon(0x00e5ff, 2, 5, 1.75, 1);
+  const ribbonCyan2 = makeEnergyRibbon(0x4f9dff, 3, 4, 1.45, 1);
+
+  ribbonGroup.add(ribbonGold1, ribbonGold2, ribbonGold3, ribbonGold4, ribbonCyan1, ribbonCyan2);
+  orbGroup.add(ribbonGroup);
+
+  // ═══════════════════════════════════════════════
+  // LUMINOUS VORTEX PARTICLES (GOLD & CYAN DENSE SWARM)
+  // ═══════════════════════════════════════════════
+  const VORTEX_COUNT = 3200;
+  const vortexPositions = new Float32Array(VORTEX_COUNT * 3);
+  const vortexColors = new Float32Array(VORTEX_COUNT * 3);
+  const vortexAngles = new Float32Array(VORTEX_COUNT);
+  const vortexRadii = new Float32Array(VORTEX_COUNT);
+  const vortexHeights = new Float32Array(VORTEX_COUNT);
+  const vortexSpeeds = new Float32Array(VORTEX_COUNT);
+  const vortexTypes = new Uint8Array(VORTEX_COUNT);
+
+  for (let i = 0; i < VORTEX_COUNT; i++) {
+    const isGold = i % 2 === 0;
+    vortexTypes[i] = isGold ? 0 : 1;
+    const theta = Math.random() * Math.PI * 2;
+    vortexAngles[i] = theta;
+    const r = 0.35 + Math.pow(Math.random(), 0.7) * 1.7;
+    vortexRadii[i] = r;
+    const h = (Math.random() - 0.5) * 2.2 * Math.sqrt(Math.max(0, 1 - (r * r) / 4.0));
+    vortexHeights[i] = h;
+    vortexSpeeds[i] = (0.2 + Math.random() * 0.8) * (isGold ? 1 : -0.85);
+
+    const idx = i * 3;
+    vortexPositions[idx] = r * Math.cos(theta);
+    vortexPositions[idx + 1] = h;
+    vortexPositions[idx + 2] = r * Math.sin(theta);
+
+    if (isGold) {
+      vortexColors[idx] = 1.0;
+      vortexColors[idx + 1] = 0.58 + Math.random() * 0.22;
+      vortexColors[idx + 2] = 0.05 + Math.random() * 0.15;
+    } else {
+      vortexColors[idx] = 0.05 + Math.random() * 0.2;
+      vortexColors[idx + 1] = 0.85 + Math.random() * 0.15;
+      vortexColors[idx + 2] = 1.0;
+    }
+  }
+
+  const vortexGeo = new THREE.BufferGeometry();
+  vortexGeo.setAttribute("position", new THREE.Float32BufferAttribute(vortexPositions, 3));
+  vortexGeo.setAttribute("color", new THREE.Float32BufferAttribute(vortexColors, 3));
+  const vortexMat = new THREE.PointsMaterial({
+    map: new THREE.CanvasTexture(dotC),
+    size: 0.045,
+    transparent: true,
+    opacity: 0.85,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    sizeAttenuation: true,
+    vertexColors: true,
+  });
+  const vortexPoints = new THREE.Points(vortexGeo, vortexMat);
+  orbGroup.add(vortexPoints);
+
+  // ═══════════════════════════════════════════════
+  // HOLOGRAPHIC EMITTER PEDESTAL (BASE PLATFORM)
+  // ═══════════════════════════════════════════════
+  const pedestalGroup = new THREE.Group();
+  pedestalGroup.position.y = -2.18;
+
+  const pedRadii = [
+    { r: 2.8, col: 0x00e5ff, op: 0.5 },
+    { r: 2.5, col: 0xff9500, op: 0.6 },
+    { r: 2.1, col: 0x00e5ff, op: 0.45 },
+    { r: 1.6, col: 0x4f9dff, op: 0.7 },
+    { r: 1.1, col: 0x00e5ff, op: 0.55 },
+    { r: 0.6, col: 0xff9500, op: 0.8 },
+  ];
+  for (const pr of pedRadii) {
+    const pts = [];
+    const segs = 120;
+    for (let i = 0; i <= segs; i++) {
+      const a = (i / segs) * Math.PI * 2;
+      pts.push(new THREE.Vector3(pr.r * Math.cos(a), 0, pr.r * Math.sin(a)));
+    }
+    pedestalGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lineMat(pr.col, pr.op)));
+  }
+
+  for (let i = 0; i < 48; i++) {
+    const a = (i / 48) * Math.PI * 2;
+    const isMajor = i % 4 === 0;
+    const innerR = isMajor ? 2.3 : 2.45;
+    const outerR = isMajor ? 2.85 : 2.75;
+    const pts = [
+      new THREE.Vector3(innerR * Math.cos(a), 0, innerR * Math.sin(a)),
+      new THREE.Vector3(outerR * Math.cos(a), 0, outerR * Math.sin(a)),
+    ];
+    const col = isMajor ? 0xff9500 : 0x00e5ff;
+    const op = isMajor ? 0.75 : 0.35;
+    pedestalGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lineMat(col, op)));
+  }
+
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    const pr = 1.6 + (i % 3) * 0.4;
+    const pts = [
+      new THREE.Vector3(pr * Math.cos(a), 0, pr * Math.sin(a)),
+      new THREE.Vector3(pr * 0.85 * Math.cos(a), 0.75, pr * 0.85 * Math.sin(a)),
+    ];
+    pedestalGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lineMat(0x00e5ff, 0.22)));
+  }
+
+  orbGroup.add(pedestalGroup);
+
+  // ═══════════════════════════════════════════════
   // GESTURE / PROGRAMMATIC CAMERA CONTROL
   // ═══════════════════════════════════════════════
   const sphericalScratch = new THREE.Spherical();
@@ -929,6 +1106,31 @@ export function createOrbScene(container             )              {
 
     // Dust rotation
     dustPoints.rotation.y += 0.0002 * step;
+
+    // Luminous vortex particle swirl & oscillation
+    const vPos = vortexGeo.attributes.position.array;
+    for (let i = 0; i < VORTEX_COUNT; i++) {
+      vortexAngles[i] += vortexSpeeds[i] * 0.015 * step;
+      const ang = vortexAngles[i];
+      const r = vortexRadii[i] * (1.0 + 0.08 * Math.sin(t * 1.5 + i));
+      const idx = i * 3;
+      vPos[idx] = r * Math.cos(ang);
+      vPos[idx + 1] = vortexHeights[i] + 0.12 * Math.sin(t * 2.0 + ang * 2.0);
+      vPos[idx + 2] = r * Math.sin(ang);
+    }
+    vortexGeo.attributes.position.needsUpdate = true;
+
+    // Tilted orbital rings rotation
+    ring1Group.rotation.z += 0.0016 * step;
+    ring2Group.rotation.y -= 0.0014 * step;
+
+    // Energy ribbons rotation & undulation
+    ribbonGroup.rotation.y += 0.003 * step;
+    ribbonGroup.rotation.x = Math.sin(t * 0.2) * 0.08;
+    ribbonGroup.rotation.z = Math.cos(t * 0.15) * 0.06;
+
+    // Holographic pedestal subtle rotation
+    pedestalGroup.rotation.y += 0.0005 * step;
 
     // Random flicker on some panels
     flickerTimer += step / 60;

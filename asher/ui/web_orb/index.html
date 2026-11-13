@@ -7,26 +7,44 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self' data: blob: qrc:; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' qrc:; connect-src 'self' file: blob:; img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-src 'none'; base-uri 'none'"
     />
-    <title>ASHER Companion Orb</title>
+    <title>ASHER Companion Orb - Cinematic Command Center</title>
     <style>
       :root {
+        --cyan: #00e5ff;
+        --cyan-dim: rgba(0, 229, 255, 0.45);
+        --cyan-faint: rgba(0, 229, 255, 0.12);
+        --gold: #ff9500;
+        --gold-bright: #ffb800;
+        --gold-dim: rgba(255, 149, 0, 0.45);
+        --blue-bright: #4f9dff;
+        --blue-dim: #1e3a6e;
+        --green: #00ff88;
+        --green-dim: rgba(0, 255, 136, 0.2);
+        --text-white: #f8fafc;
+        --text-muted: #8e9bb0;
+        --text-dim: #5c6a82;
+        --glass-bg: rgba(6, 14, 28, 0.72);
+        --glass-border: rgba(0, 229, 255, 0.24);
+        --glow-cyan: 0 0 16px rgba(0, 229, 255, 0.35);
+        --glow-gold: 0 0 16px rgba(255, 149, 0, 0.35);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
         color-scheme: dark;
-        background: #090d16;
-        font-family: "Segoe UI", Inter, Arial, sans-serif;
       }
 
       * {
         box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        user-select: none;
       }
 
-      html,
-      body,
-      #orb-root {
+      html, body, #orb-root {
         width: 100%;
         height: 100%;
         margin: 0;
         overflow: hidden;
-        background: #090d16;
+        background: #02050b;
+        color: var(--text-white);
       }
 
       canvas {
@@ -36,54 +54,1010 @@
         outline: none;
       }
 
+      /* Vignette & Ambient Glow */
       .vignette {
         position: fixed;
         inset: 0;
         pointer-events: none;
         background:
-          radial-gradient(circle at 50% 47%, transparent 43%, rgba(1, 4, 10, 0.22) 70%, rgba(1, 3, 8, 0.72) 100%),
-          linear-gradient(to bottom, rgba(1, 4, 10, 0.16), transparent 25%, transparent 76%, rgba(1, 4, 10, 0.28));
+          radial-gradient(circle at 50% 50%, transparent 35%, rgba(2, 6, 14, 0.4) 70%, rgba(1, 3, 8, 0.88) 100%),
+          linear-gradient(to bottom, rgba(0, 229, 255, 0.04), transparent 20%, transparent 80%, rgba(255, 149, 0, 0.04));
+        z-index: 1;
       }
 
-      .status {
+      /* Futuristic Canopy Arch */
+      .canopy-arch {
         position: fixed;
-        z-index: 2;
-        left: 50%;
-        bottom: 4.6%;
-        width: min(80%, 620px);
-        transform: translateX(-50%);
-        text-align: center;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 64px;
         pointer-events: none;
-        background: #090d16;
-        border-radius: 10px;
-        padding: 8px 12px;
+        z-index: 2;
+        display: flex;
+        justify-content: center;
+        align-items: flex-start;
       }
 
-      #state {
-        color: #f8fafc;
-        font-size: clamp(14px, 2.4vmin, 21px);
-        font-weight: 650;
-        letter-spacing: 0.24em;
+      .canopy-frame {
+        width: 82%;
+        height: 48px;
+        border-bottom: 1px solid var(--glass-border);
+        border-left: 1px solid rgba(0, 229, 255, 0.15);
+        border-right: 1px solid rgba(0, 229, 255, 0.15);
+        border-bottom-left-radius: 40px;
+        border-bottom-right-radius: 40px;
+        background: linear-gradient(180deg, rgba(8, 20, 38, 0.6) 0%, rgba(3, 8, 18, 0.2) 100%);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        box-shadow: 0 4px 24px rgba(0, 229, 255, 0.08), inset 0 1px 0 rgba(0, 229, 255, 0.3);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        position: relative;
       }
 
-      #message {
-        min-height: 1.4em;
-        margin-top: 7px;
+      .canopy-accent-gold {
+        position: absolute;
+        top: 0;
+        width: 240px;
+        height: 3px;
+        background: linear-gradient(90deg, transparent, var(--gold), var(--gold-bright), var(--gold), transparent);
+        box-shadow: 0 0 12px var(--gold);
+        border-radius: 3px;
+      }
+
+      .canopy-accent-cyan {
+        position: absolute;
+        bottom: -1px;
+        width: 420px;
+        height: 2px;
+        background: linear-gradient(90deg, transparent, var(--cyan), #ffffff, var(--cyan), transparent);
+        box-shadow: 0 0 14px var(--cyan);
+      }
+
+      /* HUD Master Overlay */
+      .hud-overlay {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 10;
+        display: grid;
+        grid-template-columns: 340px 1fr 340px;
+        grid-template-rows: 70px 1fr 140px;
+        padding: 16px 24px 20px 24px;
+        gap: 16px;
+      }
+
+      /* Glass Panels Common */
+      .glass-card {
+        background: var(--glass-bg);
+        border: 1px solid var(--glass-border);
+        border-radius: 14px;
+        backdrop-filter: blur(18px);
+        -webkit-backdrop-filter: blur(18px);
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5), inset 0 0 18px rgba(0, 229, 255, 0.04);
+        pointer-events: auto;
+        position: relative;
         overflow: hidden;
-        color: #94a3b8;
-        font-size: clamp(10px, 1.65vmin, 14px);
-        text-overflow: ellipsis;
-        white-space: nowrap;
+      }
+
+      .glass-card::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 1px;
+        background: linear-gradient(90deg, transparent, rgba(0, 229, 255, 0.5), transparent);
+      }
+
+      /* Top Header Bar */
+      .top-header-left {
+        grid-column: 1 / 2;
+        grid-row: 1 / 2;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        pointer-events: auto;
+      }
+
+      .brand-title {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 21px;
+        font-weight: 800;
+        letter-spacing: 0.28em;
+        color: #ffffff;
+        text-shadow: 0 0 16px rgba(0, 229, 255, 0.6);
+      }
+
+      .brand-slash {
+        color: var(--cyan);
+        font-weight: 900;
+      }
+
+      .brand-sub {
+        font-size: 9px;
+        letter-spacing: 0.14em;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        margin-top: 3px;
+      }
+
+      .top-header-right {
+        grid-column: 3 / 4;
+        grid-row: 1 / 2;
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 12px;
+        pointer-events: auto;
+      }
+
+      .hud-btn {
+        background: rgba(10, 22, 42, 0.6);
+        border: 1px solid rgba(0, 229, 255, 0.25);
+        border-radius: 8px;
+        color: var(--text-muted);
+        width: 34px;
+        height: 34px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        position: relative;
+      }
+
+      .hud-btn:hover {
+        background: rgba(0, 229, 255, 0.15);
+        border-color: var(--cyan);
+        color: #ffffff;
+        box-shadow: 0 0 12px var(--cyan-dim);
+      }
+
+      .badge-dot {
+        position: absolute;
+        top: 6px;
+        right: 6px;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: #ff4757;
+        box-shadow: 0 0 8px #ff4757;
+      }
+
+      /* Left Column */
+      .left-column {
+        grid-column: 1 / 2;
+        grid-row: 2 / 3;
+        display: flex;
+        gap: 14px;
+        height: 100%;
+      }
+
+      /* Left Vertical Nav Rail */
+      .nav-rail {
+        width: 48px;
+        background: rgba(4, 10, 22, 0.75);
+        border: 1px solid rgba(0, 229, 255, 0.2);
+        border-radius: 24px;
+        padding: 14px 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 16px;
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        pointer-events: auto;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+      }
+
+      .nav-item {
+        width: 36px;
+        height: 36px;
+        border-radius: 18px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--text-muted);
+        cursor: pointer;
+        transition: all 0.2s ease;
+      }
+
+      .nav-item:hover {
+        color: var(--cyan);
+      }
+
+      .nav-item.active {
+        background: linear-gradient(135deg, #00b4d8, #0077b6);
+        color: #ffffff;
+        box-shadow: 0 0 16px rgba(0, 229, 255, 0.6);
+      }
+
+      /* Left Cards Container */
+      .left-cards-stack {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        height: 100%;
+      }
+
+      /* Clock & Weather Widget */
+      .clock-weather-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 6px 4px;
+      }
+
+      .clock-time-block {
+        display: flex;
+        align-items: baseline;
+        gap: 4px;
+      }
+
+      .clock-time {
+        font-size: 28px;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        color: #ffffff;
+        text-shadow: 0 0 12px rgba(255, 255, 255, 0.4);
+      }
+
+      .clock-ampm {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--cyan);
+      }
+
+      .clock-date {
+        font-size: 11px;
+        color: var(--text-muted);
+        margin-top: 2px;
+      }
+
+      .weather-block {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--text-muted);
+      }
+
+      .weather-icon {
+        color: var(--cyan);
+      }
+
+      .weather-temp {
+        font-size: 14px;
+        font-weight: 600;
+        color: #ffffff;
+      }
+
+      .weather-city {
+        font-size: 10px;
+        color: var(--text-dim);
+      }
+
+      /* Card Header */
+      .card-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 12px 14px 10px 14px;
+        border-bottom: 1px solid rgba(0, 229, 255, 0.1);
+      }
+
+      .card-title-group {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .dot-gold {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--gold);
+        box-shadow: 0 0 8px var(--gold);
+      }
+
+      .card-title {
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #ffffff;
+      }
+
+      /* EKG Heartbeat Pulse */
+      .ekg-line {
+        stroke: var(--green);
+        stroke-width: 1.8;
+        fill: none;
+        stroke-dasharray: 100;
+        stroke-dashoffset: 0;
+        filter: drop-shadow(0 0 4px var(--green));
+        animation: ekgScroll 2s linear infinite;
+      }
+
+      @keyframes ekgScroll {
+        from { stroke-dashoffset: 100; }
+        to { stroke-dashoffset: 0; }
+      }
+
+      /* System Core Subsystem Rows */
+      .core-list {
+        padding: 8px 14px 12px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .core-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 11px;
+      }
+
+      .core-name-group {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--text-muted);
+      }
+
+      .core-icon {
+        color: var(--cyan);
+        display: flex;
+        align-items: center;
+      }
+
+      .status-badge {
+        padding: 2px 8px;
+        border-radius: 10px;
+        font-size: 9px;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+      }
+
+      .badge-online {
+        background: rgba(0, 255, 136, 0.15);
+        color: var(--green);
+        border: 1px solid rgba(0, 255, 136, 0.3);
+        box-shadow: 0 0 8px rgba(0, 255, 136, 0.2);
+      }
+
+      .badge-active {
+        background: rgba(0, 229, 255, 0.15);
+        color: var(--cyan);
+        border: 1px solid rgba(0, 229, 255, 0.35);
+        box-shadow: 0 0 8px rgba(0, 229, 255, 0.25);
+      }
+
+      .badge-ready {
+        background: rgba(79, 157, 255, 0.12);
+        color: var(--blue-bright);
+        border: 1px solid rgba(79, 157, 255, 0.3);
+      }
+
+      /* System Resources Card */
+      .gauges-row {
+        display: flex;
+        justify-content: space-around;
+        padding: 12px 8px 8px 8px;
+      }
+
+      .radial-gauge {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        position: relative;
+      }
+
+      .gauge-svg {
+        width: 64px;
+        height: 64px;
+        transform: rotate(-90deg);
+      }
+
+      .gauge-track {
+        stroke: rgba(0, 229, 255, 0.12);
+        stroke-width: 5;
+        fill: none;
+      }
+
+      .gauge-fill {
+        stroke: var(--cyan);
+        stroke-width: 5;
+        fill: none;
+        stroke-linecap: round;
+        filter: drop-shadow(0 0 6px var(--cyan));
+        transition: stroke-dashoffset 0.6s ease;
+      }
+
+      .gauge-value {
+        position: absolute;
+        top: 22px;
+        font-size: 12px;
+        font-weight: 700;
+        color: #ffffff;
+      }
+
+      .gauge-label {
+        font-size: 9px;
+        color: var(--text-dim);
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        margin-top: 4px;
+      }
+
+      /* Histogram waveform */
+      .histogram-bars {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        height: 32px;
+        padding: 4px 14px 10px 14px;
+        gap: 3px;
+      }
+
+      .hist-bar {
+        flex: 1;
+        background: linear-gradient(180deg, var(--gold-bright) 0%, var(--gold) 100%);
+        border-radius: 2px;
+        box-shadow: 0 0 4px var(--gold-dim);
+        min-height: 4px;
+        transition: height 0.4s ease;
+      }
+
+      /* Center Floating HUD Annotations */
+      .center-viewport {
+        grid-column: 2 / 3;
+        grid-row: 2 / 3;
+        position: relative;
+        pointer-events: none;
+      }
+
+      .hud-ann-top-left {
+        position: absolute;
+        top: 24px;
+        left: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+
+      .ann-label {
+        font-size: 10px;
+        color: var(--text-muted);
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+
+      .ann-status {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 11px;
+        font-weight: 700;
+        color: var(--cyan);
+      }
+
+      .dot-pulse {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--cyan);
+        box-shadow: 0 0 10px var(--cyan);
+      }
+
+      .hud-ann-top-right {
+        position: absolute;
+        top: 24px;
+        right: 20px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--cyan);
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+      }
+
+      .mini-wave {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        height: 14px;
+      }
+
+      .mini-wave span {
+        width: 2px;
+        background: var(--cyan);
+        border-radius: 1px;
+        animation: waveAnim 1.2s ease-in-out infinite alternate;
+      }
+
+      .mini-wave span:nth-child(1) { height: 6px; animation-delay: 0.1s; }
+      .mini-wave span:nth-child(2) { height: 12px; animation-delay: 0.3s; }
+      .mini-wave span:nth-child(3) { height: 8px; animation-delay: 0.2s; }
+      .mini-wave span:nth-child(4) { height: 14px; animation-delay: 0.4s; }
+      .mini-wave span:nth-child(5) { height: 6px; animation-delay: 0.15s; }
+
+      @keyframes waveAnim {
+        from { height: 4px; }
+        to { height: 14px; }
+      }
+
+      .hud-ann-bottom-left {
+        position: absolute;
+        bottom: 24px;
+        left: 20px;
+        font-size: 10px;
+        font-weight: 600;
+        color: var(--text-muted);
+        letter-spacing: 0.12em;
+        padding: 4px 8px;
+        border-left: 2px solid var(--cyan);
+        background: rgba(6, 14, 28, 0.4);
+      }
+
+      .hud-ann-bottom-right {
+        position: absolute;
+        bottom: 24px;
+        right: 20px;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 2px;
+      }
+
+      .ann-active-tag {
+        font-size: 11px;
+        font-weight: 700;
+        color: var(--cyan);
+      }
+
+      /* Right Column */
+      .right-column {
+        grid-column: 3 / 4;
+        grid-row: 2 / 3;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        height: 100%;
+      }
+
+      /* Active Task Card */
+      .task-timer {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 11px;
+        font-weight: 700;
+        color: var(--gold-bright);
+      }
+
+      .task-content {
+        padding: 10px 14px 12px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .task-subtitle {
+        font-size: 11px;
+        font-weight: 600;
+        color: #ffffff;
+        margin-bottom: 2px;
+      }
+
+      .task-step {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 10px;
+        color: var(--text-dim);
+      }
+
+      .task-step.done {
+        color: var(--text-muted);
+      }
+
+      .task-step.active {
+        color: #ffffff;
+        font-weight: 600;
+      }
+
+      .step-icon {
+        width: 14px;
+        height: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .step-icon.done {
+        color: var(--green);
+      }
+
+      .step-icon.active {
+        color: var(--cyan);
+      }
+
+      .progress-container {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 2px 0 2px 22px;
+      }
+
+      .progress-bar-bg {
+        flex: 1;
+        height: 4px;
+        background: rgba(0, 229, 255, 0.15);
+        border-radius: 2px;
+        overflow: hidden;
+      }
+
+      .progress-bar-fill {
+        width: 72%;
+        height: 100%;
+        background: linear-gradient(90deg, var(--cyan), var(--gold-bright));
+        box-shadow: 0 0 8px var(--cyan);
+        transition: width 0.4s ease;
+      }
+
+      .progress-text {
+        font-size: 10px;
+        font-weight: 700;
+        color: var(--cyan);
+      }
+
+      /* Agent Orchestration Card */
+      .agent-list {
+        padding: 8px 14px 12px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .agent-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .agent-meta {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .agent-avatar {
+        width: 26px;
+        height: 26px;
+        border-radius: 7px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(10, 22, 42, 0.8);
+        border: 1px solid rgba(0, 229, 255, 0.2);
+        color: var(--cyan);
+      }
+
+      .agent-avatar.codex {
+        color: #00d2ff;
+      }
+
+      .agent-avatar.antigravity {
+        color: #a855f7;
+      }
+
+      .agent-text {
+        display: flex;
+        flex-direction: column;
+      }
+
+      .agent-name {
+        font-size: 11px;
+        font-weight: 700;
+        color: #ffffff;
+      }
+
+      .agent-sub {
+        font-size: 9px;
+        color: var(--text-dim);
+      }
+
+      .badge-running {
+        background: rgba(255, 149, 0, 0.18);
+        color: var(--gold-bright);
+        border: 1px solid rgba(255, 149, 0, 0.4);
+        box-shadow: 0 0 8px rgba(255, 149, 0, 0.25);
+      }
+
+      .badge-queued {
+        background: rgba(30, 58, 110, 0.4);
+        color: var(--blue-bright);
+        border: 1px solid rgba(79, 157, 255, 0.25);
+      }
+
+      /* Recent Activity Card */
+      .activity-view-all {
+        font-size: 10px;
+        color: var(--cyan);
+        cursor: pointer;
+        font-weight: 600;
+      }
+
+      .activity-list {
+        padding: 8px 14px 12px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+      }
+
+      .activity-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 10px;
+      }
+
+      .activity-main {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        color: var(--text-muted);
+      }
+
+      .activity-time {
+        font-size: 9px;
+        color: var(--text-dim);
+      }
+
+      /* Bottom Section: Speech Banner & Circular Console Deck */
+      .bottom-section {
+        grid-column: 1 / 4;
+        grid-row: 3 / 4;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-end;
+        position: relative;
+        pointer-events: none;
+      }
+
+      /* Floating Chamfered Speech Banner */
+      .speech-banner-container {
+        width: min(840px, 78%);
+        margin-bottom: 12px;
+        position: relative;
+        pointer-events: auto;
+      }
+
+      .speech-banner {
+        background: rgba(5, 12, 26, 0.85);
+        border: 1px solid rgba(0, 229, 255, 0.3);
+        border-radius: 8px;
+        padding: 10px 18px;
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6), inset 0 0 16px rgba(0, 229, 255, 0.05);
+        clip-path: polygon(
+          12px 0%, calc(100% - 12px) 0%,
+          100% 12px, 100% calc(100% - 12px),
+          calc(100% - 12px) 100%, 12px 100%,
+          0% calc(100% - 12px), 0% 12px
+        );
+      }
+
+      /* Gold Corner Brackets */
+      .corner-bracket-left {
+        position: absolute;
+        top: -2px;
+        left: -2px;
+        width: 16px;
+        height: 16px;
+        border-top: 2px solid var(--gold);
+        border-left: 2px solid var(--gold);
+        box-shadow: -2px -2px 6px var(--gold-dim);
+      }
+
+      .corner-bracket-right {
+        position: absolute;
+        top: -2px;
+        right: -2px;
+        width: 16px;
+        height: 16px;
+        border-top: 2px solid var(--gold);
+        border-right: 2px solid var(--gold);
+        box-shadow: 2px -2px 6px var(--gold-dim);
+      }
+
+      .speech-header {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 4px;
+      }
+
+      .speech-brand {
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.16em;
+        color: var(--cyan);
+      }
+
+      .speech-wave {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        height: 12px;
+      }
+
+      .speech-wave span {
+        width: 2px;
+        background: var(--cyan);
+        border-radius: 1px;
+        animation: speechWaveAnim 0.8s ease-in-out infinite alternate;
+      }
+
+      .speech-wave span:nth-child(2n) { animation-delay: 0.2s; }
+      .speech-wave span:nth-child(3n) { animation-delay: 0.4s; }
+
+      @keyframes speechWaveAnim {
+        from { height: 2px; }
+        to { height: 12px; }
+      }
+
+      .speech-text {
+        font-size: 12px;
+        line-height: 1.45;
+        color: #ffffff;
+      }
+
+      /* Bottom Circular Console Deck */
+      .control-deck-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+        padding: 0 10px;
+        pointer-events: auto;
+      }
+
+      .deck-status-left {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 10px;
+        color: var(--text-dim);
+      }
+
+      .deck-status-left .mode-title {
+        color: var(--text-muted);
+        font-weight: 600;
+      }
+
+      .deck-controls-center {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+      }
+
+      .control-pill {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        background: rgba(6, 16, 32, 0.7);
+        border: 1px solid rgba(0, 229, 255, 0.22);
+        border-radius: 20px;
+        padding: 4px 8px;
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+      }
+
+      .pill-btn {
+        width: 32px;
+        height: 32px;
+        border-radius: 16px;
+        background: transparent;
+        border: none;
+        color: var(--text-muted);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.2s ease;
+      }
+
+      .pill-btn:hover {
+        background: rgba(0, 229, 255, 0.15);
+        color: var(--cyan);
+      }
+
+      /* Master Center Mic Button */
+      .master-mic-container {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 68px;
+        height: 68px;
+      }
+
+      .mic-ring-outer {
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        border: 2px solid var(--gold);
+        box-shadow: 0 0 16px var(--gold-dim);
+      }
+
+      .mic-ring-cyan {
+        position: absolute;
+        inset: 4px;
+        border-radius: 50%;
+        border: 1.5px solid var(--cyan);
+        box-shadow: 0 0 12px var(--cyan-dim);
+      }
+
+      .master-mic-btn {
+        width: 52px;
+        height: 52px;
+        border-radius: 50%;
+        background: radial-gradient(circle at 35% 35%, #2a3b5c, #091224);
+        border: 1px solid rgba(255, 255, 255, 0.3);
+        color: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        z-index: 2;
+        transition: all 0.2s ease;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6);
+      }
+
+      .master-mic-btn:hover {
+        box-shadow: 0 0 20px var(--cyan);
+        color: var(--cyan);
+      }
+
+      .deck-status-right {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 11px;
+        font-weight: 700;
+        color: var(--gold-bright);
+        letter-spacing: 0.08em;
+      }
+
+      /* Hidden Elements for Tests & Hardware */
+      #state, #message {
+        display: none;
       }
 
       #renderer-error {
         position: fixed;
-        inset: auto 12px 12px 12px;
+        bottom: 8px;
+        left: 50%;
+        transform: translateX(-50%);
         display: none;
-        color: #94a3b8;
-        background: #090d16;
+        color: #ff6b6b;
+        background: rgba(0, 0, 0, 0.85);
+        padding: 4px 12px;
+        border-radius: 6px;
         font-size: 11px;
-        text-align: center;
+        z-index: 100;
       }
 
       #camera-source {
@@ -107,14 +1081,459 @@
     <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
   </head>
   <body>
+    <!-- Three.js 3D WebGL Canvas Mount -->
     <main id="orb-root" aria-label="ASHER three-dimensional energy orb"></main>
     <div class="vignette" aria-hidden="true"></div>
-    <section class="status" aria-live="polite">
-      <div id="state">STANDBY</div>
-      <div id="message">Say “Hey Asher”</div>
-    </section>
+
+    <!-- Futuristic Top Canopy Arch -->
+    <div class="canopy-arch" aria-hidden="true">
+      <div class="canopy-frame">
+        <div class="canopy-accent-gold"></div>
+        <div class="canopy-accent-cyan"></div>
+      </div>
+    </div>
+
+    <!-- Master HUD Overlay Interface -->
+    <div class="hud-overlay">
+      <!-- Top Left Brand -->
+      <div class="top-header-left">
+        <div class="brand-title">
+          <span class="brand-slash">///</span>
+          <span>A.S.H.E.R.</span>
+        </div>
+        <div class="brand-sub">Autonomous Smart Hybrid Executive and Resource Assistant</div>
+      </div>
+
+      <!-- Top Right Window / Control Icons -->
+      <div class="top-header-right">
+        <button class="hud-btn" id="btn-notifications" title="Notifications" aria-label="Notifications">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+          <span class="badge-dot"></span>
+        </button>
+        <button class="hud-btn" id="btn-settings" title="Settings" aria-label="Settings">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+        </button>
+        <button class="hud-btn" id="btn-minimize" title="Minimize" aria-label="Minimize">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+        </button>
+        <button class="hud-btn" id="btn-fullscreen" title="Toggle Fullscreen" aria-label="Toggle Fullscreen">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path></svg>
+        </button>
+        <button class="hud-btn" id="btn-close" title="Exit Command Center" aria-label="Exit Command Center">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+
+      <!-- Left Column: Navigation Rail + Cards -->
+      <div class="left-column">
+        <!-- Vertical Nav Rail -->
+        <nav class="nav-rail" aria-label="Command Center Navigation">
+          <div class="nav-item active" data-nav="home" title="Home">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+          </div>
+          <div class="nav-item" data-nav="code" title="Code / Editor">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
+          </div>
+          <div class="nav-item" data-nav="layers" title="Workspaces">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
+          </div>
+          <div class="nav-item" data-nav="brain" title="Neural Memory">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M12 2a10 10 0 0 0-10 10c0 4.42 2.87 8.17 6.84 9.5.5.08.66-.23.66-.5v-1.69c-2.77.6-3.36-1.34-3.36-1.34-.46-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.87 1.52 2.34 1.07 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.92 0-1.11.38-2 1.03-2.71-.1-.25-.45-1.29.1-2.64 0 0 .84-.27 2.75 1.02.79-.22 1.65-.33 2.5-.33.85 0 1.71.11 2.5.33 1.91-1.29 2.75-1.02 2.75-1.02.55 1.35.2 2.39.1 2.64.65.71 1.03 1.6 1.03 2.71 0 3.82-2.34 4.66-4.57 4.91.36.31.69.92.69 1.85V21c0 .27.16.59.67.5C19.14 20.16 22 16.42 22 12A10 10 0 0 0 12 2z"></path></svg>
+          </div>
+          <div class="nav-item" data-nav="metrics" title="System Metrics">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+          </div>
+          <div class="nav-item" data-nav="folder" title="Projects">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+          </div>
+          <div class="nav-item" data-nav="tools" title="Tools">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path></svg>
+          </div>
+        </nav>
+
+        <!-- Left Cards Stack -->
+        <div class="left-cards-stack">
+          <!-- Clock & Weather Header -->
+          <div class="clock-weather-row">
+            <div>
+              <div class="clock-time-block">
+                <span class="clock-time" id="hud-clock-time">09:42</span>
+                <span class="clock-ampm" id="hud-clock-ampm">PM</span>
+              </div>
+              <div class="clock-date" id="hud-clock-date">Wed, 12 Nov 2026</div>
+            </div>
+            <div class="weather-block">
+              <svg class="weather-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path></svg>
+              <div>
+                <div class="weather-temp" id="hud-weather-temp">28°C</div>
+                <div class="weather-city" id="hud-weather-city">Chennai</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 1: System Core -->
+          <div class="glass-card">
+            <div class="card-header">
+              <div class="card-title-group">
+                <span class="dot-gold"></span>
+                <span class="card-title">System Core</span>
+              </div>
+              <!-- Green Heartbeat EKG Pulse -->
+              <svg width="60" height="16" viewBox="0 0 60 16">
+                <polyline class="ekg-line" points="0,8 15,8 20,2 25,14 30,8 35,8 40,3 45,12 50,8 60,8"></polyline>
+              </svg>
+            </div>
+            <div class="core-list">
+              <div class="core-row">
+                <div class="core-name-group">
+                  <span class="core-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path></svg></span>
+                  <span>Local Engine (Qwen)</span>
+                </div>
+                <span class="status-badge badge-online">Online</span>
+              </div>
+              <div class="core-row">
+                <div class="core-name-group">
+                  <span class="core-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path></svg></span>
+                  <span>Cloud Engine (GPT-6.1 Sol)</span>
+                </div>
+                <span class="status-badge badge-online">Online</span>
+              </div>
+              <div class="core-row">
+                <div class="core-name-group">
+                  <span class="core-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5v14M7 8v8M22 10v4M2 10v4"></path></svg></span>
+                  <span>Voice Interface</span>
+                </div>
+                <span class="status-badge badge-active">Active</span>
+              </div>
+              <div class="core-row">
+                <div class="core-name-group">
+                  <span class="core-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="8" height="8"></rect><rect x="13" y="3" width="8" height="8"></rect><rect x="3" y="13" width="8" height="8"></rect><rect x="13" y="13" width="8" height="8"></rect></svg></span>
+                  <span>Windows Control</span>
+                </div>
+                <span class="status-badge badge-ready">Ready</span>
+              </div>
+              <div class="core-row">
+                <div class="core-name-group">
+                  <span class="core-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg></span>
+                  <span>Project Supervisor</span>
+                </div>
+                <span class="status-badge badge-active">Active</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 2: System Resources -->
+          <div class="glass-card">
+            <div class="card-header">
+              <div class="card-title-group">
+                <span class="card-title">System Resources</span>
+              </div>
+            </div>
+            <div class="gauges-row">
+              <!-- CPU Gauge -->
+              <div class="radial-gauge">
+                <svg class="gauge-svg" viewBox="0 0 64 64">
+                  <circle class="gauge-track" cx="32" cy="32" r="26"></circle>
+                  <circle class="gauge-fill" id="gauge-cpu-fill" cx="32" cy="32" r="26" stroke-dasharray="163.36" stroke-dashoffset="143"></circle>
+                </svg>
+                <span class="gauge-value" id="gauge-cpu-val">12%</span>
+                <span class="gauge-label">CPU</span>
+              </div>
+              <!-- RAM Gauge -->
+              <div class="radial-gauge">
+                <svg class="gauge-svg" viewBox="0 0 64 64">
+                  <circle class="gauge-track" cx="32" cy="32" r="26"></circle>
+                  <circle class="gauge-fill" id="gauge-ram-fill" cx="32" cy="32" r="26" stroke-dasharray="163.36" stroke-dashoffset="88"></circle>
+                </svg>
+                <span class="gauge-value" id="gauge-ram-val">46%</span>
+                <span class="gauge-label">RAM</span>
+              </div>
+              <!-- GPU Gauge -->
+              <div class="radial-gauge">
+                <svg class="gauge-svg" viewBox="0 0 64 64">
+                  <circle class="gauge-track" cx="32" cy="32" r="26"></circle>
+                  <circle class="gauge-fill" id="gauge-gpu-fill" cx="32" cy="32" r="26" stroke-dasharray="163.36" stroke-dashoffset="134"></circle>
+                </svg>
+                <span class="gauge-value" id="gauge-gpu-val">18%</span>
+                <span class="gauge-label">GPU</span>
+              </div>
+            </div>
+            <!-- Histogram Bar Waveform -->
+            <div class="histogram-bars" id="hud-histogram">
+              <span class="hist-bar" style="height: 35%;"></span>
+              <span class="hist-bar" style="height: 48%;"></span>
+              <span class="hist-bar" style="height: 60%;"></span>
+              <span class="hist-bar" style="height: 85%;"></span>
+              <span class="hist-bar" style="height: 92%;"></span>
+              <span class="hist-bar" style="height: 70%;"></span>
+              <span class="hist-bar" style="height: 45%;"></span>
+              <span class="hist-bar" style="height: 60%;"></span>
+              <span class="hist-bar" style="height: 78%;"></span>
+              <span class="hist-bar" style="height: 90%;"></span>
+              <span class="hist-bar" style="height: 75%;"></span>
+              <span class="hist-bar" style="height: 50%;"></span>
+              <span class="hist-bar" style="height: 38%;"></span>
+              <span class="hist-bar" style="height: 65%;"></span>
+              <span class="hist-bar" style="height: 88%;"></span>
+              <span class="hist-bar" style="height: 95%;"></span>
+              <span class="hist-bar" style="height: 72%;"></span>
+              <span class="hist-bar" style="height: 55%;"></span>
+              <span class="hist-bar" style="height: 40%;"></span>
+              <span class="hist-bar" style="height: 70%;"></span>
+              <span class="hist-bar" style="height: 85%;"></span>
+              <span class="hist-bar" style="height: 60%;"></span>
+              <span class="hist-bar" style="height: 42%;"></span>
+              <span class="hist-bar" style="height: 25%;"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Center Viewport: Floating HUD Annotations around 3D Orb -->
+      <div class="center-viewport">
+        <!-- Upper-Left Orb Annotation -->
+        <div class="hud-ann-top-left">
+          <span class="ann-label">Core</span>
+          <div class="ann-status">
+            <span>Online</span>
+            <span class="dot-pulse"></span>
+          </div>
+        </div>
+
+        <!-- Upper-Right Orb Annotation -->
+        <div class="hud-ann-top-right">
+          <div class="mini-wave">
+            <span></span><span></span><span></span><span></span><span></span>
+          </div>
+          <span>Listening...</span>
+        </div>
+
+        <!-- Bottom-Left Orb Annotation -->
+        <div class="hud-ann-bottom-left">ASHER Core v1.0</div>
+
+        <!-- Bottom-Right Orb Annotation -->
+        <div class="hud-ann-bottom-right">
+          <span class="ann-label">Task Engine</span>
+          <span class="ann-active-tag">Active</span>
+        </div>
+      </div>
+
+      <!-- Right Column: Active Task, Orchestration & Recent Activity -->
+      <div class="right-column">
+        <!-- Card 1: Active Task -->
+        <div class="glass-card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--cyan)" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
+              <span class="card-title">Active Task</span>
+            </div>
+            <div class="task-timer">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+              <span id="hud-task-timer">03:24</span>
+            </div>
+          </div>
+          <div class="task-content">
+            <div class="task-subtitle" id="hud-task-title">Project Supervision - ASHER UI Revamp</div>
+            <div class="task-step done">
+              <span class="step-icon done"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
+              <span>Analyzing project structure...</span>
+            </div>
+            <div class="task-step done">
+              <span class="step-icon done"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
+              <span>Reviewing UI components...</span>
+            </div>
+            <div class="task-step active">
+              <span class="step-icon active"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="3" fill="currentColor"></circle></svg></span>
+              <span>Implementing design changes...</span>
+            </div>
+            <!-- Progress Bar -->
+            <div class="progress-container">
+              <div class="progress-bar-bg">
+                <div class="progress-bar-fill" id="hud-task-progress-fill" style="width: 72%;"></div>
+              </div>
+              <span class="progress-text" id="hud-task-progress-pct">72%</span>
+            </div>
+            <div class="task-step">
+              <span class="step-icon"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle></svg></span>
+              <span>Running tests & verification...</span>
+            </div>
+            <div class="task-step">
+              <span class="step-icon"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle></svg></span>
+              <span>Generating update report...</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 2: Agent Orchestration -->
+        <div class="glass-card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--cyan)" stroke-width="2"><rect x="2" y="2" width="20" height="8" rx="2" ry="2"></rect><rect x="2" y="14" width="20" height="8" rx="2" ry="2"></rect><line x1="6" y1="6" x2="6.01" y2="6"></line><line x1="6" y1="18" x2="6.01" y2="18"></line></svg>
+              <span class="card-title">Agent Orchestration</span>
+            </div>
+          </div>
+          <div class="agent-list">
+            <div class="agent-row">
+              <div class="agent-meta">
+                <div class="agent-avatar codex">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path><path d="M2 12h20"></path></svg>
+                </div>
+                <div class="agent-text">
+                  <span class="agent-name">Codex</span>
+                  <span class="agent-sub">Implementing UI changes</span>
+                </div>
+              </div>
+              <div class="mini-wave"><span></span><span></span><span></span><span></span></div>
+              <span class="status-badge badge-running">Running</span>
+            </div>
+            <div class="agent-row">
+              <div class="agent-meta">
+                <div class="agent-avatar antigravity">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 22 20 2 20"></polygon></svg>
+                </div>
+                <div class="agent-text">
+                  <span class="agent-name">Antigravity</span>
+                  <span class="agent-sub">Pending review (auto)</span>
+                </div>
+              </div>
+              <div class="mini-wave" style="opacity: 0.4;"><span></span><span></span><span></span></div>
+              <span class="status-badge badge-queued">Queued</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 3: Recent Activity -->
+        <div class="glass-card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--cyan)" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 14 14"></polyline></svg>
+              <span class="card-title">Recent Activity</span>
+            </div>
+            <span class="activity-view-all">View All →</span>
+          </div>
+          <div class="activity-list">
+            <div class="activity-row">
+              <div class="activity-main">
+                <span class="step-icon done"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
+                <span>Opened VS Code</span>
+              </div>
+              <span class="activity-time">2 min ago</span>
+            </div>
+            <div class="activity-row">
+              <div class="activity-main">
+                <span class="step-icon done"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
+                <span>Read ASHER_PRD.md</span>
+              </div>
+              <span class="activity-time">4 min ago</span>
+            </div>
+            <div class="activity-row">
+              <div class="activity-main">
+                <span class="step-icon done"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
+                <span>Updated UI components (8 files)</span>
+              </div>
+              <span class="activity-time">6 min ago</span>
+            </div>
+            <div class="activity-row">
+              <div class="activity-main">
+                <span class="step-icon active"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="9"></circle></svg></span>
+                <span>Running build & validation...</span>
+              </div>
+              <span class="activity-time" style="color: var(--cyan); font-weight: 700;">Now</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Section: Floating Chamfered Speech Banner & Console Deck -->
+      <div class="bottom-section">
+        <!-- Floating Chamfered Glass Speech Banner -->
+        <div class="speech-banner-container">
+          <div class="corner-bracket-left"></div>
+          <div class="corner-bracket-right"></div>
+          <div class="speech-banner">
+            <div class="speech-header">
+              <span class="speech-brand">/// ASHER</span>
+              <div class="speech-wave">
+                <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+              </div>
+            </div>
+            <div class="speech-text" id="hud-speech-text">
+              Implementing the UI revamp now. I've updated the core components and the radiant orb. Running tests to verify everything works as expected...
+            </div>
+          </div>
+        </div>
+
+        <!-- Holographic Bottom Control Deck -->
+        <div class="control-deck-row">
+          <!-- Left Mode Tag -->
+          <div class="deck-status-left">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--cyan)" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle></svg>
+            <div>
+              <div class="mode-title">Interaction Mode</div>
+              <div>Voice • Immersive</div>
+            </div>
+          </div>
+
+          <!-- Center Control Buttons with Giant Mic Button -->
+          <div class="deck-controls-center">
+            <!-- Left Pill Controls -->
+            <div class="control-pill">
+              <button class="pill-btn" id="btn-audio-wave" title="Audio Wave" aria-label="Audio Wave">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5v14M7 8v8M22 10v4M2 10v4"></path></svg>
+              </button>
+              <button class="pill-btn" id="btn-keyboard-toggle" title="Switch to Keyboard / Workspace" aria-label="Keyboard Workspace">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"></rect><line x1="6" y1="8" x2="6.01" y2="8"></line><line x1="10" y1="8" x2="10.01" y2="8"></line><line x1="14" y1="8" x2="14.01" y2="8"></line><line x1="18" y1="8" x2="18.01" y2="8"></line><line x1="6" y1="12" x2="6.01" y2="12"></line><line x1="18" y1="12" x2="18.01" y2="12"></line><line x1="7" y1="16" x2="17" y2="16"></line></svg>
+              </button>
+              <button class="pill-btn" id="btn-display-mode" title="Display Mode" aria-label="Display Mode">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
+              </button>
+            </div>
+
+            <!-- Giant 3D Center Mic Button -->
+            <div class="master-mic-container">
+              <div class="mic-ring-outer"></div>
+              <div class="mic-ring-cyan"></div>
+              <button class="master-mic-btn" id="btn-master-mic" title="Voice Input" aria-label="Voice Input">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>
+              </button>
+            </div>
+
+            <!-- Right Pill Controls -->
+            <div class="control-pill">
+              <button class="pill-btn" id="btn-pause-task" title="Pause Task" aria-label="Pause Task">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="10" y1="4" x2="10" y2="20"></line><line x1="14" y1="4" x2="14" y2="20"></line></svg>
+              </button>
+              <button class="pill-btn" id="btn-stop-task" title="Emergency Stop" aria-label="Emergency Stop">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="2"></rect></svg>
+              </button>
+              <button class="pill-btn" id="btn-sparkle" title="AI Capabilities" aria-label="AI Capabilities">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"></path></svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Right Speaking Tag -->
+          <div class="deck-status-right">
+            <div class="mini-wave" style="color: var(--gold-bright);">
+              <span style="background: var(--gold-bright);"></span>
+              <span style="background: var(--gold-bright);"></span>
+              <span style="background: var(--gold-bright);"></span>
+              <span style="background: var(--gold-bright);"></span>
+              <span style="background: var(--gold-bright);"></span>
+            </div>
+            <span>Speaking...</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Hidden Presentation Anchors for Test Compatibility -->
+    <div id="state" aria-hidden="true">STANDBY</div>
+    <div id="message" aria-hidden="true"></div>
     <div id="renderer-error" role="status"></div>
     <video id="camera-source" muted playsinline aria-hidden="true"></video>
+
+    <!-- Bi-Directional Bridge -->
     <script type="module" src="./bridge.js"></script>
   </body>
 </html>
