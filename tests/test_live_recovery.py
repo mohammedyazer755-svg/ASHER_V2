@@ -4,12 +4,13 @@ import json
 import os
 from pathlib import Path
 import tempfile
+from itertools import count
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
 from asher.agent.controller import CompanionController
-from asher.brain.providers import GroqResponsesProvider, ProviderError
+from asher.brain.providers import GroqResponsesProvider, GeminiProvider, ProviderError
 from asher.config import AsherConfig
 from asher.core.cancellation import CancellationToken
 from asher.core.requests import RequestContext, request_scope
@@ -96,6 +97,147 @@ class GroqRecoveryTests(unittest.TestCase):
                 self.assertFalse(reply.text.startswith('It is '))
             finally:
                 controller.close()
+
+
+class LiveCommandTests(unittest.TestCase):
+    def test_first_use_message_keeps_literal_recipient_for_exact_ui_verification(self):
+        from asher.brain.deterministic import DeterministicPlanner, ContactResolver
+        planner = DeterministicPlanner(ContactResolver())
+        plan = planner.plan('send a WhatsApp message to Demo Contact saying Hello and open Calculator')
+        self.assertEqual([s.call.tool_name for s in plan.steps], ['whatsapp.prepare','whatsapp.send'])
+        self.assertEqual(plan.steps[-1].call.arguments, {'contact':'Demo Contact','message':'Hello and open Calculator'})
+        self.assertFalse(planner.plan('send hello to her').steps)
+        known = DeterministicPlanner(ContactResolver(('Different Person',)))
+        self.assertFalse(known.plan('send hello to Demo Contact').steps)
+
+    def test_compound_project_request_has_a_project_postcondition(self):
+        from asher.brain.deterministic import DeterministicPlanner
+        planner = DeterministicPlanner()
+        plan = planner.plan('open Antigravity and open this project')
+        self.assertEqual(plan.steps[0].call.tool_name, 'app.open_project')
+        self.assertEqual(plan.steps[0].call.arguments['project'], 'this project')
+        reverse = planner.plan('open the VOICE AI project in Antigravity')
+        self.assertEqual(reverse.steps[0].call.arguments['project'], 'VOICE AI')
+        self.assertIsNone(planner.plan('open Antigravity and perform an unspecified task'))
+
+    def test_project_root_boundary_and_exact_window_name(self):
+        from asher.tools.windows import AppCatalog, WindowsAppTools
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / 'VOICE AI'
+            root.mkdir()
+            tools = WindowsAppTools(AppCatalog(), project_roots=(root,))
+            self.assertEqual(tools._project_path('this project'), root.resolve())
+            with self.assertRaises(ValueError):
+                tools._project_path(temp)
+            (root / '.git').mkdir()
+            with self.assertRaises(ValueError):
+                tools._project_path(str(root / '.git'))
+            exe = Path(temp) / 'Antigravity.exe'
+            with patch('asher.tools.windows.visible_windows', return_value=[
+                    (1, 'VOICE AI-P13 - Antigravity'), (2, 'VOICE AI - Antigravity')]), \
+                 patch('asher.tools.windows.window_process_id', return_value=23), \
+                 patch('asher.tools.windows.process_image', return_value=str(exe)):
+                self.assertEqual(tools._project_windows('Antigravity',root,exe), [(2,23)])
+
+    def test_project_dispatch_without_observed_project_stays_unverified(self):
+        from asher.tools.windows import AppCatalog, WindowsAppTools
+        from asher.tools.registry import ToolContext
+        from asher.types import EvidenceGrade, ToolCall
+        with tempfile.TemporaryDirectory() as temp:
+            controller = CompanionController(replace(AsherConfig.load(temp), dry_run=False))
+            try:
+                tools = WindowsAppTools(AppCatalog(), project_roots=(temp,))
+                for definition in tools.definitions():
+                    if definition.name == 'app.open_project':
+                        controller.registry._tools[definition.name] = definition
+                token = CancellationToken()
+                context = ToolContext(controller.create_owner_session(), token, False)
+                with patch.object(tools,'_editor_executable',return_value=Path(temp)/'Antigravity.exe'), \
+                     patch.object(tools,'_project_windows',return_value=[]), \
+                     patch('asher.tools.windows.subprocess.Popen') as launch, \
+                     patch('asher.tools.windows.time.monotonic', side_effect=count(0.,10.)):
+                    result = tools.open_project({'app_name':'Antigravity','project':temp},
+                        replace(context, metadata={'call_id':'fixture','tool_name':'app.open_project'}))
+                    verification = tools.verify_project({'app_name':'Antigravity','project':temp},context,result)
+                launch.assert_called_once()
+                self.assertNotIn('ELECTRON_RUN_AS_NODE',launch.call_args.kwargs['env'])
+                self.assertEqual(verification.grade,EvidenceGrade.NOT_OBSERVED)
+            finally:
+                controller.close()
+
+    def test_gemini_transport_is_strict_and_does_not_send_private_memory(self):
+        calls = []
+        def create(**kwargs):
+            calls.append(kwargs)
+            return SimpleNamespace(choices=[SimpleNamespace(finish_reason='stop',
+                message=SimpleNamespace(content=json.dumps({'goal':'greet','response':'Hello','steps':[]})))],usage=None)
+        provider = GeminiProvider(client=SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create))))
+        with tempfile.TemporaryDirectory() as temp:
+            controller = CompanionController(AsherConfig.load(temp))
+            try:
+                result = provider.plan('Say hello',context={'local_memory':'private fixture'},tool_schemas=[],registry=controller.registry)
+                self.assertEqual(result.provider,'gemini')
+                self.assertTrue(calls[0]['response_format']['json_schema']['strict'])
+                self.assertFalse(calls[0]['stream'])
+                self.assertNotIn('private fixture',json.dumps(calls[0]))
+                calls.clear()
+                provider.client.chat.completions.create = lambda **kwargs: SimpleNamespace(choices=[SimpleNamespace(finish_reason='length')])
+                with self.assertRaises(ProviderError):
+                    provider.plan('Say hello',context={},tool_schemas=[],registry=controller.registry)
+            finally:
+                controller.close()
+
+    def test_project_picker_handoff_is_in_the_spoken_reply(self):
+        from asher.tools.windows import WindowsAppTools
+        with tempfile.TemporaryDirectory() as temp:
+            controller = CompanionController(replace(AsherConfig.load(temp),dry_run=False))
+            try:
+                with patch.object(WindowsAppTools,'_editor_executable',return_value=Path(temp)/'Antigravity.exe'), \
+                     patch.object(WindowsAppTools,'_project_windows',return_value=[]), \
+                     patch('asher.tools.windows.subprocess.Popen'):
+                    reply = controller.handle_text('open Antigravity and open this project',controller.create_owner_session())
+                self.assertEqual(reply.outcome.value,'dispatched_unverified')
+                self.assertIn('Add Folder',reply.text)
+            finally:
+                controller.close()
+
+    def test_private_voice_request_requires_explicit_local_review(self):
+        from asher.ui.companion_adapter import CompanionDesktopController
+        from asher.voice.runtime import VoiceRuntimeEvent
+        from asher.agent.loop import ExecutionUpdate
+        from asher.agent.controller import CompanionReply
+        from tests.test_voice_reliability import SilentTTS
+        with tempfile.TemporaryDirectory() as temp:
+            controller = CompanionController(AsherConfig.load(temp))
+            adapter = CompanionDesktopController(controller,tts=SilentTTS())
+            try:
+                adapter._on_voice_event(VoiceRuntimeEvent('transcript','send hello to Demo',request_id='voice-1'))
+                reply = CompanionReply('Denied',updates=(ExecutionUpdate('denied',
+                    'This capability is unavailable in shared microphone mode','fixture'),))
+                with patch.object(adapter,'submit_text') as submit:
+                    adapter._on_voice_event(VoiceRuntimeEvent('reply','Denied',reply=reply,request_id='voice-1'))
+                    self.assertEqual(adapter.pending_action().action,'voice.review')
+                    submit.assert_not_called()
+                    adapter.approve_pending()
+                    submit.assert_called_once_with('send hello to Demo')
+                adapter._on_voice_event(VoiceRuntimeEvent('reply','Denied',reply=reply,request_id='voice-1'))
+                adapter.stop_current_task()
+                self.assertIsNone(adapter.pending_action())
+            finally:
+                adapter.close()
+                controller.close()
+
+    def test_whatsapp_observer_rejects_browser_windows_with_the_same_title(self):
+        from asher.tools.whatsapp import PywinautoWhatsAppObserver
+        native = SimpleNamespace(handle=1,element_info=SimpleNamespace(name='WhatsApp'),
+            is_visible=lambda:True,is_enabled=lambda:True)
+        browser = SimpleNamespace(handle=2,element_info=SimpleNamespace(name='WhatsApp'),
+            is_visible=lambda:True,is_enabled=lambda:True)
+        observer = PywinautoWhatsAppObserver(desktop_factory=lambda **kwargs:SimpleNamespace(windows=lambda:[native,browser]))
+        with patch('asher.tools.whatsapp.window_process_id',side_effect=lambda h:h), \
+             patch('asher.tools.whatsapp.process_package_family',return_value='5319275A.WhatsAppDesktop_cv1g1gvanyjgm'), \
+             patch('asher.tools.whatsapp.process_image',side_effect=lambda pid:'WhatsApp.Root.exe' if pid==1 else 'msedgewebview2.exe'):
+            self.assertEqual(observer._desktop_windows(),(native,))
 
 
 class LiveUiRecoveryTests(unittest.TestCase):

@@ -10,6 +10,7 @@ import os
 import re
 import time
 import importlib.util
+from types import SimpleNamespace
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field, replace
@@ -213,7 +214,7 @@ class OpenAIResponsesProvider:
             kwargs["stream"] = True
         try:
             check_request()
-            response = self.client.responses.create(**kwargs)
+            response = self._create_response(kwargs)
             first_ms = None
             usage = None
             check_request()
@@ -268,6 +269,50 @@ class OpenAIResponsesProvider:
             if isinstance(error, ProviderError):
                 raise
             raise ProviderError(f"{self.name} planner failed: {type(error).__name__}") from error
+
+
+    def _create_response(self, kwargs):
+        return self.client.responses.create(**kwargs)
+
+
+class GeminiProvider(OpenAIResponsesProvider):
+    """Google's documented Chat Completions transport into the existing planner."""
+    name = 'gemini'
+    supports_streaming = False
+    output_budget = 4096
+
+    def __init__(self, model='gemini-3.1-flash-lite', *, timeout=25.0, client=None):
+        super().__init__(model, reasoning_model=model, timeout=timeout, client=client)
+
+    @property
+    def client(self):
+        if self._client is None:
+            from openai import OpenAI
+            from asher.security.secrets import gemini_key
+            key = gemini_key()
+            if not key:
+                raise ProviderError('GEMINI_API_KEY is not configured')
+            self._client = OpenAI(api_key=key,
+                base_url='https://generativelanguage.googleapis.com/v1beta/openai/',
+                timeout=self.timeout, max_retries=0)
+        return self._client
+
+    def _create_response(self, kwargs):
+        output_format = dict(kwargs['text']['format'])
+        output_format.pop('type')
+        response = self.client.chat.completions.create(
+            model=self.model,
+            messages=[{'role':'system', 'content':kwargs['instructions']},
+                      {'role':'user', 'content':kwargs['input']}],
+            response_format={'type':'json_schema', 'json_schema':output_format},
+            max_tokens=self.output_budget,
+            reasoning_effort='minimal',
+            stream=False,
+        )
+        if not response.choices or response.choices[0].finish_reason != 'stop':
+            raise ProviderError('Gemini response was incomplete or blocked')
+        return SimpleNamespace(output_text=response.choices[0].message.content or '',
+                               usage=getattr(response, 'usage', None))
 
 
 class GroqResponsesProvider(OpenAIResponsesProvider):

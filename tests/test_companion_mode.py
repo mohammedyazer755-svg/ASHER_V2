@@ -43,7 +43,9 @@ class CompanionModeQtTests(unittest.TestCase):
         self.app.processEvents()
         self.assertIs(window.mode_stack.currentWidget(), window.workspace)
         self.assertEqual(window.mode_stack.count(), 2)
-        window._set_companion_mode(True)
+        # This fixture selects immersive mode manually. An automatic entry
+        # can correctly return to workspace when an idle-status timer fires.
+        window._set_companion_mode(True, manual=True)
         self.app.processEvents()
         self.assertIs(window.mode_stack.currentWidget(), window.companion_mode)
         window._set_companion_mode(False)

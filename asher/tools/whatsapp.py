@@ -15,6 +15,9 @@ from asher.core.cancellation import CancelledError
 from asher.security.policy import ToolPolicy
 from asher.tools.registry import ToolContext, ToolDefinition, successful_result
 from asher.types import Evidence, RiskLevel, ToolResult
+from asher.tools.windows import window_process_id, process_package_family
+from asher.tools.windows import process_image
+from pathlib import Path
 
 
 LIVE_WHATSAPP_ENV = "ASHER_ENABLE_LIVE_WHATSAPP"
@@ -226,6 +229,10 @@ class PywinautoWhatsAppObserver:
             for control in controls
             if _visible_and_enabled(control)
             and "whatsapp" in _normalized_contact(_control_name(control))
+            and process_package_family(window_process_id(getattr(control, 'handle', 0)))
+                == '5319275A.WhatsAppDesktop_cv1g1gvanyjgm'
+            and Path(process_image(window_process_id(getattr(control, 'handle', 0))) or '').name.casefold()
+                in {'whatsapp.root.exe', 'whatsapp.exe'}
         )
 
     def _find_window(self, *, launch: bool) -> tuple[Any | None, UIAObservation]:

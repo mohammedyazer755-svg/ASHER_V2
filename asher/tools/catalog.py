@@ -45,7 +45,9 @@ def build_registry(config: AsherConfig, database: Database | None = None, *, con
         registry.register(definition)
 
     catalog = AppCatalog(application_catalog_path(config.runtime.root))
-    for definition in WindowsAppTools(catalog).definitions():
+    project_roots = [Path(__file__).resolve().parents[2]]
+    project_roots.extend(profile.repo_root for profile in project_profiles)
+    for definition in WindowsAppTools(catalog, project_roots=project_roots).definitions():
         registry.register(definition)
     for definition in BrowserTools().definitions():
         registry.register(definition)

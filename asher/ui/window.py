@@ -119,6 +119,8 @@ else:
             import os
             if os.getenv('ASHER_START_IN_COMMAND_CENTER', '0') == '1':
                 QTimer.singleShot(150, lambda: self._set_companion_mode(True, manual=True))
+            if os.getenv('ASHER_START_LISTENING', '0') == '1':
+                QTimer.singleShot(250, self.toggle_listening)
 
         def select_page(self, name: str) -> None:
             # Keep legacy 'Conversation' as the timeline route. The primary

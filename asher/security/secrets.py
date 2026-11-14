@@ -91,3 +91,15 @@ def groq_key():
         return WindowsCredentialStore().get('groq')
     except (OSError, ValueError, UnicodeError):
         return ''
+
+
+def gemini_key():
+    value = os.getenv('GEMINI_API_KEY', '').strip()
+    if value:
+        return value
+    if os.getenv('ASHER_CREDENTIAL_STORE', '') == 'windows':
+        try:
+            return WindowsCredentialStore().get('gemini')
+        except (OSError, ValueError, UnicodeError):
+            pass
+    return ''

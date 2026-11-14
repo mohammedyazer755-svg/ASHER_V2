@@ -10,6 +10,12 @@ from asher.brain.plans import ProposedPlan
 from asher.types import PlanStep, ToolCall
 
 
+_RECIPIENT_FIRST_MESSAGE = re.compile(
+    r'^send(?: a)?(?: whatsapp)? message to\s+(.+?)\s+(?:saying|that says|with text)\s+(.+)$',
+    re.IGNORECASE,
+)
+
+
 @dataclass(frozen=True)
 class ContactResolution:
     canonical: str | None
@@ -78,6 +84,21 @@ class DeterministicPlanner:
             return ProposedPlan(goal="", response="Please tell me what you would like me to do.")
         if lowered in {"cancel", "stop", "never mind", "nevermind"}:
             return ProposedPlan(goal=original, response="Cancelled.")
+        project_open = re.fullmatch(
+            r'(?:open|launch|start)\s+(?:the\s+)?(?P<editor>antigravity|vs code|visual studio code)\s+'
+            r'(?:and\s+(?:open|load)\s+|(?:with|on)\s+)(?P<project>.+)', original, re.IGNORECASE)
+        if project_open is None:
+            project_open = re.fullmatch(
+                r'open\s+(?P<project>.+?)\s+in\s+(?P<editor>antigravity|vs code|visual studio code)',
+                original, re.IGNORECASE)
+        if project_open:
+            editor = 'Antigravity' if project_open.group('editor').casefold() == 'antigravity' else 'Visual Studio Code'
+            project = project_open.group('project').strip().strip('"\'')
+            project = re.sub(r'^the\s+', '', project, flags=re.IGNORECASE)
+            if project.casefold().endswith(' project') and project.casefold() not in {'this project','current project'}:
+                project = project[:-8].strip()
+            return ProposedPlan(original, (_step('app.open_project',
+                {'app_name':editor, 'project':project}, f'Open {project} in {editor}'),))
         if lowered in {"emergency stop", "stop everything", "asher emergency stop"}:
             return ProposedPlan(goal=original, response="Emergency stop requested.")
 
@@ -116,6 +137,9 @@ class DeterministicPlanner:
                 ),
             )
 
+        if _RECIPIENT_FIRST_MESSAGE.match(original):
+            return self._message_goal(original, last_contact)
+
         compound = self._compound(
             lowered,
             original,
@@ -130,7 +154,7 @@ class DeterministicPlanner:
             (re.compile(r"^(?:remember that|remember:|remember)\s+(.+?)\s+(?:is|=|:)\s+(.+)$", re.IGNORECASE), lambda m, _: ProposedPlan(original, (_step("memory.put", {"memory_type": "preference_routine", "key": m.group(1).strip(), "value": m.group(2).strip(), "sensitivity": "normal"}, f"Save memory for {m.group(1).strip()}"),))),
             (re.compile(r"^(?:what is my|what's my|do you remember|recall|search memory for|find in memory)\s+(.+)$"), lambda m, _: ProposedPlan(original, (_step("memory.search", {"query": m.group(1).strip()}, "Search relevant private memory"),))),
             (re.compile(r"^(?:delete memory|forget memory|remove memory)\s+(?:id\s+)?([a-f0-9\-]+)$"), lambda m, _: ProposedPlan(original, (_step("memory.delete", {"memory_id": m.group(1).strip()}, f"Delete memory {m.group(1).strip()}"),))),
-            (re.compile(r"^(?:open|launch|start)\s+(.+)$"), lambda m, _: ProposedPlan(original, (_step("app.open", {"app_name": m.group(1).strip()}, f"Open {m.group(1).strip()}"),))),
+            (re.compile(r"^(?:open|launch|start)\s+(.+)$"), lambda m, _: None if re.search(r'\s+(?:and|then|after that)\s+', m.group(1), re.IGNORECASE) else ProposedPlan(original, (_step("app.open", {"app_name": m.group(1).strip()}, f"Open {m.group(1).strip()}"),))),
             (re.compile(r"^(?:close|quit|exit)\s+(.+)$"), lambda m, _: ProposedPlan(original, (_step("app.close", {"app_name": m.group(1).strip()}, f"Close {m.group(1).strip()}"),))),
             (re.compile(r"^(?:focus|switch to)\s+(.+)$"), lambda m, _: ProposedPlan(original, (_step("app.focus", {"app_name": m.group(1).strip()}, f"Focus {m.group(1).strip()}"),))),
             (re.compile(r"^(?:list|show) (?:visible )?windows$"), lambda _, __: ProposedPlan(original, (_step("app.windows", {}, "Inspect visible windows"),))),
@@ -185,8 +209,12 @@ class DeterministicPlanner:
 
     def _message_goal(self, original: str, last_contact: str) -> ProposedPlan | None:
         lowered = original.casefold()
-        match = re.match(r"^send(?: a message| message)?\s+(.+?)\s+to\s+(.+)$", original, re.IGNORECASE)
-        if match:
+        recipient_first = _RECIPIENT_FIRST_MESSAGE.match(original)
+        match = re.match(r"^send(?: (?:a )?(?:whatsapp )?message)?\s+(.+?)\s+to\s+(.+)$", original, re.IGNORECASE)
+        if recipient_first:
+            contact = recipient_first.group(1).strip()
+            message = recipient_first.group(2).strip()
+        elif match:
             message = match.group(1).strip()
             contact = match.group(2).strip()
         else:
@@ -204,6 +232,7 @@ class DeterministicPlanner:
             message = f"Hey {contact}, {proposition}?"
             if not message.endswith("?"):
                 message += "?"
+        contact = re.sub(r'\s+(?:on|via)\s+whatsapp[.!?]*$', '', contact, flags=re.IGNORECASE)
         if contact.casefold() in {"him", "her", "them", "that contact", "the same person"}:
             contact = last_contact
         resolution = self.resolver.resolve(contact)
@@ -211,7 +240,7 @@ class DeterministicPlanner:
             return ProposedPlan(original, (), f"Which contact did you mean: {' or '.join(resolution.alternatives)}?")
         if (
             not resolution.canonical
-            or not any(item.casefold() == resolution.canonical.casefold() for item in self.resolver.names)
+            or (self.resolver.names and not any(item.casefold() == resolution.canonical.casefold() for item in self.resolver.names))
             or not message
         ):
             return ProposedPlan(original, (), "Please tell me both the recipient and the message.")

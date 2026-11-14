@@ -1,4 +1,22 @@
-# Online reasoning: Groq free-tier setup
+# Online reasoning setup
+
+## Gemini
+
+The current local configuration selects Gemini. Enter your own Google AI Studio key in `D:\VOICE AI\.env` and save it.
+
+```dotenv
+ASHER_CLOUD_PROVIDER=gemini
+GEMINI_API_KEY=PASTE_YOUR_KEY_HERE_LOCALLY
+ASHER_GEMINI_MODEL=gemini-3.1-flash-lite
+```
+
+Then reopen `START_ASHER_ONLINE.cmd`. The ordinary `START_ASHER.cmd` selects local reasoning. ASHER uses Google's documented OpenAI-compatible Chat Completions endpoint with strict plan JSON and local validation. The existing OpenAI SDK supplies this transport. Speech recognition runs locally through Whisper, and Windows SAPI handles speech output. A reasoning-provider key does not repair muted microphone input. [Google compatibility documentation](https://aistudio.google.com/docs/openai)
+
+Google currently lists Gemini 3.1 Flash-Lite with a free tier. Account limits and model availability apply. Google states that free-tier content can be used to improve its products. Review that policy before using private content online. Obtain and enter credentials locally. [API keys](https://aistudio.google.com/apikey), [pricing and data-use disclosure](https://aistudio.google.com/docs/pricing#gemini-3.1-flash-lite)
+
+The Gemini transport, strict validation, privacy context and incomplete-response rejection have deterministic tests. A real Gemini request is pending an owner-entered key.
+
+## Groq
 
 Local ASHER works without a cloud key. For this setup use **Groq**, model **`openai/gpt-oss-20b`**. Despite the model name's `openai/` prefix, its credential is a **Groq key**, not an OpenAI or Google/Gemini key.
 

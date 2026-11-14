@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import time
+import threading
 import tempfile
 import unittest
 from pathlib import Path
@@ -31,8 +31,14 @@ class ToolSafetyTests(unittest.TestCase):
                 audit=AuditLog(Path(directory) / "audit.jsonl"),
             )
 
+            release = threading.Event()
+            finished = threading.Event()
+            returned = threading.Event()
+            results = []
+
             def slow(arguments, context):
-                time.sleep(0.25)
+                release.wait(10)
+                finished.set()
                 return successful_result(
                     context.metadata["call_id"],
                     context.metadata["tool_name"],
@@ -52,15 +58,25 @@ class ToolSafetyTests(unittest.TestCase):
                 )
             )
             session = SessionManager().create(Actor("guest", "Guest", Role.GUEST), AuthMethod.NONE)
-            started = time.perf_counter()
-            result = registry.execute(
-                ToolCall("slow"),
-                ToolContext(session, CancellationToken(), True),
-            )
-            elapsed = time.perf_counter() - started
-            self.assertEqual(result.error_code, "timeout")
-            self.assertFalse(result.retryable)
-            self.assertLess(elapsed, 0.15)
+            def execute():
+                try:
+                    results.append(registry.execute(
+                        ToolCall("slow"),
+                        ToolContext(session, CancellationToken(), True),
+                    ))
+                finally:
+                    returned.set()
+
+            caller = threading.Thread(target=execute, daemon=True)
+            caller.start()
+            try:
+                self.assertTrue(returned.wait(2), "Registry waited for the unreleased handler")
+                self.assertFalse(finished.is_set(), "Handler finished before the timeout returned")
+                self.assertEqual(results[0].error_code, "timeout")
+                self.assertFalse(results[0].retryable)
+            finally:
+                release.set()
+                caller.join(2)
 
     def test_tool_result_requires_evidence_for_success(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

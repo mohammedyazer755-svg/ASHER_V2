@@ -100,9 +100,13 @@ class AsherConfig:
     allow_cloud_reasoning: bool = False
     cloud_provider: str = 'openai'
     groq_model: str = 'openai/gpt-oss-20b'
+    gemini_model: str = 'gemini-3.1-flash-lite'
 
     @property
     def cloud_reasoning_configured(self) -> bool:
+        if self.cloud_provider == 'gemini':
+            from asher.security.secrets import gemini_key
+            return bool(gemini_key())
         if self.cloud_provider == 'groq':
             from asher.security.secrets import groq_key
             return bool(groq_key())
@@ -132,8 +136,8 @@ class AsherConfig:
         reasoning = ReasoningPolicy(mode=ReasoningMode(os.getenv('ASHER_REASONING_MODE', 'offline_only').strip()),
                                     cloud_approved=_boolean('ASHER_ALLOW_CLOUD_REASONING', False))
         cloud_provider = os.getenv('ASHER_CLOUD_PROVIDER', 'openai').strip().lower()
-        if cloud_provider not in {'openai', 'groq'}:
-            raise ValueError('ASHER_CLOUD_PROVIDER must be openai or groq')
+        if cloud_provider not in {'openai', 'groq', 'gemini'}:
+            raise ValueError('ASHER_CLOUD_PROVIDER must be openai, groq or gemini')
 
         return cls(
             owner_name=owner_name,
@@ -157,4 +161,5 @@ class AsherConfig:
             allow_cloud_reasoning=reasoning.cloud_approved,
             cloud_provider=cloud_provider,
             groq_model=os.getenv('ASHER_GROQ_MODEL', 'openai/gpt-oss-20b').strip(),
+            gemini_model=os.getenv('ASHER_GEMINI_MODEL', 'gemini-3.1-flash-lite').strip(),
         )

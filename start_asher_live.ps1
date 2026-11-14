@@ -9,13 +9,14 @@ $env:ASHER_START_IN_COMMAND_CENTER = '1'
 # it never claims speaker identity or bypasses private-action authentication.
 $env:ASHER_SHARED_VOICE = '1'
 $env:ASHER_PRELOAD_VOICE = '1'
+$env:ASHER_START_LISTENING = '1'
 if ($Online) {
-    & $python -B -c "from dotenv import load_dotenv; load_dotenv('.env'); from asher.security.secrets import groq_key; raise SystemExit(0 if groq_key() else 1)"
-    if ($LASTEXITCODE -ne 0) { throw 'Add your Groq key to GROQ_API_KEY in .env or run scripts\configure_cloud_key.py. See ONLINE_SETUP.md. Local mode needs no key.' }
-    $env:ASHER_CLOUD_PROVIDER = 'groq'
+    $provider = & $python -B -c "from dotenv import load_dotenv; load_dotenv('.env'); from asher.config import AsherConfig; c=AsherConfig.load(); print(c.cloud_provider) if c.cloud_reasoning_configured else None; raise SystemExit(0 if c.cloud_reasoning_configured else 1)"
+    if ($LASTEXITCODE -ne 0) { throw 'The selected provider key is missing from .env. For Gemini use ASHER_CLOUD_PROVIDER=gemini and GEMINI_API_KEY. See ONLINE_SETUP.md.' }
+    $env:ASHER_CLOUD_PROVIDER = $provider.Trim()
     $env:ASHER_REASONING_MODE = 'cloud_first'
     $env:ASHER_ALLOW_CLOUD_REASONING = 'true'
-    Write-Host 'Online reasoning: Groq. Local speech and existing action approvals remain in use.'
+    Write-Host "Online reasoning: $provider."
 } else {
     $env:ASHER_REASONING_MODE = 'offline_only'
     $env:ASHER_ALLOW_CLOUD_REASONING = 'false'

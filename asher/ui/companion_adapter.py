@@ -368,6 +368,8 @@ class CompanionDesktopController:
                 self._message = "Hearing (provisional): " + message
                 return
             if getattr(event, "kind", "") == "transcript":
+                if self._manual_pending is not None and self._manual_pending.action == 'voice.review':
+                    self._manual_pending = None
                 # VoiceRuntime emits this event only for one accepted final
                 # command. Prefer its canonical post-wake/post-normalization
                 # message so a decoded wake prefix never pollutes history.
@@ -394,6 +396,7 @@ class CompanionDesktopController:
                             request_id=getattr(event, "request_id", ""),
                         )
                     )
+                self._offer_voice_review(reply, getattr(event, 'request_id', ''))
             if getattr(event, "kind", "") == "clarification":
                 transcript_text = redact_text(getattr(transcript, "normalized_text", "")).strip() if transcript is not None and getattr(transcript, "is_final", True) else ""
                 if transcript_text:
@@ -402,6 +405,26 @@ class CompanionDesktopController:
                 if message:
                     self._conversation.append(ConversationTurn("Asher", message, request_id=getattr(event, "request_id", ""),
                                                                 error_code="misunderstood_speech", error_target=transcript_text))
+
+    def _offer_voice_review(self, reply, request_id):
+        denied_shared = any('unavailable in shared microphone mode' in item.message
+                            for item in getattr(reply, 'updates', ()))
+        if not denied_shared or not request_id or self._manual_pending is not None:
+            return
+        command = next((turn.message for turn in reversed(self._conversation)
+                        if turn.sender == 'You' and turn.request_id == request_id), '')
+        if not command:
+            return
+        self._manual_pending = PendingAction(
+            confirmation_id=uuid4().hex,
+            action='voice.review',
+            target='Local owner review',
+            effect='Review the heard request and submit it through your local desktop session.',
+            preview={'heard_request':command},
+            arguments={'command':command},
+            risk=RiskLevel.CONVERSATION,
+        )
+        self._message = 'This voice request needs local owner review. Check the heard text in the approval panel.'
 
     # --------------------------------------------------------------- requests
     def _active_owner_session(self):
@@ -672,6 +695,7 @@ class CompanionDesktopController:
         self.companion.stop_current_task(request_id=identity)
         with self._lock:
             self._message = "Cancelled by user"
+            self._manual_pending = None
             self._steps = [replace(item, status="cancelled", detail="Cancelled by user")
                            if item.status in {"running", "queued", "awaiting_confirmation"} else item for item in self._steps]
         return self.status()
@@ -870,6 +894,12 @@ class CompanionDesktopController:
                 self._message = "Device authentication was not verified; action remains pending"
             return False
         if self._manual_pending is pending:
+            if pending.action == 'voice.review':
+                self._active_owner_session()
+                with self._lock:
+                    self._manual_pending = None
+                self.submit_text(str(pending.arguments['command']))
+                return True
             with self._lock:
                 self._manual_pending = None
                 self._message = "Action approved in the local UI"

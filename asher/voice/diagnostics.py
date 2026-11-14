@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 
 from asher.config import AsherConfig
 
@@ -37,6 +38,14 @@ def voice_readiness(config: AsherConfig, *, audio=None) -> dict:
         report["speaker"] = {"status": "listed_not_playback_tested", "name": str(device["name"])}
     except Exception as error:
         report["speaker"] = {"status": "unavailable", "error_type": type(error).__name__}
+    if os.name == 'nt':
+        try:
+            from asher.tools.windows import WindowsCoreAudioEndpoint
+            with WindowsCoreAudioEndpoint(capture=True) as endpoint:
+                state = endpoint.read()
+            report['default_windows_input'] = {'muted':state.muted, 'volume_percent':round(state.volume*100)}
+        except OSError:
+            report['default_windows_input'] = {'status':'unavailable'}
     path = config.runtime.root / "voiceguard" / "enrollment_registry.json"
     try:
         value = json.loads(path.read_text(encoding="utf-8"))

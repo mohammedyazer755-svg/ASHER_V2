@@ -12,6 +12,7 @@ import ctypes
 import difflib
 import json
 import os
+import re
 import subprocess
 import time
 from dataclasses import dataclass
@@ -30,7 +31,7 @@ class CoreAudioState:
 
 
 class WindowsCoreAudioEndpoint:
-    """Small IAudioEndpointVolume binding for the Windows default render endpoint."""
+    """IAudioEndpointVolume binding for the Windows default audio endpoint."""
 
     _CLSID_MMDEVICE_ENUMERATOR = "BCDE0395-E52F-467C-8E3D-C4579291692E"
     _IID_MMDEVICE_ENUMERATOR = "A95664D2-9614-4F35-A746-DE8DB63617E6"
@@ -45,7 +46,8 @@ class WindowsCoreAudioEndpoint:
             raw = uuid.UUID(value).bytes_le
             return cls.from_buffer_copy(raw)
 
-    def __init__(self) -> None:
+    def __init__(self, *, capture: bool = False) -> None:
+        self._data_flow = 1 if capture else 0
         self._initialized = False
         self._enumerator = ctypes.c_void_p()
         self._device = ctypes.c_void_p()
@@ -63,7 +65,7 @@ class WindowsCoreAudioEndpoint:
             clsid = self._Guid.parse(self._CLSID_MMDEVICE_ENUMERATOR)
             iid = self._Guid.parse(self._IID_MMDEVICE_ENUMERATOR)
             self._check(ole32.CoCreateInstance(ctypes.byref(clsid), None, 0x17, ctypes.byref(iid), ctypes.byref(self._enumerator)))
-            self._invoke(self._enumerator, 4, ctypes.c_long, (ctypes.c_int, ctypes.c_int, ctypes.POINTER(ctypes.c_void_p)), 0, 1, ctypes.byref(self._device))
+            self._invoke(self._enumerator, 4, ctypes.c_long, (ctypes.c_int, ctypes.c_int, ctypes.POINTER(ctypes.c_void_p)), self._data_flow, 1, ctypes.byref(self._device))
             endpoint_iid = self._Guid.parse(self._IID_AUDIO_ENDPOINT_VOLUME)
             self._invoke(self._device, 3, ctypes.c_long, (ctypes.POINTER(self._Guid), ctypes.c_ulong, ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)), ctypes.byref(endpoint_iid), 0x17, None, ctypes.byref(self._endpoint))
             return self
@@ -283,6 +285,30 @@ def foreground_window() -> int:
     return function() or 0
 
 
+def process_package_family(pid: int) -> str | None:
+    """Read a packaged process identity without inspecting its UI or content."""
+    if os.name != 'nt' or not pid:
+        return None
+    kernel = ctypes.windll.kernel32
+    kernel.OpenProcess.argtypes = (ctypes.c_ulong, ctypes.c_bool, ctypes.c_ulong)
+    kernel.OpenProcess.restype = ctypes.c_void_p
+    handle = kernel.OpenProcess(0x1000, False, pid)
+    if not handle:
+        return None
+    try:
+        function = kernel.GetPackageFamilyName
+        function.argtypes = (ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint32), ctypes.c_wchar_p)
+        function.restype = ctypes.c_long
+        size = ctypes.c_uint32()
+        if function(handle, ctypes.byref(size), None) != 122 or not 0 < size.value <= 1024:
+            return None
+        value = ctypes.create_unicode_buffer(size.value)
+        return value.value if function(handle, ctypes.byref(size), value) == 0 else None
+    finally:
+        kernel.CloseHandle.argtypes = (ctypes.c_void_p,)
+        kernel.CloseHandle(handle)
+
+
 def child_process_ids(handle: int) -> tuple[int, ...]:
     """Inspect UWP frame children without reading controls or sending input."""
     if os.name != 'nt':
@@ -323,8 +349,9 @@ def request_window_close(handle: int) -> bool:
 
 
 class WindowsAppTools:
-    def __init__(self, catalog: AppCatalog) -> None:
+    def __init__(self, catalog: AppCatalog, *, project_roots=()) -> None:
         self.catalog = catalog
+        self.project_roots = tuple(Path(root).resolve() for root in project_roots)
 
     def definitions(self) -> tuple[ToolDefinition, ...]:
         base_schema = {
@@ -336,6 +363,18 @@ class WindowsAppTools:
         window_schema = {**base_schema, 'properties': {**base_schema['properties'],
                          'window_handle': {'type': 'integer', 'minimum': 1}}}
         return (
+            ToolDefinition(
+                name='app.open_project', description='Open an allowed project folder in Antigravity or VS Code and observe its project-named editor window.',
+                input_schema={'type':'object','properties':{
+                    'app_name':{'type':'string','enum':['Antigravity','Visual Studio Code']},
+                    'project':{'type':'string','minLength':1,'maxLength':1024}},
+                    'required':['app_name','project'],'additionalProperties':False},
+                policy=ToolPolicy('open_app', RiskLevel.HARMLESS_LOCAL), timeout_seconds=15,
+                handler=self.open_project, verifier=self.verify_project,
+                preview=lambda args:(args['project'], f"Open project in {args['app_name']}", dict(args)),
+                expected_postcondition='A process-matched editor window displays the requested project folder name.',
+                verification_method='win32.editor_project_window',
+            ),
             ToolDefinition(
                 name="app.open",
                 description="Open one installed Windows application and observe a matching window.",
@@ -385,6 +424,101 @@ class WindowsAppTools:
                 idempotent=True,
             ),
         )
+
+    def _project_path(self, query):
+        normalized = _normalise(query)
+        if normalized in {'this', 'this project', 'current project', 'asher', 'asher project'} and self.project_roots:
+            path = self.project_roots[0]
+        else:
+            matches = [root for root in self.project_roots
+                       if _normalise(root.name).replace(' ', '') == normalized.replace(' ', '')]
+            path = matches[0] if len(matches) == 1 else Path(query).expanduser()
+            if not path.is_absolute():
+                raise ValueError('Use an exact project folder path or a configured project name.')
+            path = path.resolve()
+        if not path.is_dir() or not any(path.is_relative_to(root) for root in self.project_roots):
+            raise ValueError('The project folder is outside the configured project roots or does not exist.')
+        if any(part == '.git' or part.startswith('.venv') for part in path.parts):
+            raise ValueError('Git metadata and Python environments cannot be opened as project targets.')
+        return path
+
+    @staticmethod
+    def _editor_executable(app_name):
+        relative = {'Antigravity':('Antigravity','Antigravity.exe'),
+                    'Visual Studio Code':('Microsoft VS Code','Code.exe')}
+        parts = relative.get(app_name)
+        if parts is None:
+            raise ValueError('This editor is unsupported for project opening.')
+        executable = Path(os.environ.get('LOCALAPPDATA', '')) / 'Programs' / parts[0] / parts[1]
+        if not executable.is_file():
+            raise ValueError('The supported editor executable is unavailable.')
+        return executable
+
+    @staticmethod
+    def _project_windows(app_name, project, executable):
+        matches = []
+        for handle, title in visible_windows():
+            parts = re.split(r'\s+[\-\u2013\u2014]\s+', title)
+            if _normalise(project.name) not in {_normalise(part) for part in parts}:
+                continue
+            pid = window_process_id(handle)
+            image = process_image(pid) if pid else None
+            if image and Path(image).resolve() == executable.resolve():
+                matches.append((handle, pid))
+        return matches
+
+    def open_project(self, arguments, context):
+        try:
+            project = self._project_path(arguments['project'])
+            executable = self._editor_executable(arguments['app_name'])
+        except (OSError, ValueError) as error:
+            return _tool_failure(context, 'project_unavailable', str(error))
+        context.cancellation.raise_if_cancelled()
+        if context.dry_run:
+            return successful_result(context.metadata['call_id'], context.metadata['tool_name'],
+                f'Dry run would open {project.name} in {arguments["app_name"]}.',
+                (Evidence('dry_run_project', 'Project path and editor were resolved', {'project':str(project)}),), dry_run=True)
+        matches = self._project_windows(arguments['app_name'], project, executable)
+        if not matches:
+            environment = os.environ.copy()
+            environment.pop('ELECTRON_RUN_AS_NODE', None)
+            if arguments['app_name'] == 'Antigravity' and not (executable.parent / 'resources' / 'app' / 'product.json').is_file():
+                subprocess.Popen([str(executable)], shell=False, env=environment)
+                return successful_result(context.metadata['call_id'], context.metadata['tool_name'],
+                    f'Antigravity opened. This installed app requires its project picker. Choose New Project, Add Folder, '
+                    f'select {project}, then Create. Project selection is awaiting your action.',
+                    (Evidence('project_handoff', 'Installed Antigravity project CLI is unsupported',
+                              {'project':str(project), 'requires_owner_project_picker':True}),))
+            subprocess.Popen([str(executable), '--new-window', str(project)], shell=False, env=environment)
+            deadline = time.monotonic() + 8
+            while time.monotonic() < deadline:
+                context.cancellation.raise_if_cancelled()
+                matches = self._project_windows(arguments['app_name'], project, executable)
+                if matches:
+                    break
+                time.sleep(.1)
+        return successful_result(context.metadata['call_id'], context.metadata['tool_name'],
+            f'Project open requested for {project.name} in {arguments["app_name"]}.',
+            (Evidence('project_dispatch', 'Requested project folder', {'project':str(project),
+                'window_handles':[handle for handle, _ in matches]}),))
+
+    def verify_project(self, arguments, context, result):
+        method = 'win32.editor_project_window'
+        condition = 'A process-matched editor window displays the requested project folder name.'
+        context.cancellation.raise_if_cancelled()
+        try:
+            project = self._project_path(arguments['project'])
+            executable = self._editor_executable(arguments['app_name'])
+            matches = self._project_windows(arguments['app_name'], project, executable)
+        except (OSError, ValueError):
+            matches = []
+        if len(matches) == 1:
+            handle, pid = matches[0]
+            return VerificationResult(EvidenceGrade.CONFIRMED, condition, method,
+                (Evidence('project_window', 'Requested project-named editor window reobserved',
+                    {'window_handle':handle, 'process_id':pid}, source=method),))
+        return VerificationResult(EvidenceGrade.NOT_OBSERVED, condition, method,
+            summary='Editor dispatch was sent. A unique requested project window has not been observed.')
 
     def discover(self, arguments: dict[str, Any], context: ToolContext) -> ToolResult:
         context.cancellation.raise_if_cancelled()
@@ -508,6 +642,11 @@ class WindowsAppTools:
         allowed = self._expected_images(entry)
         pid = window_process_id(handle)
         image = process_image(pid) if pid else None
+        if entry.kind == 'start_app' and '!' in entry.command[0]:
+            expected_family = entry.command[0].split('!', 1)[0].casefold()
+            observed_family = process_package_family(pid)
+            if observed_family and observed_family.casefold() == expected_family:
+                return pid
         if image and Path(image).name.casefold() in allowed:
             return pid
         if image and Path(image).name.casefold() == 'applicationframehost.exe':
