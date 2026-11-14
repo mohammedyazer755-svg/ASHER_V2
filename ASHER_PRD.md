@@ -629,3 +629,18 @@ These are **proposed improvements**, not established functionality or commitment
 **Design recommendation:** The three features that most clearly differentiate ASHER from a generic chatbot are (1) **independent verification**, (2) **persistent project supervision across interruptions**, and (3) **a trustworthy action timeline with useful recovery controls**. Polish the existing orb alongside these features, rather than spending months on visual effects before real workflows succeed.
 
 **Engineering recommendation:** Reserve an explicit **vertical-slice demo at every milestone**—a real voice/text request driving real permitted tools and a readable outcome card. A large codebase with 100% mock coverage but no working live demonstration is not a finished assistant.
+
+---
+
+## P15 addendum — personal operator requirements (2026-11-14)
+
+This addendum extends the existing personal-assistant, agent, memory, file and security requirements. It does not relabel P00–P14, weaken an approval boundary or assert completed implementation. Current delivery/evidence is tracked in `docs/roadmap/P15_PERSONAL_OPERATOR.md` and `docs/qa/P15_ACCEPTANCE_MATRIX.md`.
+
+- **P15-INTENT:** Distinguish IDEATE, PLAN, EXECUTE, REVIEW, PAUSED and RESUME. Discussion and planning must not dispatch model-suggested tools. Ambiguous consequential instructions require clarification.
+- **P15-DOCUMENTS:** An explicitly authorized project-document task may retain bounded, secret-screened source drafts with owner/project/session/request provenance. Create editable PRD, roadmap, appropriate phase prompts and ledger under an approved canonical root. Preserve existing files, verify saved contents independently and report exact paths. Planned acceptance criteria are not completed tests.
+- **P15-RECOVERY:** Reuse the canonical job/policy engine. Bind approval to the selected workspace and document checkpoint. After interruption, reconcile observed artifacts before replay; uncertain or different content requires owner review. Do not duplicate non-idempotent actions.
+- **P15-DELEGATION:** Project continuation requires an approved immutable coding profile, supported adapter, scoped diff inspection and real verification commands. Missing capability/configuration produces an explicit blocked handoff, never invented agent activity or completion.
+- **P15-MEMORY:** Working discussion remains separate from stable saved facts and approved task drafts. Preserve opt-in personal memory, project isolation, provenance and owner review/correction/export/deletion. Preferences never grant permissions. Keep credentials outside general memory, prompts and logs.
+- **P15-CONTROL:** Existing policy, strong authentication, lock handling, cancellation, emergency stop and truthful UI events remain authoritative. No new raw model-to-shell route, unattended external transmission/publishing/push or speaker biometrics is authorized by this phase.
+
+Full phase acceptance requires the ten P15 scenarios, including supported live delegation, everyday tool results, restart safety and real voice/UI checks. Passing a deterministic document fixture alone does not close P15.

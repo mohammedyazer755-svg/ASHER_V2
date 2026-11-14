@@ -45,6 +45,15 @@ class ActionOutcome(str, Enum):
     DRY_RUN = "dry_run"
 
 
+class GoalIntent(str, Enum):
+    IDEATE = 'ideate'
+    PLAN = 'plan'
+    EXECUTE = 'execute'
+    REVIEW = 'review'
+    PAUSED = 'paused'
+    RESUME = 'resume'
+
+
 class EvidenceGrade(str, Enum):
     CONFIRMED = "confirmed"
     PARTIAL = "partial"
@@ -190,6 +199,7 @@ class ExecutionPlan:
     request_id: str = ""
     source: str = "explicit text"
     source_confidence: float = 1.0
+    intent: GoalIntent = GoalIntent.EXECUTE
 
 
 @dataclass(frozen=True)
@@ -205,3 +215,4 @@ class TaskRequest:
     cancellation_id: str
     dry_run: bool
     created_at: datetime = field(default_factory=utc_now)
+    intent: GoalIntent = GoalIntent.EXECUTE

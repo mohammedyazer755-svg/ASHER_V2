@@ -114,7 +114,7 @@ class AgentLoop:
             plan = replace(plan, steps=tuple(steps))
             request = TaskRequest(plan.request_id, session.actor, session.session_id, plan.goal,
                                   plan.source, tuple(step.call.tool_name for step in plan.steps),
-                                  plan.request_id, dry_run)
+                                  plan.request_id, dry_run, intent=plan.intent)
             if self.jobs:
                 try:
                     self.jobs.create(plan, session, self.registry, dry_run, self.budget)

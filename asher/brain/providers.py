@@ -648,7 +648,8 @@ class HybridPlanner:
             if callable(registry_get) and registry_get(name) is not None
         })
         if routine is not None:
-            return routed(routine)
+            if not context.get('conversation_only'):
+                return routed(routine)
         deterministic = self.deterministic.plan(
             command,
             last_app=str(context.get("last_app", "")),
@@ -656,11 +657,12 @@ class HybridPlanner:
             last_search_query=str(context.get("last_search_query", "")),
         )
         if deterministic is not None:
-            return routed(deterministic)
+            if not context.get('conversation_only'):
+                return routed(deterministic)
 
         errors: list[str] = []
         session = context.get("session")
-        schemas = self.registry.schemas_for(session) if session is not None else []
+        schemas = self.registry.schemas_for(session) if session is not None and not context.get('conversation_only') else []
         bounded_schemas = []
         for schema in schemas:
             if len(json.dumps(bounded_schemas + [schema], ensure_ascii=True)) <= 16384:

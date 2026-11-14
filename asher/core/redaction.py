@@ -21,6 +21,7 @@ SENSITIVE_KEYS = {
 }
 
 PATTERNS = (
+    re.compile(r'\b(?:gsk_[A-Za-z0-9]{20,}|AIza[A-Za-z0-9_-]{30,})\b'),
     re.compile(r"\bsk-[A-Za-z0-9_-]{12,}\b"),
     # Common provider/token formats.  These are intentionally conservative;
     # ordinary words such as ``tokenize`` should not be treated as secrets.

@@ -1,0 +1,26 @@
+# P15 acceptance matrix
+
+Tested 2026-11-14 on Windows NT 10.0.26300.0, Python 3.12.3, existing `.venv`, branch `feature/p15-personal-operator`, baseline `57edf37746d869bb63208b42e6efa8f3f5d5150e`. Overall **PARTIAL**: document slice implemented; full autonomous-operator exit gate is open.
+
+The P15 suite uses real temporary Windows files/SQLite, a deterministic conversation provider and explicitly fake device authentication. It proves controller/policy integration; it is **not** a live Windows Hello, microphone, cloud or coding-agent demonstration. Existing full-suite browser integrations use a local fixture server, not personal web accounts.
+
+| ID | Current status | Evidence and limits |
+|---|---|---|
+| AC-P15-01 | PASS (fixture); live conversation UNVERIFIED | `test_ideation_options_and_plan_never_dispatch_tools`, `test_even_an_untrusted_provider_cannot_execute_during_ideation`: numbered selection, scoped discussion, no tools/jobs/drafts; provider receives no tool schemas. Restart does not retain unapproved working ideas. |
+| AC-P15-02 | PASS (Windows filesystem/controller fixture); native owner approval NOT RUN | `test_prd_is_written_verified_and_reported_after_policy_approval`, missing-folder test: no file before approval; real Markdown content/hash and exact path after approval; canonical VERIFIED job. Draft quality remains a structured template requiring owner review. |
+| AC-P15-03 | PASS (fixture) | `test_phase_count_depends_on_requirements_and_retry_preserves_files`: actual roadmap, variable phase prompts and NOT STARTED ledger; approved retries retain bytes/mtime. No development or test completion is fabricated. |
+| AC-P15-04 | PARTIAL | Reopen/reconcile tests preserve matching file mtimes and complete missing approved documents. Fresh project selection and fresh authentication/approval required. Continuing coding from an approved profile is not connected to this new workflow. |
+| AC-P15-05 | BLOCKED | `test_blocked_development_is_not_reported_as_verified`: `continue development` returns canonical FAILED with explicit BLOCKED explanation and no agent submission. An approved `ProjectProfile`, immutable verification command and supported live adapter must be connected in the next slice. Existing mock-adapter regressions are not live acceptance. |
+| AC-P15-06 | PARTIAL | New PRD workflow verifies a non-coding filesystem postcondition. Existing Playwright tests exercise local form changes/download/read-back; existing OS/file regressions remain relevant. No new generic document organizer, arbitrary form operator or laptop diagnostic workflow is claimed. Owner app/window demonstration NOT RUN. |
+| AC-P15-07 | PARTIAL | Crash-after-write/reopen, cancellation during phase creation, pre-cancellation, matching reconciliation and partial-file conflict tests pass. The crash is an injected exception followed by controller/database reopen in the same test process, not a killed process or Windows reboot. Approved documents recover; live provider outage/quota and external sends remain inherited boundaries, not new demonstrated recovery. |
+| AC-P15-08 | PASS (targeted negative fixtures); broader live security UNVERIFIED | Outside-root, mixed-case Git metadata, hardlink, standalone secret-like strings and malicious policy text refused; pending checkpoint invalidated by changed saved scope; voice cannot approve. Existing browser/supervisor/security suites cover their own denial cases. No raw text-to-shell path added. |
+| AC-P15-09 | PARTIAL | Owner/project isolation, artifact conflict preservation and explicit draft forget tested. Existing project-memory tests exercise fact correction/deletion/export/TTL. Operator draft export/revision acceptance is not implemented. Opt-in memory remains separate from authorized task drafts. |
+| AC-P15-10 | PARTIAL / live NOT RUN | Canonical job/controller outcomes drive existing UI interfaces. New cancellation tests pass; existing voice, stop, cinematic/offscreen suites are regression evidence only. Real wake/mic/TTS/barge-in, fullscreen visual review, live state screenshots and rendering/AI contention measurements NOT RUN in P15. No UI restyle or speaker authentication added. |
+
+## Verification record
+
+- Focused: `.\.venv\Scripts\python.exe -B -m unittest -v tests.test_personal_operator` — **exit 0, 19 tests in 6.860 s, OK**.
+- Full Windows runner outside sandbox: **exit 0, 756 tests in 245.556 s, OK**, syntax/import and offline voice smoke passed. Two earlier sandboxed runs exited abruptly during pre-existing Qt/WebEngine tests and are not counted as passes. Final stderr still reports WebEngine profile/alpha warnings and native `0x80010012` teardown diagnostics after OK; clean process lifecycle is **UNVERIFIED**, despite runner exit 0. Details are in [P15 handoff](../roadmap/handoffs/P15.md).
+- Logs: `logs/p15/focused-final.stderr.txt`, `logs/p15/full*.stdout.txt`, `logs/p15/full*.stderr.txt`, `logs/p15/full*.exit.txt` (local, ignored). Timing is test-suite elapsed time, not assistant latency.
+
+Close remaining gates only with new evidence. A green fixture or historical phase report does not establish native authentication, live agent support or the owner's physical voice experience.

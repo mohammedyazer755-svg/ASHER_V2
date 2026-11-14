@@ -30,7 +30,8 @@ from asher.security.strong_auth import StrongAuthenticator, WindowsHelloAuthenti
 from asher.security.users import UserStore, guest_actor
 from asher.storage import Database
 from asher.tools.catalog import build_registry
-from asher.types import ActionOutcome, Actor, AuthMethod, Role, SessionContext, ToolCall, PlanStep, ExecutionPlan
+from asher.types import ActionOutcome, Actor, AuthMethod, Role, SessionContext, ToolCall, PlanStep, ExecutionPlan, GoalIntent
+from asher.brain.goals import GoalDialogue
 
 
 @dataclass(frozen=True)
@@ -43,6 +44,7 @@ class CompanionReply:
     request_id: str = ""
     memory_refs: tuple[dict[str, Any], ...] = ()
     route: ReasoningRoute | None = None
+    intent: GoalIntent | None = None
 
     @property
     def outcome(self) -> ActionOutcome | None:
@@ -89,6 +91,7 @@ class CompanionController:
         self.resolver = contact_resolver or _load_contact_resolver()
         self.registry = build_registry(self.config, self.database, contact_resolver=self.resolver,
                                        project_profiles=project_profiles, coding_adapters=coding_adapters)
+        self.goal_dialogue = GoalDialogue(self.registry.operator_tools.store, self.config.runtime.root / 'projects')
         self.registry.policy.session_validator = self._active_session
         self._emergency_stop = EmergencyStop()
         # A caller can inject Windows Hello (or another OS-bound verifier),
@@ -548,9 +551,11 @@ class CompanionController:
             )
         lowered = text.casefold().rstrip(".,!?;:")
         if lowered in {"emergency stop", "stop everything", "asher emergency stop"}:
+            self.goal_dialogue.pause(session.session_id)
             updates = tuple(self.loop.trigger_emergency_stop())
             return CompanionReply("Emergency stop activated. Any active plan was cancelled.", updates)
         if lowered in {"cancel", "stop", "never mind", "nevermind"}:
+            self.goal_dialogue.pause(session.session_id)
             updates = tuple(self.loop.cancel())
             return CompanionReply("Cancelled.", updates)
         active_session = self._resolve_session(session)
@@ -574,7 +579,24 @@ class CompanionController:
         preference_control = self._handle_preference_control(text, session)
         if preference_control is not None:
             return preference_control
+        try:
+            goal_turn = self.goal_dialogue.route(text, session, scope)
+        except ValueError as error:
+            return CompanionReply(str(error), provider='local-safety')
+        if goal_turn is not None and goal_turn.control:
+            if self.loop.active is None:
+                return CompanionReply('No running tool task. Approved document drafts remain available for review or reconciliation.',
+                                      provider='personal-operator', intent=goal_turn.intent)
+            updates = tuple(self.pause_job(session) if goal_turn.control == 'pause' else self.loop.resume_paused(session))
+            return CompanionReply(next((u.message for u in reversed(updates) if u.message), 'Task state updated.'),
+                                  updates, provider='personal-operator', intent=goal_turn.intent)
+        if goal_turn is not None and goal_turn.response:
+            self.working_memory.append(session.session_id, 'user', text, project_id=scope)
+            self.working_memory.append(session.session_id, 'assistant', goal_turn.response, project_id=scope)
+            return CompanionReply(goal_turn.response, provider='personal-operator', intent=goal_turn.intent)
         context: dict[str, Any] = {"session": session, "request_id": current_request_id()}
+        if goal_turn is not None and goal_turn.conversation_only:
+            context['conversation_only'] = True
         source = source if source in {"speech", "explicit text", "inferred"} else "explicit text"
         source_confidence = max(0.0, min(1.0, float(source_confidence)))
         with self._context_lock:
@@ -626,8 +648,14 @@ class CompanionController:
             "Understanding and planning the request",
             actor_id=session.actor.user_id,
         )
-        plan = cancellable_call(lambda: self.planner.plan(text, context=context, on_token=on_token) if on_token is not None else self.planner.plan(text, context=context))
+        plan = goal_turn.plan if goal_turn is not None and goal_turn.plan is not None else cancellable_call(
+            lambda: self.planner.plan(text, context=context, on_token=on_token) if on_token is not None else self.planner.plan(text, context=context))
         check_request()
+        if goal_turn is not None:
+            if goal_turn.conversation_only and plan.steps:
+                return CompanionReply('We are discussing the idea. Execution needs an explicit instruction and approved scope.',
+                                      provider='personal-operator', intent=goal_turn.intent)
+            plan = replace(plan, intent=goal_turn.intent)
         bound_steps = []
         for step in plan.steps:
             if step.call.tool_name.startswith('memory.'):
@@ -685,6 +713,7 @@ class CompanionController:
             return CompanionReply(response, offline=plan.offline, provider=plan.provider, route=plan.route)
         if not plan.steps:
             response = plan.response or "I’m not sure how to help with that yet."
+            self.goal_dialogue.reply_options(session.session_id, scope, response)
             check_request()
             with self._requests.guard():
                 self.working_memory.append(session.session_id, "assistant", redact_text(response), project_id=scope)
@@ -701,11 +730,12 @@ class CompanionController:
                 provider=plan.provider,
                 offline=plan.offline,
             )
-            return CompanionReply(response, offline=plan.offline, provider=plan.provider, route=plan.route)
+            return CompanionReply(response, offline=plan.offline, provider=plan.provider, route=plan.route, intent=plan.intent)
         updates = tuple(self.loop.start(as_execution_plan(plan, source=source, source_confidence=source_confidence), session, dry_run=self.config.dry_run))
         self._update_context(updates, session)
         confirmation_id = next((item.confirmation_id for item in updates if item.confirmation_id), None)
         text_reply = next((item.message for item in reversed(updates) if item.message), plan.response or "Working on it.")
+        text_reply = self._operator_message(updates, text_reply)
         # Speak observed read results instead of replacing them with a generic
         # dispatch summary. Canonical verification outcomes remain unchanged.
         clock_result = next((item.result for item in updates if item.result is not None
@@ -751,7 +781,15 @@ class CompanionController:
         )
         unique_refs = {item["memory_id"]: item for item in referenced_memories}
         return CompanionReply(text_reply, updates, offline=plan.offline, provider=plan.provider,
-                              confirmation_id=confirmation_id, memory_refs=tuple(unique_refs.values()), route=plan.route)
+                              confirmation_id=confirmation_id, memory_refs=tuple(unique_refs.values()), route=plan.route, intent=plan.intent)
+
+    @staticmethod
+    def _operator_message(updates, default):
+        results = [item.result for item in updates if item.result is not None]
+        if results and all(result.tool_name.startswith('operator.') for result in results):
+            if not any(result.outcome is ActionOutcome.WAITING_OWNER for result in results):
+                return '\n'.join(dict.fromkeys(result.message for result in results))
+        return default
 
     @staticmethod
     def _memory_reference(record):
@@ -834,7 +872,8 @@ class CompanionController:
             return CompanionReply('Session changed during device authentication; approval denied.',
                                   (ExecutionUpdate('denied', 'Fresh authorization required'),))
         updates = tuple(self.loop.approve_and_resume(confirmation_id, session, method))
-        return CompanionReply(next((item.message for item in reversed(updates) if item.message), "Approval processed."), updates, offline=self.planner.offline, provider=self.planner.last_provider)
+        message = next((item.message for item in reversed(updates) if item.message), 'Approval processed.')
+        return CompanionReply(self._operator_message(updates, message), updates, offline=self.planner.offline, provider=self.planner.last_provider)
 
     @traced_continuation
     def resume_paused(self, session: SessionContext) -> CompanionReply:

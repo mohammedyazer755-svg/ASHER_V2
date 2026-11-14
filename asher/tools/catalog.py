@@ -17,6 +17,7 @@ from asher.storage import Database
 from asher.tools.browser import BrowserTools
 from asher.tools.computer import ComputerTools
 from asher.tools.files import FileTools
+from asher.tools.operator import OperatorTools
 from asher.tools.memory import MemoryTools
 from asher.tools.playwright_browser import PlaywrightConfig, PlaywrightTools
 from asher.tools.registry import ToolRegistry
@@ -78,7 +79,8 @@ def build_registry(config: AsherConfig, database: Database | None = None, *, con
         protected_runtime.append(resolved_profile)
     for definition in UIATools(uia_profiles, configuration_error=configuration_error).definitions():
         registry.register(definition)
-    for definition in FileTools(roots, protected_paths=protected_runtime).definitions():
+    files = FileTools(roots, protected_paths=protected_runtime)
+    for definition in files.definitions():
         registry.register(definition)
     for definition in ComputerTools(roots).definitions():
         registry.register(definition)
@@ -103,5 +105,10 @@ def build_registry(config: AsherConfig, database: Database | None = None, *, con
     for definition in MemoryTools(memory_store, MemoryRetriever(memory_store)).definitions():
         registry.register(definition)
     for definition in WhatsAppTools(contact_resolver=contact_resolver).definitions():
+        registry.register(definition)
+    # Keep existing provider schema ordering stable; explicit P15 requests are
+    # routed to these typed tools by GoalDialogue before model planning.
+    registry.operator_tools = OperatorTools(database, files, registry)
+    for definition in registry.operator_tools.definitions():
         registry.register(definition)
     return registry

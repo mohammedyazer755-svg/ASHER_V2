@@ -9,7 +9,7 @@ from typing import Any
 
 from asher.tools.registry import SchemaValidationError, ToolRegistry, validate_arguments
 from asher.core.redaction import redact_text
-from asher.types import ExecutionPlan, PlanStep, ToolCall
+from asher.types import ExecutionPlan, PlanStep, ToolCall, GoalIntent
 
 
 @dataclass(frozen=True)
@@ -20,6 +20,7 @@ class ProposedPlan:
     provider: str = "deterministic"
     offline: bool = True
     route: Any = None
+    intent: GoalIntent = GoalIntent.EXECUTE
 
 
 class PlanValidationError(ValueError):
@@ -88,7 +89,7 @@ def validate_plan_payload(payload: dict[str, Any], registry: ToolRegistry, *, pr
 
 
 def as_execution_plan(plan: ProposedPlan, *, source: str = "explicit text", source_confidence: float = 1.0) -> ExecutionPlan:
-    return ExecutionPlan(goal=plan.goal, steps=plan.steps, source=source, source_confidence=source_confidence)
+    return ExecutionPlan(goal=plan.goal, steps=plan.steps, source=source, source_confidence=source_confidence, intent=plan.intent)
 
 
 PLAN_JSON_SCHEMA = {

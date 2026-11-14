@@ -157,6 +157,22 @@ class ToolRegistry:
                 schemas.append(definition.function_schema())
         return schemas
 
+    def capabilities_for(self, session: SessionContext) -> list[dict[str, Any]]:
+        contracts = []
+        for definition in self._tools.values():
+            decision = self.policy.evaluate(definition.policy, session)
+            if decision.kind is DecisionKind.DENY:
+                continue
+            contracts.append({
+                'name':definition.name, 'capability':definition.policy.capability,
+                'risk':definition.policy.risk.name, 'approval':decision.kind.value,
+                'idempotent':definition.idempotent, 'input_schema':definition.input_schema,
+                'postcondition':definition.expected_postcondition,
+                'verifier':definition.verification_method,
+                'availability':'registered; runtime readiness requires observation',
+            })
+        return contracts
+
     @traced_result
     def execute(self, call: ToolCall, context: ToolContext) -> ToolResult:
         result = self._execute(call, context)
