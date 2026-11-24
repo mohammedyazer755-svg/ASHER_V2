@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import hashlib
 import stat
+from itertools import islice
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -12,6 +13,7 @@ from typing import Any
 from asher.security.policy import ToolPolicy
 from asher.tools.registry import ToolContext, ToolDefinition, successful_result
 from asher.types import Evidence, EvidenceGrade, RiskLevel, ToolResult, VerificationResult
+from asher.core.redaction import contains_prohibited_secret
 
 
 class FileTools:
@@ -27,6 +29,16 @@ class FileTools:
     def definitions(self) -> tuple[ToolDefinition, ...]:
         path_schema = {"type": "string", "minLength": 1, "maxLength": 4096}
         return (
+            ToolDefinition(
+                name='files.inspect_project', description='Read a bounded project folder inventory and README excerpt locally.',
+                input_schema={'type':'object','properties':{'path':path_schema},'required':['path'],'additionalProperties':False},
+                policy=ToolPolicy('private_files', RiskLevel.SENSITIVE), timeout_seconds=10,
+                handler=self.inspect_project,
+                preview=lambda args:(args['path'], 'Read this project folder and its README locally', dict(args)),
+                verifier=self.verify_project_inspection, idempotent=True,
+                expected_postcondition='The allowed project inventory and README snapshot match an independent read-back.',
+                verification_method='filesystem.project_snapshot',
+            ),
             ToolDefinition(
                 name="files.list", description="List files and folders under an allow-listed root.",
                 input_schema={"type": "object", "properties":{"path": path_schema}, "required":["path"], "additionalProperties":False},
@@ -121,6 +133,53 @@ class FileTools:
             return successful_result(context.metadata["call_id"], context.metadata["tool_name"], f"Found {len(entries)} entries.", (Evidence("directory_listing", "Allow-listed directory was inspected", {"path": str(path), "entries": data}),), dry_run=context.dry_run)
         except (OSError, PermissionError) as error:
             return _failure(context, "path_denied", str(error))
+
+    def _project_snapshot(self, raw, context):
+        context.cancellation.raise_if_cancelled()
+        path = self._resolve(raw)
+        if not path.is_dir():
+            raise ValueError('The requested project folder does not exist')
+        entries = list(islice(path.iterdir(), 501))
+        names = sorted(item.name for item in entries[:500]
+                       if not item.name.startswith('.') and item.name not in {'logs','data','artifacts','node_modules','__pycache__'})
+        snapshot = {'path':str(path), 'entries':names, 'truncated':len(entries)>500, 'readme_sha256':''}
+        excerpt = ''
+        if not context.dry_run:
+            readme = path / 'README.md'
+            if readme.exists() or readme.is_symlink():
+                readme = self._resolve(str(readme))
+                if self._is_protected(readme) or not readme.is_file():
+                    raise PermissionError('The project documentation is protected or unsupported')
+                with readme.open('rb') as source:
+                    content = source.read(16000)
+                snapshot['readme_sha256'] = hashlib.sha256(content).hexdigest()
+                text = content.decode('utf-8', errors='replace')
+                if not contains_prohibited_secret(text):
+                    excerpt = ' '.join(text.split())[:800]
+        context.cancellation.raise_if_cancelled()
+        return snapshot, excerpt
+
+    def inspect_project(self, arguments, context):
+        try:
+            snapshot, excerpt = self._project_snapshot(arguments['path'], context)
+        except (OSError, ValueError) as error:
+            return _failure(context, 'project_inspection_denied', str(error))
+        if context.dry_run:
+            message = f'Dry run would inspect {snapshot["path"]}. Documentation contents were not read.'
+        else:
+            message = f'Inspected project folder {snapshot["path"]}. Items: ' + ', '.join(snapshot['entries'][:15]) + '.'
+            message += (' README excerpt: ' + excerpt) if excerpt else ' No readable non-sensitive README excerpt was available.'
+        return successful_result(context.metadata['call_id'], context.metadata['tool_name'], message,
+            (Evidence('project_snapshot', 'Bounded local project source snapshot', snapshot),), dry_run=context.dry_run)
+
+    def verify_project_inspection(self, arguments, context, result):
+        snapshot, _excerpt = self._project_snapshot(arguments['path'], context)
+        matches = snapshot == result.evidence[0].data
+        return VerificationResult(EvidenceGrade.CONFIRMED if matches else EvidenceGrade.PARTIAL,
+            'The allowed project inventory and README snapshot match an independent read-back.',
+            'filesystem.project_snapshot',
+            (Evidence('project_reobserved', 'Project source snapshot independently read again', {'matches':matches},
+                      source='filesystem.project_snapshot'),))
 
     def read_text(self, arguments: dict[str, Any], context: ToolContext) -> ToolResult:
         try:

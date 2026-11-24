@@ -1,8 +1,12 @@
 # ASHER
 
-**Working Windows checkout:** `D:\VOICE AI` on `main`. Double-click **`START_ASHER.cmd`** for the live cinematic assistant with automatic microphone listening. See [START_HERE.md](START_HERE.md) for controls and [ONLINE_SETUP.md](ONLINE_SETUP.md) for Gemini or Groq key setup. Archived phase worktrees are private recovery copies under `.git/asher-recovery/`.
+**Working Windows checkout:** `D:\VOICE AI`. Double-click **`START_ASHER.cmd`** for the live cinematic assistant with automatic microphone listening. See [START_HERE.md](START_HERE.md) for controls and [ONLINE_SETUP.md](ONLINE_SETUP.md) for Gemini or Groq key setup. Archived phase worktrees are private recovery copies under `.git/asher-recovery/`.
 
 ASHER is a private, local-first Windows 11 voice assistant for conversation, desktop actions, and user-controlled memory.
+
+The source checkout also includes a [personal companion guide](docs/PERSONAL_COMPANION.md): editable profiles, opt-in local experience review, semantic recall, approved routines/reminders, optional local female neural speech and selected-window assistance. Model training remains disabled; future dataset/evaluation tooling does not activate or train a model.
+
+Current English/Tamil voice work and its failed microphone acceptance are recorded in the [voice-first results](docs/qa/VOICE_FIRST_ACCEPTANCE.md). Automated contract passes do not establish reliable physical speech recognition.
 
 Speech recognition uses Faster-Whisper, reasoning uses Ollama, and the desktop uses PySide6 with a local web chat surface. The companion follows assistant state and pauses when hidden or minimized. **Settings → Appearance → Low-Resource / Minimal Mode** selects a lightweight 2D Qt orb.
 

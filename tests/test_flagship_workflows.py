@@ -103,7 +103,7 @@ class FlagshipWorkflowTests(unittest.TestCase):
             for command, name, expected in (
                 ('Hey Asher, volume up', 'system.volume_up', 'Volume adjusted: 35% → 45%'),
                 ('Hey Asher, volume down', 'system.volume_down', 'Volume adjusted: 45% → 35%'),
-                ('Hey Asher, mute', 'system.toggle_mute', 'System audio muted'),
+                ('Hey Asher, mute', 'system.set_mute', 'System audio muted'),
             ):
                 reply = self.submit(command)
                 result = self.outcome(name)

@@ -49,6 +49,7 @@ class VoiceAccuracyPipeline:
         no_speech_threshold: float = 0.85,
         fallback_transcriber: Transcriber | None = None,
         remote_vocabulary: Sequence[str] = (),
+        supported_languages: Sequence[str] = (),
     ) -> None:
         if not 0.0 <= confidence_threshold <= 1.0:
             raise ValueError("confidence_threshold must be between 0 and 1")
@@ -59,6 +60,7 @@ class VoiceAccuracyPipeline:
         self.confidence_threshold = float(confidence_threshold)
         self.no_speech_threshold = float(no_speech_threshold)
         self.fallback_transcriber = fallback_transcriber
+        self.supported_languages=tuple(supported_languages)
         self.remote_vocabulary = tuple(
             dict.fromkeys(str(item).strip() for item in remote_vocabulary if str(item).strip())
         )
@@ -133,12 +135,18 @@ class VoiceAccuracyPipeline:
                 used_fallback=used_fallback,
             )
         if transcript.acoustic_confidence < self.confidence_threshold:
+            from asher.voice.review import app_command_for_review
+            review=app_command_for_review(transcript)
             return VoicePipelineResult(
                 status=PipelineStatus.LOW_CONFIDENCE,
                 transcript=transcript,
-                clarification="I am not confident I heard that correctly. Please repeat it.",
+                clarification=(f"I heard '{review}', but not confidently. Review the heard command in the desktop confirmation panel, or edit the spoken text."
+                    if review else "I am not confident I heard that correctly. Please repeat it."),
                 used_fallback=used_fallback,
             )
+        if self.supported_languages and transcript.language and transcript.language not in self.supported_languages:
+            return VoicePipelineResult(PipelineStatus.CLARIFICATION_REQUIRED,transcript,
+                clarification="I couldn't reliably identify the speech language. English and Tamil are enabled. Please review Edit Spoken Text or use text input.")
         explicit_contact_context = contact_expected is not None
         resolution = self.vocabulary.repair_contact_command(
             transcript.normalized_text,

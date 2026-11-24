@@ -98,6 +98,17 @@ class ControllerTests(unittest.TestCase):
 
 @unittest.skipUnless(is_available(), "PySide6 is optional; install it for the offscreen smoke test")
 class QtSmokeTests(unittest.TestCase):
+    def setUp(self) -> None:
+        launch = patch.dict(os.environ, {
+            'ASHER_START_IN_COMMAND_CENTER': '0', 'ASHER_START_LISTENING': '0',
+        })
+        launch.start()
+        self.addCleanup(launch.stop)
+
+    def tearDown(self) -> None:
+        self.app.closeAllWindows()
+        self.app.processEvents()
+
     @classmethod
     def setUpClass(cls) -> None:
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -228,6 +239,11 @@ class QtSmokeTests(unittest.TestCase):
         window = AsherMainWindow(controller)
         window.show()
         self.app.processEvents()
+        window._set_companion_mode(False)
+        # Hold this explicit expired-status snapshot; an unrelated 500 ms
+        # refresh of the active fixture session must not replace it mid-check.
+        window._timer.stop()
+        self.assertIs(window.mode_stack.currentWidget(), window.workspace)
 
         expired = replace(controller.status(), owner_session_active=False)
         with patch.object(controller, "status", return_value=expired):

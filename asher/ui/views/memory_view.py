@@ -72,7 +72,13 @@ class MemoryPage(_Page):
         row.addStretch()
         layout.addLayout(row)
 
+        from .personal_panel import PersonalLearningPanel
+        _,personal_layout=self.add_card('Personal profile and learning')
+        self.personal_panel=PersonalLearningPanel(window,self)
+        personal_layout.addWidget(self.personal_panel)
+
     def refresh(self, records: tuple[MemoryRecord, ...]) -> None:
+        self.personal_panel.refresh()
         self._records = tuple(records)
         blocker = QSignalBlocker(self.table)
         selected = self.selected_id()

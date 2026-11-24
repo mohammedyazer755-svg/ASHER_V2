@@ -68,7 +68,7 @@ def safe_context(context: dict[str, Any], *, local: bool, limit=12000):
     """
     keys = ['last_app', 'last_contact', 'last_search_query', 'emotional_guidance', 'style_guidance']
     if local:
-        keys += ['local_conversation', 'local_memory']
+        keys += ['local_goal','local_summary','local_corrections','local_memory','local_profile','local_conversation']
     result: dict[str, Any] = {}
     clean: Any
     remaining = limit - 2
@@ -81,7 +81,8 @@ def safe_context(context: dict[str, Any], *, local: bool, limit=12000):
             clean = clean[:min(1600, max(0, remaining - len(key) - 8))]
         elif local and isinstance(value, list):
             clean = []
-            for item in value[-8:]:
+            items = list(reversed(value[-8:])) if key == 'local_conversation' else value[:8]
+            for item in items:
                 if not isinstance(item, dict):
                     continue
                 entry = {k: redact_text(v)[:1600] for k, v in item.items()
@@ -91,6 +92,8 @@ def safe_context(context: dict[str, Any], *, local: bool, limit=12000):
                 candidate = {**result, key: clean + [entry]}
                 if len(json.dumps(candidate, ensure_ascii=True)) <= limit:
                     clean.append(entry)
+            if key == 'local_conversation':
+                clean.reverse()
         else:
             continue
         candidate = {**result, key: clean}

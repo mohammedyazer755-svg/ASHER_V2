@@ -219,7 +219,7 @@ if QT_AVAILABLE:
             is_processing = self._state in {AssistantState.TRANSCRIBING, AssistantState.THINKING, AssistantState.EXECUTING}
 
             if is_error:
-                primary = QColor("#FF3D00")
+                primary = QColor("#FF3344")
                 glow = QColor("#FF5722")
                 accent = QColor("#FF9100")
                 rim = QColor("#FF1744")
@@ -227,20 +227,20 @@ if QT_AVAILABLE:
             elif is_active:
                 primary = QColor("#00E5FF")
                 glow = QColor("#00B0FF")
-                accent = QColor("#D946EF")
-                rim = QColor("#7852FF")
+                accent = QColor("#FF9500")
+                rim = QColor("#00E5FF")
                 core = QColor("#E0F7FF")
             elif is_processing:
                 primary = QColor("#00E5FF")
-                glow = QColor("#7852FF")
-                accent = QColor("#E040FB")
+                glow = QColor("#00B0FF")
+                accent = QColor("#FFB800")
                 rim = QColor("#0077FE")
-                core = QColor("#C3B5FF")
+                core = QColor("#E0F7FF")
             else:
-                primary = QColor("#00D4FF")
-                glow = QColor("#0066FE")
-                accent = QColor("#9C27B0")
-                rim = QColor("#7852FF")
+                primary = QColor("#00E5FF")
+                glow = QColor("#0088FE")
+                accent = QColor("#FF9500")
+                rim = QColor("#00E5FF")
                 core = QColor("#B3E5FC")
 
             return {

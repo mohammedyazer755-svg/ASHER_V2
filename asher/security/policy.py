@@ -73,7 +73,7 @@ class PolicyEngine:
         shared = session.auth_method is AuthMethod.SHARED_LOCAL
         if shared:
             # Shared mode grants explicit computer capabilities, not owner identity.
-            shared_capabilities = {"open_app", "close_app", "media", "public_web", "screenshot", "computer_control", "security"}
+            shared_capabilities = {"open_app", "close_app", "media", "public_web", "public_system", "screenshot", "computer_control", "security"}
             if policy.capability not in shared_capabilities or policy.risk >= RiskLevel.FINANCIAL_OR_SECURITY:
                 return PolicyDecision(DecisionKind.DENY, "This capability is unavailable in shared microphone mode")
 

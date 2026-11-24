@@ -13,6 +13,15 @@ from asher.types import ExecutionPlan, PlanStep, ToolCall, GoalIntent
 
 
 @dataclass(frozen=True)
+class ContactClarification:
+    goal: str
+    candidates: tuple[str, ...]
+    tool: str
+    message: str = ''
+    recipient: str = ''
+
+
+@dataclass(frozen=True)
 class ProposedPlan:
     goal: str
     steps: tuple[PlanStep, ...] = ()
@@ -21,6 +30,7 @@ class ProposedPlan:
     offline: bool = True
     route: Any = None
     intent: GoalIntent = GoalIntent.EXECUTE
+    clarification: ContactClarification | None = None
 
 
 class PlanValidationError(ValueError):

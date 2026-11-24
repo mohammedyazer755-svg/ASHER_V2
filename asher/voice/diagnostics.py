@@ -10,7 +10,8 @@ from asher.config import AsherConfig
 
 def voice_readiness(config: AsherConfig, *, audio=None) -> dict:
     report = {
-        "language": "en",
+        "language": ','.join(getattr(config,'speech_languages',('en',))),
+        "active_idle_seconds":getattr(config,'voice_idle_seconds',30),
         "wake_phrase": "Hey Asher",
         "sample_rate_hz": 16000,
         "microphone": {"status": "not_checked"},

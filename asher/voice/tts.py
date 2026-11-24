@@ -34,6 +34,10 @@ class TTSUnavailableError(TTSError):
     """The selected provider cannot run in the current environment."""
 
 
+class TTSLanguageUnavailable(TTSUnavailableError):
+    """A fallback must not mispronounce an unsupported language as English."""
+
+
 class UnknownVoiceProfile(KeyError):
     """A requested voice profile is not registered."""
 
@@ -116,6 +120,10 @@ class VoiceProfileRegistry:
 
 
 DEFAULT_VOICE_PROFILES = (
+    VoiceProfile(name='asher_female_bilingual',label='Female — English neural / Tamil local (basic fallback)',
+                 provider='bilingual_local',gender_hint='female'),
+    VoiceProfile(name='asher_female_neural',label='Female — Kokoro local neural (optional models)',
+                 provider='kokoro',voice_id='af_heart',gender_hint='female'),
     # ``asher_*`` names are the persisted configuration names.  The
     # ``offline_*``/``online_*`` aliases keep older settings files readable.
     VoiceProfile(
@@ -444,9 +452,12 @@ class TTSManager:
                     provider.set_playback_meter(self.playback)
                 provider.speak(text, profile, handle.stop_event)
             except Exception as caught:
+                from asher.voice.languages import has_tamil
                 fallback_name = self._fallback_profile
                 if (
                     handle.stop_event.is_set()
+                    or isinstance(caught,TTSLanguageUnavailable)
+                    or (profile.provider == 'bilingual_local' and has_tamil(text))
                     or fallback_name is None
                     or fallback_name == profile.name
                 ):
@@ -720,6 +731,7 @@ def build_default_tts(
     *,
     selected_profile: str = "asher_male",
     openai_client: Any | None = None,
+    neural_model_root: str | Path | None = None,
 ) -> TTSManager:
     """Build the standard Windows/offline + optional online provider set."""
     from asher.security.secrets import openai_key
@@ -737,8 +749,14 @@ def build_default_tts(
             and not openai_key()
         ):
             selected_profile = configured_profile
-    manager = TTSManager(selected_profile=selected_profile, fallback_profile="asher_male")
+    selected = VoiceProfileRegistry(DEFAULT_VOICE_PROFILES).get(selected_profile)
+    fallback = 'asher_female' if selected.gender_hint == 'female' else 'asher_male'
+    manager = TTSManager(selected_profile=selected_profile, fallback_profile=fallback)
     manager.register_provider("sapi", SapiSpeechProvider())
+    from asher.voice.neural_tts import KokoroSpeechProvider
+    manager.register_provider('kokoro',KokoroSpeechProvider(neural_model_root))
+    from asher.voice.bilingual_tts import BilingualSpeechProvider
+    manager.register_provider('bilingual_local',BilingualSpeechProvider(neural_model_root))
     manager.register_provider(
         "openai",
         OpenAISpeechProvider(

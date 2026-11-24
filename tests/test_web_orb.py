@@ -550,6 +550,25 @@ class CompanionOrbHostContractTests(unittest.TestCase):
             host._view = None
             host.close()
 
+    def test_native_viewport_sync_keeps_real_size_without_shrink_restore(self) -> None:
+        from PySide6.QtWidgets import QWidget
+        from unittest.mock import Mock
+        with patch.object(web_orb_module,'web_orb_available',return_value=True):
+            host=CompanionOrbHost()
+        try:
+            host.resize(800,600)
+            host._view=QWidget(host);host._layout.addWidget(host._view)
+            host._layout.setCurrentWidget(host._view)
+            host._web_ready=True;host._page=Mock()
+            with patch.object(host._view,'resize',wraps=host._view.resize) as resize:
+                host._sync_web_viewport()
+                self.app.processEvents()
+                self.assertEqual((host._view.width(),host._view.height()),(800,600))
+                self.assertTrue(all(call.args==(800,600) for call in resize.call_args_list))
+            host._page.runJavaScript.assert_called_with("window.dispatchEvent(new Event('resize'));")
+        finally:
+            host._view=None;host._page=None;host.close()
+
     def test_host_preserves_the_companion_orb_api_and_bounds(self) -> None:
         expected_surface = {
             "set_state",
@@ -609,12 +628,13 @@ class WebOrbRendererSourceContractTests(unittest.TestCase):
         self.assertRegex(renderer_source, r"textInner\s*=\s*scatterText\(\s*100")
         self.assertRegex(renderer_source, r"textAmbient\s*=\s*scatterText\(\s*400")
 
-        # Original rendering characteristics remain unchanged.
+        # Preserve geometry/exposure, but tone-map HDR bloom safely.
         self.assertIn("renderer.toneMappingExposure = 0.8;", renderer_source)
         self.assertRegex(
             renderer_source,
-            r"new UnrealBloomPass\(\s*new THREE\.Vector2\(width, height\),\s*1\.8,\s*(?://[^\n]*\n\s*)?0\.4,\s*(?://[^\n]*\n\s*)?0\.2",
+            r"new UnrealBloomPass\(\s*new THREE\.Vector2\(width, height\),\s*0\.55,\s*(?://[^\n]*\n\s*)?0\.4,\s*(?://[^\n]*\n\s*)?0\.2",
         )
+        self.assertIn('composer.addPass(new OutputPass());', renderer_source)
         self.assertIn("ShaderPass", renderer_source)
         self.assertIn("OrbitControls", renderer_source)
 
@@ -643,14 +663,11 @@ class WebOrbRendererSourceContractTests(unittest.TestCase):
         self.assertIn("scene.rotateBy", adapter_source)
         self.assertIn("scene.setExpansion", adapter_source)
 
-        # SPEAKING breath is state-driven, not fake microphone audio.
+        # Measured audio reaches the scene; one animation owner, stable camera.
         self.assertIn('state === "speaking"', adapter_source)
-        self.assertIn("speakingZoom", adapter_source)
-        self.assertIn(
-            "requestAnimationFrame(animateSpeakingBreath)",
-            adapter_source,
-        )
-        self.assertIn("scene.zoomBy(relativeFactor)", adapter_source)
+        self.assertIn('scene.setAudioLevel(audioLevel)', adapter_source)
+        self.assertNotIn('requestAnimationFrame(', adapter_source)
+        self.assertNotIn('speakingZoom', adapter_source)
 
         # No CSS-scale shortcut.
         css_and_dom = (
@@ -850,8 +867,10 @@ class WebOrbRendererSourceContractTests(unittest.TestCase):
         bridge = _text(WEB_ORB_ROOT / "bridge.js")
         tracker = _text(WEB_ORB_ROOT / "hand_tracker.js")
 
-        self.assertIn("requestAnimationFrame", orb)
-        self.assertIn("cancelAnimationFrame", orb)
+        scene = _text(WEB_ORB_ROOT / "ultron_exact" / "orbScene.js")
+        self.assertNotIn("requestAnimationFrame", orb)
+        self.assertIn("requestAnimationFrame", scene)
+        self.assertIn("cancelAnimationFrame", scene)
         self.assertRegex(orb, r"\bdispose\s*\(")
         self.assertIn("setDocumentVisible", orb)
         self.assertIn('"visibilitychange"', bridge)

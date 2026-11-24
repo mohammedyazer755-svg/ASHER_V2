@@ -24,6 +24,9 @@ WEB_ORB_INDEX = WEB_ORB_ROOT / "index.html"
 WEB_ORB_REQUIRED_FILES = (
     WEB_ORB_INDEX,
     WEB_ORB_ROOT / "orb.js",
+    WEB_ORB_ROOT / "motion.js",
+    WEB_ORB_ROOT / "vendor" / "three" / "addons" / "postprocessing" / "OutputPass.js",
+    WEB_ORB_ROOT / "vendor" / "three" / "addons" / "shaders" / "OutputShader.js",
     WEB_ORB_ROOT / "ultron_exact" / "orbScene.js",
     WEB_ORB_ROOT / "bridge.js",
     WEB_ORB_ROOT / "hand_tracker.js",
@@ -530,11 +533,14 @@ else:
             w, h = max(1, self.width()), max(1, self.height())
             if w <= 100 and h <= 30:
                 return
-            self._view.resize(max(1, w - 4), max(1, h - 4))
-            QTimer.singleShot(
-                120,
-                lambda: self._view.resize(w, h) if self._view is not None else None,
-            )
+            # Do not shrink and restore a live WebEngine surface to provoke a
+            # resize: that reallocates the canvas twice and can expose black
+            # buffers during drag/restore. Notify the scene at the real size.
+            self._layout.activate()
+            if self._view.width()!=w or self._view.height()!=h:
+                self._view.resize(w,h)
+            if self._page is not None and self._web_ready:
+                self._page.runJavaScript("window.dispatchEvent(new Event('resize'));")
 
         def _activate_fallback(self, reason: str = "") -> None:
             self._web_ready = False

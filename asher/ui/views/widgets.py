@@ -172,26 +172,27 @@ class BrandMark(QWidget):
         center = QPointF(self.width() / 2.0, self.height() / 2.0)
 
         glow = QRadialGradient(center, 20.0)
-        glow.setColorAt(0.35, QColor(113, 103, 255, 54))
-        glow.setColorAt(0.70, QColor(200, 72, 241, 32))
-        glow.setColorAt(1.0, QColor(200, 72, 241, 0))
+        glow.setColorAt(0.30, QColor(0, 229, 255, 75))
+        glow.setColorAt(0.70, QColor(255, 149, 0, 35))
+        glow.setColorAt(1.00, QColor(0, 229, 255, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(glow))
         painter.drawEllipse(center, 20.0, 20.0)
 
         inner = QRadialGradient(QPointF(17.0, 15.0), 16.0)
-        inner.setColorAt(0.0, QColor(48, 63, 104, 245))
-        inner.setColorAt(0.58, QColor(17, 20, 38, 250))
-        inner.setColorAt(1.0, QColor(8, 10, 21, 255))
+        inner.setColorAt(0.00, QColor(6, 26, 52, 250))
+        inner.setColorAt(0.60, QColor(3, 12, 26, 252))
+        inner.setColorAt(1.00, QColor(2, 5, 11, 255))
         painter.setBrush(QBrush(inner))
-        painter.setPen(QPen(QColor(239, 233, 255, 155), 1.0))
+        painter.setPen(QPen(QColor(0, 229, 255, 180), 1.0))
         painter.drawEllipse(center, 14.5, 14.5)
 
         ring = QConicalGradient(center, -35.0)
-        ring.setColorAt(0.00, QColor("#92bdb2"))
-        ring.setColorAt(0.34, QColor("#7C5CFF"))
-        ring.setColorAt(0.68, QColor("#D94AEF"))
-        ring.setColorAt(1.00, QColor("#92bdb2"))
+        ring.setColorAt(0.00, QColor("#00e5ff"))
+        ring.setColorAt(0.28, QColor("#0088cc"))
+        ring.setColorAt(0.55, QColor("#ff9500"))
+        ring.setColorAt(0.78, QColor("#ffb800"))
+        ring.setColorAt(1.00, QColor("#00e5ff"))
         ring_pen = QPen(QBrush(ring), 3.2)
         ring_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
         painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -199,8 +200,8 @@ class BrandMark(QWidget):
         painter.drawEllipse(center, 12.0, 12.0)
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(232, 249, 255, 225))
-        painter.drawEllipse(QPointF(17.4, 15.8), 1.7, 1.7)
+        painter.setBrush(QColor(240, 252, 255, 235))
+        painter.drawEllipse(QPointF(17.4, 15.8), 1.8, 1.8)
 
 
 class GradientTitle(QWidget):
@@ -485,20 +486,25 @@ class MicActionButton(QPushButton):
         glow = QRadialGradient(center, 29.0)
         glow.setColorAt(
             0.35,
-            QColor(167, 95, 255, 90 if self.underMouse() else 58),
+            QColor(0, 229, 255, 90 if self.underMouse() else 55),
         )
-        glow.setColorAt(0.72, QColor(97, 111, 255, 46))
-        glow.setColorAt(1.0, QColor(97, 111, 255, 0))
+        glow.setColorAt(0.72, QColor(255, 149, 0, 40))
+        glow.setColorAt(1.0, QColor(0, 229, 255, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(glow))
         painter.drawEllipse(center, 29.0, 29.0)
 
         face = QLinearGradient(9.0, 8.0, 51.0, 52.0)
-        face.setColorAt(0.0, QColor("#5AB7FF" if not active else "#F06C9B"))
-        face.setColorAt(0.50, QColor("#7B5BFF" if not active else "#BE4EAF"))
-        face.setColorAt(1.0, QColor("#D94AEF" if not active else "#8C3C99"))
+        if not active:
+            face.setColorAt(0.0, QColor("#00e5ff"))
+            face.setColorAt(0.50, QColor("#0088cc"))
+            face.setColorAt(1.0, QColor("#004488"))
+        else:
+            face.setColorAt(0.0, QColor("#ff9500"))
+            face.setColorAt(0.50, QColor("#ff6600"))
+            face.setColorAt(1.0, QColor("#cc3300"))
         painter.setBrush(QBrush(face))
-        painter.setPen(QPen(QColor(238, 228, 255, 175), 1.2))
+        painter.setPen(QPen(QColor(0, 229, 255 if not active else 255, 240, 255), 1.2))
         painter.drawEllipse(center, 22.5, 22.5)
         _draw_line_icon(
             painter,
@@ -518,8 +524,8 @@ class ComposerGlyph(QWidget):
     def paintEvent(self, _event: Any) -> None:  # noqa: N802
         painter = QPainter(self)
         glow = QRadialGradient(QPointF(15.0, 15.0), 15.0)
-        glow.setColorAt(0.0, QColor(133, 98, 255, 80))
-        glow.setColorAt(1.0, QColor(133, 98, 255, 0))
+        glow.setColorAt(0.0, QColor(0, 229, 255, 80))
+        glow.setColorAt(1.0, QColor(0, 229, 255, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(glow))
         painter.drawEllipse(QPointF(15.0, 15.0), 15.0, 15.0)
@@ -527,7 +533,7 @@ class ComposerGlyph(QWidget):
             painter,
             "spark",
             QRectF(8.0, 8.0, 14.0, 14.0),
-            QColor("#b5c5c9"),
+            QColor("#00e5ff"),
             1.3,
         )
 

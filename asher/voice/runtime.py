@@ -796,7 +796,7 @@ class VoiceRuntime:
         wake_word_binding: WakeWordModelBinding | None = None,
         voiceguard: VoiceGuardVerifier | None = None,
         tts: Any | None = None,
-        active_window_seconds: float = 30.0,
+        active_window_seconds: float | None = None,
         clock: Callable[[], float] = time.monotonic,
         on_event: Callable[[VoiceRuntimeEvent], None] | None = None,
     ) -> None:
@@ -808,31 +808,29 @@ class VoiceRuntime:
             applications_path=project_root / "data" / "apps.json",
         )
         self.backend = backend or SoundDeviceBackend(device=getattr(self.config, "microphone_index", None))
-        self.transcriber = transcriber or FasterWhisperTranscriber(
-            TranscriptionConfig(
-                model_size=self.config.whisper_model,
-                device=self.config.whisper_device,
-                cuda_compute_type=self.config.whisper_compute_type if self.config.whisper_compute_type != "auto" else "float16",
-            )
-        )
+        from asher.voice.languages import transcription_preferences
+        self.transcriber = transcriber or FasterWhisperTranscriber(transcription_preferences(self.config))
         self.cloud_transcriber = cloud_transcriber
         self.pipeline = VoiceAccuracyPipeline(
             self.transcriber,
             self.vocabulary,
             fallback_transcriber=cloud_transcriber,
+            supported_languages=getattr(self.config,'speech_languages',('en',)),
         )
         self.wake_detector = wake_detector or TextWakeDetector()
         self._wake_word_binding_override = wake_word_binding
         self.energy_gate = EnergyGate()
         self.voiceguard = voiceguard
-        if active_window_seconds <= 0:
+        if active_window_seconds is None:active_window_seconds=getattr(self.config,'voice_idle_seconds',30)
+        if not 0 < active_window_seconds <= 300:
             raise ValueError("active_window_seconds must be positive")
         self.active_window_seconds = float(active_window_seconds)
         self._clock = clock
         if tts is None:
             from asher.voice.tts import build_default_tts
 
-            tts = build_default_tts(selected_profile=self.config.voice_profile)
+            tts = build_default_tts(selected_profile=self.config.voice_profile,
+                                    neural_model_root=self.config.runtime.models/'kokoro')
         self.tts = tts
         self.on_event = on_event or (lambda event: None)
         loop = getattr(controller, "loop", None)
@@ -851,6 +849,8 @@ class VoiceRuntime:
         self._microphone_level_lock = threading.Lock()
         self._microphone_level = 0.0
         self._wake_fallback_announced = False
+        self._shared_conversation_session = None
+        self._conversation_session_lock = threading.RLock()
         self._wake_turn_vad = WAKE_TURN_VAD
         self._command_turn_vad = COMMAND_TURN_VAD
         from asher.voice.telemetry import LatencyTracker
@@ -889,11 +889,14 @@ class VoiceRuntime:
         with self._microphone_level_lock:
             self._microphone_level = 0.0
 
-    def cancel_current_turn(self):
+    def cancel_current_turn(self, *, preserve_waiting_task=False):
         self._speech_generation += 1
         self._ptt_requested.clear()
         self._capture_cancel.cancel("Cancelled by user")
-        if self._turn_request:
+        active=getattr(getattr(self.controller,'loop',None),'active',None)
+        protected=bool(preserve_waiting_task and active is not None and self._turn_request is not None
+            and active.plan.request_id==self._turn_request.request_id and (active.paused or active.waiting_confirmation_id))
+        if self._turn_request and not protected:
             self._turn_request.cancellation.cancel("Cancelled by user")
         self._ptt_held.clear()
         self._reset_microphone_level()
@@ -904,7 +907,7 @@ class VoiceRuntime:
             return
         speaking = self._tts_is_speaking()
         with self.latency.measure("interruption"):
-            self.cancel_current_turn()
+            self.cancel_current_turn(preserve_waiting_task=True)
         if speaking:
             self._last_tts_speak_time = self._clock()
             self.latency.count("ptt_interruptions")
@@ -928,6 +931,8 @@ class VoiceRuntime:
         try:
             for frame in frames:
                 self._stop.raise_if_cancelled()
+                if getattr(self.controller,'desktop_blocked',False):
+                    self.cancel_current_turn();break
                 self._capture_cancel.raise_if_cancelled()
                 if not self._ptt_held.is_set():
                     released = True
@@ -1001,7 +1006,10 @@ class VoiceRuntime:
             if result.may_execute:
                 self._dispatch_command(result.executable_command, session, result.transcript)
             else:
-                self._emit("clarification", result.clarification or "Please repeat that.", result.transcript)
+                if result.status is PipelineStatus.NO_SPEECH:
+                    self._emit('no_speech','No speech detected. Hold push-to-talk and speak after the ready indicator.')
+                else:
+                    self._emit("clarification", result.clarification or "Please repeat that.", result.transcript)
         except CancelledError:
             pass
 
@@ -1016,6 +1024,12 @@ class VoiceRuntime:
         self.cancel_current_turn()
         self._recovery_stop.set()
         self._stop.cancel("Voice runtime stopped")
+        with self._conversation_session_lock:
+            session = self._shared_conversation_session
+            self._shared_conversation_session = None
+        if session is not None:
+            self.controller.sessions.invalidate(session.session_id)
+            self.controller.working_memory.clear(session.session_id)
         self._reset_microphone_level()
         try:
             self.tts.stop()
@@ -1052,6 +1066,7 @@ class VoiceRuntime:
         frames = None
         try:
             self._stop.raise_if_cancelled()
+            if getattr(self.controller,'desktop_blocked',False):return
             if self._ptt_only and not self._ptt_requested.is_set():
                 # A release/cancel during model preparation must not turn a
                 # one-shot PTT request into unsolicited standby listening.
@@ -1066,6 +1081,11 @@ class VoiceRuntime:
                     if self._ptt_only:
                         return
                     continue
+                if getattr(self.controller,'desktop_blocked',False):
+                    active_session=None;active_until=0.0
+                    self._transition(AssistantState.LOCKED,'Windows is locked; voice conversation ended.')
+                    self._emit('standby','Windows is locked; start listening again after unlocking.')
+                    break
                 active = active_session is not None and self._clock() < active_until
                 if self._tts_is_speaking():
                     self._transition(AssistantState.SPEAKING, "Speaking")
@@ -1204,13 +1224,15 @@ class VoiceRuntime:
                 else:
                     result = self._transcribe_turn(turn)
                     if not result.may_execute:
+                        if result.status is PipelineStatus.NO_SPEECH:
+                            self._emit('no_speech','No speech detected.')
+                            continue
                         self._emit(
                             "clarification",
                             result.clarification or "Please repeat that.",
                             result.transcript,
                         )
                         self._speak(result.clarification or "Please repeat that.")
-                        active_until = self._clock() + self.active_window_seconds
                         continue
                     heard = result.executable_command or ""
                     wake = self.wake_detector.detect(heard)
@@ -1228,7 +1250,8 @@ class VoiceRuntime:
                 # candidates, rejected standby audio and low-confidence turns do
                 # not use this event kind.  The event message is the canonical
                 # command after wake-prefix removal/entity normalization.
-                if command.casefold().strip().rstrip(".,!?;:") in SLEEP_COMMANDS:
+                from asher.voice.languages import normalize_local_command
+                if normalize_local_command(command).casefold().strip().rstrip(".,!?;:") in SLEEP_COMMANDS:
                     active_session = None
                     active_until = 0.0
                     self._emit("standby", "Going back to standby.", result.transcript)
@@ -1286,6 +1309,10 @@ class VoiceRuntime:
         try:
             for frame in frames:
                 self._stop.raise_if_cancelled()
+                if getattr(self.controller, 'desktop_blocked', False):
+                    detector.reset()
+                    self._reset_microphone_level()
+                    return None
                 if self._ptt_requested.is_set() or self._capture_cancel.cancelled:
                     return None
                 if self._ingestion_suspended():
@@ -1410,7 +1437,12 @@ class VoiceRuntime:
         """Authenticate only after wake acceptance; wake is not authorization."""
 
         if os.getenv("ASHER_SHARED_VOICE", "0") == "1":
-            session = self.controller.create_shared_voice_session()
+            with self._conversation_session_lock:
+                self._stop.raise_if_cancelled()
+                session = self._shared_conversation_session
+                if session is None or not self.controller._active_session(session):
+                    session = self.controller.create_shared_voice_session()
+                    self._shared_conversation_session = session
             self._transition(AssistantState.LISTENING, "Shared microphone: ready for your command")
             self._emit("shared_voice", "Shared microphone enabled; speaker identity is not checked", transcript)
             return session
@@ -1496,6 +1528,8 @@ class VoiceRuntime:
 
         while not self._stop.cancelled:
             self._capture_cancel.raise_if_cancelled()
+            if getattr(self.controller,'desktop_blocked',False):
+                self.cancel_current_turn();return None
             if self._ptt_requested.is_set():
                 return None
             if deadline is not None and self._clock() >= deadline:
@@ -1564,7 +1598,7 @@ class VoiceRuntime:
                 yield from buffered
                 yield frame
                 for _ in range(capture.config.max_turn_frames - len(buffered) - 1):
-                    if self._stop.cancelled or self._capture_cancel.cancelled:
+                    if self._stop.cancelled or self._capture_cancel.cancelled or getattr(self.controller,'desktop_blocked',False):
                         interrupted = True
                         return
                     try:

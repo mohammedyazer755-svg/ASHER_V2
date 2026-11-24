@@ -58,3 +58,12 @@ class PlaybackMeter:
             if self._levels:
                 return self._levels[min(len(self._levels)-1, int(elapsed * 50))]
             return max(0.0, (0.25 + 0.65 * abs(math.sin(elapsed * 24))) * (1 - elapsed / self._duration))
+
+    def start_pcm(self,samples,rate):
+        stride=max(1,rate//50)
+        levels=[]
+        for offset in range(0,len(samples),stride):
+            chunk=samples[offset:offset+stride]
+            levels.append(min(1.,math.sqrt(sum(float(v)*float(v) for v in chunk)/max(1,len(chunk)))*7))
+        with self._lock:
+            self._levels=tuple(levels);self._start=self._clock();self._duration=len(samples)/rate

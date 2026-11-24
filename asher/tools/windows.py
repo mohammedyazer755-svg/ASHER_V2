@@ -367,7 +367,8 @@ class WindowsAppTools:
                 name='app.open_project', description='Open an allowed project folder in Antigravity or VS Code and observe its project-named editor window.',
                 input_schema={'type':'object','properties':{
                     'app_name':{'type':'string','enum':['Antigravity','Visual Studio Code']},
-                    'project':{'type':'string','minLength':1,'maxLength':1024}},
+                    'project':{'type':'string','minLength':1,'maxLength':1024},
+                    'verify_only':{'type':'boolean'}},
                     'required':['app_name','project'],'additionalProperties':False},
                 policy=ToolPolicy('open_app', RiskLevel.HARMLESS_LOCAL), timeout_seconds=15,
                 handler=self.open_project, verifier=self.verify_project,
@@ -430,15 +431,20 @@ class WindowsAppTools:
         if normalized in {'this', 'this project', 'current project', 'asher', 'asher project'} and self.project_roots:
             path = self.project_roots[0]
         else:
-            matches = [root for root in self.project_roots
-                       if _normalise(root.name).replace(' ', '') == normalized.replace(' ', '')]
-            path = matches[0] if len(matches) == 1 else Path(query).expanduser()
+            candidate = Path(query).expanduser()
+            matches = {root for root in self.project_roots
+                       if _normalise(root.name).replace(' ', '') == normalized.replace(' ', '')}
+            if not candidate.is_absolute():
+                matches.update((root / candidate).resolve() for root in self.project_roots if (root / candidate).is_dir())
+            if len(matches) > 1:
+                raise ValueError('That project name is ambiguous. Give its exact folder path.')
+            path = next(iter(matches)) if matches else candidate
             if not path.is_absolute():
                 raise ValueError('Use an exact project folder path or a configured project name.')
             path = path.resolve()
         if not path.is_dir() or not any(path.is_relative_to(root) for root in self.project_roots):
             raise ValueError('The project folder is outside the configured project roots or does not exist.')
-        if any(part == '.git' or part.startswith('.venv') for part in path.parts):
+        if any(part.casefold() == '.git' or part.casefold().startswith('.venv') for part in path.parts):
             raise ValueError('Git metadata and Python environments cannot be opened as project targets.')
         return path
 
@@ -479,6 +485,17 @@ class WindowsAppTools:
                 f'Dry run would open {project.name} in {arguments["app_name"]}.',
                 (Evidence('dry_run_project', 'Project path and editor were resolved', {'project':str(project)}),), dry_run=True)
         matches = self._project_windows(arguments['app_name'], project, executable)
+        if len(matches) > 1:
+            return _tool_failure(context,'ambiguous_project_window',
+                'More than one matching editor window is visible. Select the intended project window; nothing was launched.')
+        if arguments.get('verify_only'):
+            if not matches:
+                return _tool_failure(context,'project_not_observed',
+                    f'The requested {project.name} project window is still unverified in {arguments["app_name"]}. '
+                    'Nothing was launched. Select the project in the editor, then ask me to check the project again.')
+            return successful_result(context.metadata['call_id'],context.metadata['tool_name'],
+                f'Observed the requested project-named {arguments["app_name"]} window for {project.name}; nothing was launched.',
+                (Evidence('project_check','Read-only project-window observation',{'project':str(project)}),))
         if not matches:
             environment = os.environ.copy()
             environment.pop('ELECTRON_RUN_AS_NODE', None)
@@ -568,7 +585,7 @@ class WindowsAppTools:
             while time.monotonic() < deadline:
                 context.cancellation.raise_if_cancelled()
                 for handle, title in visible_windows():
-                    if (handle not in before and (target in _normalise(title) or _normalise(title) in target)
+                    if ((target in _normalise(title) or _normalise(title) in target)
                             and self._matching_process(entry, handle)):
                         observed = (handle, title)
                         break
@@ -580,8 +597,9 @@ class WindowsAppTools:
                                          f"{entry.name} was launched but no matching window was observed.",
                                          (Evidence('launch_dispatched', 'Process launch returned; application readiness was not observed'),))
             return successful_result(
-                context.metadata["call_id"], context.metadata["tool_name"], f"Opened {entry.name}.",
-                (Evidence("window_observed", "Matching application window appeared", {"window_handle": observed[0], "window_title": observed[1], "process_id": self._matching_process(entry, observed[0]) or None}),),
+                context.metadata["call_id"], context.metadata["tool_name"],
+                f"{entry.name} is open." if observed[0] in before else f"Opened {entry.name}.",
+                (Evidence("window_observed", "Process-matched application window observed", {"window_handle": observed[0], "window_title": observed[1], "process_id": self._matching_process(entry, observed[0]) or None}),),
             )
         finally:
             unlink()
@@ -613,6 +631,8 @@ class WindowsAppTools:
     def _expected_images(entry):
         if entry.kind == 'start_app':
             identifier = entry.command[0].casefold()
+            if identifier == 'chrome':
+                return {'chrome.exe'}
             if identifier.startswith('microsoft.windowscalculator_'):
                 return {'calc.exe', 'calculator.exe', 'calculatorapp.exe'}
             if identifier.startswith('microsoft.windowsnotepad_'):

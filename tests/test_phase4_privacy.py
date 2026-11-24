@@ -84,7 +84,7 @@ class Phase4Contracts(unittest.TestCase):
         self.assertEqual(orb_phase(AssistantState.SPEAKING), 'speaking')
 
     @unittest.skipUnless(shutil.which('node'), 'Node is optional for JavaScript execution')
-    def test_actual_orb_wrapper_cancels_frames_and_matches_native_states(self):
+    def test_actual_orb_wrapper_delegates_animation_owner_and_matches_native_states(self):
         source = (ROOT / 'asher/ui/web_orb/orb.js').read_text(encoding='utf-8')
         source = re.sub(r'^import .*?;\s*', '', source)
         expected = {s.value: orb_phase(s) for s in AssistantState}
@@ -104,18 +104,21 @@ const frames=new Map(); let next=0;
 globalThis.requestAnimationFrame=f=>{frames.set(++next,f);return next;};
 globalThis.cancelAnimationFrame=id=>frames.delete(id);
 const mock={active:false,motion:1,setActive(v){this.active=v;},setMotion(v){this.motion=v;},
- setAssistantPhase(v){this.phase=v;},zoomBy(){},rotateBy(){},setExpansion(){},getExpansion(){return 0;},
+ setAssistantPhase(v){this.phase=v;},setAudioLevel(v){this.audio=v;},diagnostics(){return {active:this.active};},
+ zoomBy(){},rotateBy(){},setExpansion(){},getExpansion(){return 0;},
  zoomIn(){},zoomOut(){},resetView(){},dispose(){this.active=false;}};
 const createOrbScene=()=>mock;
 """ + source + """
 const orb=createAsherOrbRenderer({style:{}});
 assert.equal(frames.size,0);
-orb.setActive(true); assert.equal(frames.size,1); assert.equal(mock.active,true);
+orb.setActive(true); assert.equal(frames.size,0); assert.equal(mock.active,true);
 orb.setDocumentVisible(false); assert.equal(frames.size,0); assert.equal(mock.active,false);
-orb.setDocumentVisible(true); assert.equal(frames.size,1);
+orb.setDocumentVisible(true); assert.equal(frames.size,0); assert.equal(mock.active,true);
 orb.setActive(false); assert.equal(frames.size,0);
 orb.setActive(true); orb.setReducedMotion(true); assert.equal(frames.size,0); assert.equal(mock.motion,0);
-orb.setReducedMotion(false); assert.equal(frames.size,1);
+orb.setReducedMotion(false); assert.equal(frames.size,0); assert.equal(mock.motion,1);
+orb.setAudioLevel(.75); assert.equal(mock.audio,.75);
+orb.setAudioLevel(NaN); assert.equal(mock.audio,0);
 """ + f"for(const [state,phase] of Object.entries({json.dumps(expected)})) {{ orb.setState(state); assert.equal(orb.snapshot().phase,phase); assert.equal(mock.phase,phase); }}\n" + """
 orb.dispose(); assert.equal(frames.size,0);
 orb.setActive(true); assert.equal(frames.size,0); assert.equal(mock.active,false);

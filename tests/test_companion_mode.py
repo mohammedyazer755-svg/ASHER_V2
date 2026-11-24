@@ -103,6 +103,18 @@ if __name__ == "__main__":
 
 @unittest.skipUnless(is_available(), "PySide6 is optional; install it for companion-mode smoke tests")
 class CompanionMinimalUiContractTests(unittest.TestCase):
+    def setUp(self) -> None:
+        launch = patch.dict(os.environ, {
+            'ASHER_START_IN_COMMAND_CENTER': '0', 'ASHER_START_LISTENING': '0',
+            'ASHER_IMMERSIVE_ORB': '1',
+        })
+        launch.start()
+        self.addCleanup(launch.stop)
+
+    def tearDown(self) -> None:
+        self.app.closeAllWindows()
+        self.app.processEvents()
+
     @classmethod
     def setUpClass(cls) -> None:
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -142,7 +154,7 @@ class CompanionMinimalUiContractTests(unittest.TestCase):
         self.assertEqual(
             window._windowed_shortcut.context(), Qt.ShortcutContext.WindowShortcut
         )
-        window._set_companion_mode(True)
+        window._set_companion_mode(True, manual=True)
         self.app.processEvents()
         self.assertIs(window.mode_stack.currentWidget(), window.companion_mode)
         self.assertTrue(window.isFullScreen())
@@ -178,7 +190,7 @@ class CompanionMinimalUiContractTests(unittest.TestCase):
         self.app.processEvents()
         self.assertTrue(window.isMaximized())
 
-        window._set_companion_mode(True)
+        window._set_companion_mode(True, manual=True)
         self.app.processEvents()
         self.assertTrue(window.isFullScreen())
         window._windowed_shortcut.activated.emit()
@@ -205,7 +217,7 @@ class CompanionMinimalUiContractTests(unittest.TestCase):
         self.app.processEvents()
         self.assertTrue(window.isFullScreen())
 
-        window._set_companion_mode(True)
+        window._set_companion_mode(True, manual=True)
         self.app.processEvents()
         self.assertIs(window.mode_stack.currentWidget(), window.companion_mode)
         window._windowed_shortcut.activated.emit()
@@ -217,6 +229,21 @@ class CompanionMinimalUiContractTests(unittest.TestCase):
         self.assertIs(window.mode_stack.currentWidget(), window.workspace)
         self.assertTrue(window.isFullScreen())
         window.showNormal()
+        window.close()
+
+    def test_idle_status_distinguishes_automatic_from_manual_entry(self) -> None:
+        from tests.test_ui import _controller
+        from asher.ui.window import AsherMainWindow
+
+        window = AsherMainWindow(_controller())
+        window.show()
+        self.app.processEvents()
+        window._set_companion_mode(True)
+        window._refresh_status()
+        self.assertIs(window.mode_stack.currentWidget(), window.workspace)
+        window._toggle_companion_fullscreen()
+        window._refresh_status()
+        self.assertIs(window.mode_stack.currentWidget(), window.companion_mode)
         window.close()
 
     def test_fullscreen_confirmation_shows_complete_plain_text_preview(self) -> None:

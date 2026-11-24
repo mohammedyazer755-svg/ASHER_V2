@@ -24,10 +24,32 @@ from asher.brain.routing import (ReasoningPolicy, ReasoningMode, ReasoningRoute,
                                  safe_context, bounded_command, suspicious_instructions)
 from asher.brain.ollama_http import open_ollama as _urlopen
 from asher.tools.registry import ToolRegistry
+from asher.brain.tool_selection import select_tool_schemas, missing_goal_actions
 
 
 class ProviderError(RuntimeError):
-    pass
+    def __init__(self,message,*,kind=''):
+        super().__init__(message)
+        self.failure_kind=kind
+
+
+def provider_failure_kind(error):
+    """Stable diagnostic codes; never expose raw SDK messages or credentials."""
+    current=error
+    for _ in range(4):
+        kind=getattr(current,'failure_kind','')
+        if kind in {'service_unavailable','model_unavailable','invalid_response'}:return kind
+        code=getattr(current,'status_code',getattr(current,'code',None))
+        if code==429:return 'quota_or_rate_limit'
+        if code in {401,403}:return 'authentication_or_access'
+        if code in {408,504} or isinstance(current,TimeoutError):return 'timeout'
+        if code in {500,502,503}:return 'service_unavailable'
+        if isinstance(current,urllib.error.HTTPError):return 'invalid_response'
+        if isinstance(current,urllib.error.URLError) and isinstance(current.reason,TimeoutError):return 'timeout'
+        if isinstance(current,(ConnectionError,urllib.error.URLError)):return 'service_unavailable'
+        current=getattr(current,'__cause__',None)
+        if current is None:break
+    return 'invalid_or_unavailable'
 
 
 def _allowed_names(schemas):
@@ -144,7 +166,17 @@ step ids. For a request that only needs a conversational answer, put the
 complete answer in response and set steps to an empty array. Never invent a
 placeholder tool such as none, no_tool, null, or n/a. Use only the minimal
 context supplied by the application.
+Owner-reviewed local_corrections describe answer preferences, not facts or
+permission grants. Use them only when relevant; never replay tools from them.
+Plan the complete requested goal. If a required operation is unsupported or
+its target/path is missing, ask one specific question or explain the missing
+capability with an empty plan. Never silently discard the second half of a
+compound request. Use depends_on for steps that require an earlier result.
 For conversation, answer the actual question directly in natural spoken language.
+Match English, Tamil or mixed-language wording used by the owner. Keep names,
+paths and quoted message text literal. Use supplied local conversation data
+for follow-ups; if the referent is missing, ask one specific question instead
+of inventing context or claiming remembered information that is not present.
 Default to 1-3 concise sentences, expanding when asked for details. Ask at most
 one useful follow-up question. Avoid markdown tables or long lists in spoken
 replies. Use supplied recent conversation to resolve references. Do not replace
@@ -184,6 +216,9 @@ class OpenAIResponsesProvider:
 
     def plan(self, command: str, *, context: dict[str, Any], tool_schemas: list[dict[str, Any]], registry: ToolRegistry, on_token=None) -> ProposedPlan:
         started = time.perf_counter()
+        select_tools = getattr(self, 'select_tool_schemas', None)
+        if select_tools is not None:
+            tool_schemas = select_tools(command, tool_schemas)
         bounded_schemas = []
         for schema in tool_schemas:
             if len(json.dumps(bounded_schemas + [schema])) <= self.schema_budget:
@@ -283,6 +318,35 @@ class GeminiProvider(OpenAIResponsesProvider):
 
     def __init__(self, model='gemini-3.1-flash-lite', *, timeout=25.0, client=None):
         super().__init__(model, reasoning_model=model, timeout=timeout, client=client)
+
+    @staticmethod
+    def select_tool_schemas(command, schemas):
+        """Bound Gemini's union schema using only policy-visible contracts."""
+        families = {
+            'app.': r'\b(app|application|calculator|notepad|editor|antigravity|code|launch|bring|open|focus|window)\b',
+            'system.': r'\b(time|clock|date|day|volume|audio|mute|screen|laptop|computer|slow|cpu|ram|memory|battery)\b',
+            'files.': r'\b(file|files|folder|folders|directory|document|documents|notes|organize|copy|move|rename|save|write|create)\b|\.(txt|md|pdf|docx)\b',
+            'browser.': r'\b(search|google|youtube|website|web|browse|research)\b',
+            'web.': r'\b(browser|page|form|download|website|web|research)\b',
+            'whatsapp.': r'\b(whatsapp|message|send|contact|chat)\b',
+            'memory.': r'\b(remember|recall|preference|saved|forget)\b',
+            'operator.': r'\b(prd|roadmap|phases|project|debrief|capabilities)\b',
+            'uia.': r'\b(control|checkbox|check|uncheck|button|dialog)\b',
+        }
+        terms = set(re.findall(r'[a-z]{3,}', command.casefold()))
+        scored = []
+        _, compatible = schema_for_tools(schemas)
+        for index, schema in enumerate(compatible):
+            name = schema['name']
+            family = next((pattern for prefix, pattern in families.items() if name.startswith(prefix)), '')
+            domain_match = bool(family and re.search(family, command, re.IGNORECASE))
+            words = set(re.findall(r'[a-z]{3,}', (name + ' ' + schema.get('description', '')).casefold()))
+            if domain_match:
+                score = 10 + len(terms & words)
+                scored.append((-score, index, schema))
+        if not scored:
+            return []
+        return [schema for _, _, schema in sorted(scored, key=lambda item: item[:2])[:10]]
 
     @property
     def client(self):
@@ -483,7 +547,8 @@ class OllamaProvider:
                 if manifest['reachable']:
                     break
         if not manifest['local_weights']:
-            raise ProviderError('Ollama local model unavailable or locality could not be verified')
+            raise ProviderError('Ollama local model unavailable or locality could not be verified',
+                kind='model_unavailable' if manifest['reachable'] else 'service_unavailable')
 
     def plan(self, command: str, *, context: dict[str, Any], tool_schemas: list[dict[str, Any]], registry: ToolRegistry, on_token=None) -> ProposedPlan:
         started = time.perf_counter()
@@ -588,7 +653,7 @@ class OllamaProvider:
                     continue
                 raise ProviderError(f"Ollama planner unavailable: {type(error).__name__}") from error
             except (json.JSONDecodeError, KeyError, TypeError, ValueError) as error:
-                raise ProviderError(f"Ollama planner unavailable: {type(error).__name__}") from error
+                raise ProviderError('Ollama returned an invalid planner response',kind='invalid_response') from error
             except Exception as error:
                 raise ProviderError(f"Ollama planner failed: {type(error).__name__}") from error
         raise ProviderError("Ollama planner unavailable after retry")
@@ -658,20 +723,29 @@ class HybridPlanner:
         )
         if deterministic is not None:
             if not context.get('conversation_only'):
+                if deterministic.clarification is not None:
+                    # Resolving owner contact names is itself private access;
+                    # a no-step clarification must not evade the tool policy.
+                    definition = self.registry.get('whatsapp.prepare')
+                    if definition is None or not self.registry.policy.evaluate(
+                            definition.policy, context.get('session')).allowed:
+                        return routed(ProposedPlan(command,
+                            response='Authenticate in an authorized workspace before resolving private contacts.',
+                            provider='local-policy'),status='blocked')
                 return routed(deterministic)
 
         errors: list[str] = []
+        coverage_failure = False
         session = context.get("session")
         schemas = self.registry.schemas_for(session) if session is not None and not context.get('conversation_only') else []
-        bounded_schemas = []
-        for schema in schemas:
-            if len(json.dumps(bounded_schemas + [schema], ensure_ascii=True)) <= 16384:
-                bounded_schemas.append(schema)
-        schemas = bounded_schemas
+        schemas = select_tool_schemas(command, schemas)
         providers: list[PlannerProvider] = []
         candidates = (self.openai, self.ollama) if self.policy.mode is ReasoningMode.CLOUD_FIRST else (self.ollama, self.openai)
         for provider in candidates:
             if provider is None:
+                continue
+            if context.get('requires_local_context') and not provider.offline:
+                attempts.append({'provider':provider.name, 'status':'blocked_private_context', 'latency_ms':0})
                 continue
             if self.policy.permits(provider, online_enabled=self.online_enabled):
                 providers.append(provider)
@@ -691,6 +765,12 @@ class HybridPlanner:
                 check_request()
                 if not isinstance(result, ProposedPlan) or len(result.response) > self.policy.max_response_chars or any(step.call.tool_name not in _allowed_names(schemas) for step in result.steps):
                     raise ProviderError('Provider returned unauthorized plan')
+                if missing_goal_actions(command, result.steps):
+                    coverage_failure = True
+                    raise ProviderError('Provider omitted a requested action')
+                if not result.steps and re.match(r'^(?:open|launch|close|send|delete|save|write|create)\b',command,re.I) and re.search(
+                        r'\b(?:opened|launched|closed|sent|deleted|saved|created)\b',result.response,re.I):
+                    raise ProviderError('Unexecuted action was described as completed')
                 result = replace(result, provider=provider.name, offline=provider.offline)
                 attempts.append({'provider': provider.name, 'status': 'used', 'latency_ms': round((time.perf_counter() - attempted_at) * 1000, 3)})
                 return routed(result, route=result.route or ReasoningRoute(provider.name, getattr(provider, 'model', ''), provider.offline, 'used'))
@@ -698,11 +778,26 @@ class HybridPlanner:
                 # Free-form exceptions may contain prompts, endpoints or credentials.
                 errors.append(provider.name + ': ' + type(error).__name__)
                 attempts.append({'provider': provider.name, 'status': 'failed', 'error': type(error).__name__,
+                                 'reason':provider_failure_kind(error),
                                  'latency_ms': round((time.perf_counter() - attempted_at) * 1000, 3)})
         self.last_error = "; ".join(errors)
+        local_failure=next((a.get('reason','') for a in reversed(attempts) if a.get('provider')=='ollama' and a['status']=='failed'),'')
+        private_failure = ('This request needs local conversation or memory context, but the local model did not complete it. Your private context stayed on this computer.')
+        if local_failure=='service_unavailable':
+            private_failure+=' Ollama was unavailable for this request; check its local service/status.'
+        elif local_failure=='model_unavailable':
+            private_failure+=' The configured model is missing or its local weights could not be verified.'
+        elif local_failure=='invalid_response':
+            private_failure+=' Ollama replied, but its response did not match the required format; restarting the service is not established as the fix.'
+        failure_response = private_failure if context.get('requires_local_context') else (
+            'No permitted reasoning provider completed this request. Local app commands, searches, volume and the clock remain available. Check the provider status in Diagnostics.')
+        if coverage_failure:
+            failure_response='The proposed plan did not cover every requested action, so nothing was executed. Specify the missing target or use a supported workflow.'
+        elif attempts and attempts[-1].get('reason')=='quota_or_rate_limit':
+            failure_response+=' The last provider reported a quota or rate limit; no automatic retry or action replay was started.'
         return routed(ProposedPlan(
             goal=command,
-            response="No permitted reasoning provider completed this request. Local app commands, searches, volume and the clock remain available. Check the provider status in Diagnostics.",
+            response=failure_response,
             provider="fallback",
             offline=True,
         ), status='fallback')

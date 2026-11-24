@@ -91,7 +91,8 @@ class ProjectSupervisor:
                 'goal': {'type': 'string', 'minLength': 1, 'maxLength': 2000}},
              'required': ['profile_id', 'goal'], 'additionalProperties': False},
             ToolPolicy('project_supervision', RiskLevel.SENSITIVE), 130, self.run, self.preview,
-            verifier=self.verify, idempotent=False, expected_postcondition=POSTCONDITION, verification_method=METHOD),)
+            verifier=self.verify, idempotent=False, model_visible=False,
+            expected_postcondition=POSTCONDITION, verification_method=METHOD),)
 
     def preview(self, args):
         profile = self.profiles[args['profile_id']]

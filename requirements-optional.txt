@@ -6,6 +6,8 @@ ollama==0.6.2
 # Local speech input/transcription (large model downloads happen only on use)
 sounddevice==0.5.6
 faster-whisper==1.2.1
+# Faster-Whisper 1.2.1 uses av.open(metadata_errors=...), removed in PyAV 19.
+av==18.1.0
 ctranslate2==4.8.1
 openwakeword==0.6.0
 # CTranslate2 CUDA 12 runtime DLLs used by Faster-Whisper on Windows.

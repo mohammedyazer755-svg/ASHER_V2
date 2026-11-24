@@ -152,8 +152,9 @@ class ProjectMemoryTests(unittest.TestCase):
             c.handle_text('Explain the project deadline', s)
         c.handle_text('use project beta', s)
         with patch.object(c.planner, 'plan', return_value=ProposedPlan('g', response='Beta dialogue')) as plan:
-            c.handle_text('What were we discussing?', s)
-        self.assertEqual(plan.call_args.kwargs['context']['local_conversation'], [])
+            reply = c.handle_text('What were we discussing?', s)
+        plan.assert_not_called()
+        self.assertIn('no earlier reply', reply.text)
         c.select_project(s, 'alpha')
         with self.assertRaises(LookupError): c.handle_text('feedback shorter', s)
         with self.assertRaises(PermissionError): c.select_project(c.create_guest_session(), 'alpha')

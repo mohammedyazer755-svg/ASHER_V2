@@ -44,13 +44,13 @@ class WorkspaceMixin:
         sidebar = QFrame()
         self.sidebar = sidebar
         sidebar.setObjectName("sidebar")
-        sidebar.setFixedWidth(230)
+        sidebar.setFixedWidth(190)
         side = QVBoxLayout(sidebar)
         self.sidebar_layout = side
         side.setContentsMargins(14, 19, 14, 16)
         side.setSpacing(4)
         brand_row = QHBoxLayout()
-        brand_row.setSpacing(10)
+        brand_row.setSpacing(6)
         brand_mark = BrandMark()
         brand_row.addWidget(brand_mark)
         brand_copy = QVBoxLayout()
@@ -64,14 +64,14 @@ class WorkspaceMixin:
         brand_row.addLayout(brand_copy, 1)
         self.sidebar_toggle = QPushButton("‹")
         self.sidebar_toggle.setObjectName("sidebarToggle")
-        self.sidebar_toggle.setFixedSize(32, 32)
+        self.sidebar_toggle.setFixedSize(28, 28)
         self.sidebar_toggle.setToolTip("Collapse navigation sidebar")
         self.sidebar_toggle.setAccessibleName("Collapse navigation sidebar")
         self.sidebar_toggle.clicked.connect(self.toggle_sidebar)
         brand_row.addWidget(self.sidebar_toggle)
         side.addLayout(brand_row)
         side.addSpacing(16)
-        self.nav_section_labels = [_label("WORKSPACE", "subtitle")]
+        self.nav_section_labels = [_label("WORKSPACE", "sectionHeader")]
         side.addWidget(self.nav_section_labels[0])
         for name, icon_key in NAV_ITEMS:
             display_name = "VoiceGuard" if name == "Users & VoiceGuard" else name.replace(" & ", " + ")
@@ -84,7 +84,7 @@ class WorkspaceMixin:
             self._nav_buttons.append(button)
             if name == 'Settings':
                 side.addStretch()
-                utility = _label('UTILITY', 'subtitle')
+                utility = _label('UTILITY', 'sectionHeader')
                 self.nav_section_labels.append(utility)
                 side.addWidget(utility)
             side.addWidget(button)
@@ -134,11 +134,11 @@ class WorkspaceMixin:
         self.privacy_badge.setAccessibleName("Processing privacy status")
         self.privacy_badge.setWordWrap(False)
         trust_layout.addWidget(self.privacy_badge)
-        self.header_offline = StatusChipLabel("LOCAL ONLY", "#67C8FF")
+        self.header_offline = StatusChipLabel("LOCAL ONLY", "#00e5ff")
         trust_layout.addWidget(self.header_offline)
-        self.header_api = StatusChipLabel("API DISABLED", "#9386A8")
+        self.header_api = StatusChipLabel("API DISABLED", "#5c6a82")
         trust_layout.addWidget(self.header_api)
-        self.header_session = StatusChipLabel("SESSION ACTIVE", "#82E7C7")
+        self.header_session = StatusChipLabel("SESSION ACTIVE", "#00ff88")
         trust_layout.addWidget(self.header_session)
         header_layout.addWidget(trust_cluster)
         self.reauthenticate_button = QPushButton("Re-authenticate")
@@ -155,17 +155,19 @@ class WorkspaceMixin:
         cmd_center.setMinimumHeight(32)
         cmd_center.setStyleSheet(
             "QPushButton#commandCenterButton {"
-            "  background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #005f73, stop:1 #0a9396);"
-            "  color: #ffffff;"
+            "  background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 rgba(0, 229, 255, 0.16), stop:1 rgba(0, 160, 230, 0.28));"
+            "  color: #00e5ff;"
             "  font-weight: 700;"
             "  font-size: 11px;"
+            "  letter-spacing: 0.08em;"
             "  border: 1px solid #00e5ff;"
             "  border-radius: 6px;"
-            "  padding: 4px 12px;"
+            "  padding: 4px 14px;"
             "}"
             "QPushButton#commandCenterButton:hover {"
             "  background: #00e5ff;"
             "  color: #02050b;"
+            "  font-weight: 800;"
             "}"
         )
         cmd_center.clicked.connect(lambda: self._set_companion_mode(True, manual=True))

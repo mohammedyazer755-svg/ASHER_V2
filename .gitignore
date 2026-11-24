@@ -16,6 +16,7 @@ env/
 .vscode/
 
 # Personal memory and conversation data
+/apps.json
 memory.json
 history.json
 data/voice_contacts.json
@@ -29,6 +30,7 @@ asher.db-*
 recordings/
 models/
 artifacts/
+**/project-profiles.json
 evaluation/private/
 evaluations/
 *.wav
@@ -42,6 +44,8 @@ evaluations/
 
 # Local audit/runtime output
 audit*.jsonl
+# Reviewed learning exports stay private even with an in-repo runtime.
+learning-*.jsonl
 logs/
 screenshots/
 

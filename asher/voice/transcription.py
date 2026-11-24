@@ -53,6 +53,8 @@ class TranscriptionConfig:
     cpu_compute_type: str = "int8"
     allow_cpu_fallback: bool = True
     language: str | None = "en"
+    allowed_languages: tuple[str,...] = ()
+    normalize_volume: bool = False
     beam_size: int = 5
     best_of: int = 5
     patience: float = 1.0
@@ -69,6 +71,8 @@ class TranscriptionConfig:
         device = self.device.strip().lower()
         if not self.model_size.strip():
             raise ValueError("model_size must not be empty")
+        if self.allowed_languages and not set(self.allowed_languages)<={'en','ta'}:
+            raise ValueError('Unsupported configured speech language')
         if device not in {"auto", "cpu", "cuda"}:
             raise ValueError("device must be 'auto', 'cpu', or 'cuda'")
         if self.beam_size < 1 or self.best_of < 1:
@@ -329,6 +333,8 @@ class FasterWhisperTranscriber:
         }
         if prompt:
             kwargs["initial_prompt"] = prompt
+        if len(self.config.allowed_languages)>1:
+            kwargs['multilingual']=True
         decoded = self._model.transcribe(audio, **kwargs)
         if isinstance(decoded, tuple) and len(decoded) == 2:
             segments, info = decoded
@@ -362,6 +368,10 @@ class FasterWhisperTranscriber:
         if cancellation is not None:
             cancellation.raise_if_cancelled()
         self.load()
+        audio_metadata={}
+        if self.config.normalize_volume:
+            from asher.voice.audio_preparation import prepare_audio
+            audio,audio_metadata=prepare_audio(audio)
         prompt_parts = [initial_prompt.strip()]
         wake_terms = ("Asher", "Hey Asher", "Hello Asher", "Okay Asher", "OK Asher")
         clean_vocabulary = tuple(
@@ -459,6 +469,7 @@ class FasterWhisperTranscriber:
             model=self.config.model_size,
             device=self._active_device or "cpu",
             metadata={
+                **audio_metadata,
                 "vad_filter": self.config.vad_filter,
                 "vad_parameters": dict(self.config.vad_parameters),
                 "beam_size": self.config.beam_size,

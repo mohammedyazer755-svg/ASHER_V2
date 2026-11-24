@@ -72,9 +72,9 @@ class VoiceMeter(QWidget):
 
         rect = self.rect().adjusted(9, 8, -9, -8)
         gradient = QLinearGradient(rect.left(), 0, rect.right(), 0)
-        gradient.setColorAt(0.0, QColor("#D94AEF"))
-        gradient.setColorAt(0.48, QColor("#92bdb2"))
-        gradient.setColorAt(1.0, QColor("#92bdb2"))
+        gradient.setColorAt(0.0, QColor("#00e5ff"))
+        gradient.setColorAt(0.5, QColor("#00b4d8"))
+        gradient.setColorAt(1.0, QColor("#ff9500"))
         brush = QBrush(gradient)
 
         if not self._active:
@@ -427,28 +427,28 @@ class HomePage(QWidget):
                 "Memory + Context",
                 "Local, editable and deletable context.",
                 "memory",
-                "#8ea5ad",
+                "#00e5ff",
                 "Memory",
             ),
             (
                 "VoiceGuard",
                 "Speaker identity and enrollment.",
                 "voiceguard",
-                "#5BBEFF",
+                "#ff9500",
                 "Users & VoiceGuard",
             ),
             (
                 "Permissions",
                 "Controlled tools with explicit risk gates.",
                 "permissions",
-                "#8ea5ad",
+                "#00e5ff",
                 "Permissions",
             ),
             (
                 "Activity",
                 "An observable local audit trail.",
                 "activity",
-                "#8ea5ad",
+                "#00ff88",
                 "Activity log",
             ),
         )

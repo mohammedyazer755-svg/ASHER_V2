@@ -185,6 +185,21 @@ class TTSProviderTests(unittest.TestCase):
         self.assertEqual(result.profile_name, "offline")
         self.assertEqual(len(fallback.calls), 1)
 
+    def test_default_female_online_fallback_remains_a_local_female_voice(self) -> None:
+        from asher.voice.tts import build_default_tts
+        manager = build_default_tts(selected_profile='online_female', openai_client=FakeOpenAIClient())
+        manager.register_provider('openai', FailingProvider())
+        fallback = RecordingProvider()
+        manager.register_provider('sapi', fallback)
+        try:
+            result = manager.speak('A public voice fixture.')
+            self.assertTrue(result.success)
+            self.assertEqual(result.profile_name,'asher_female')
+            self.assertEqual(fallback.calls[0][1].gender_hint,'female')
+            self.assertFalse(fallback.calls[0][1].provider == 'openai')
+        finally:
+            manager.close(wait=True)
+
     def test_sapi_profile_applies_speed_volume_and_gender(self) -> None:
         engine = FakeEngine()
         provider = SapiSpeechProvider(engine_factory=lambda: engine)

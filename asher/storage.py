@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Literal
 
 
-SCHEMA_VERSION = 8
+SCHEMA_VERSION = 9
 
 
 class _ManagedConnection(sqlite3.Connection):
@@ -174,6 +174,8 @@ class Database:
             for statement in OPERATOR_SCHEMA.split(';'):
                 if statement.strip():
                     connection.execute(statement)
+            from asher.personal.store import install_schema
+            install_schema(connection)
             connection.execute('INSERT OR IGNORE INTO schema_migrations(version) VALUES (?)', (SCHEMA_VERSION,))
             connection.execute(
                 "INSERT INTO schema_meta(key, value) VALUES('schema_version', ?) "

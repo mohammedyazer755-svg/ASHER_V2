@@ -18,6 +18,8 @@ from asher.ui.companion_adapter import CompanionDesktopController
 from asher.ui.controller import PendingAction
 from asher.voice.runtime import VoiceRuntimeEvent
 from asher.voice.types import TranscriptResult
+from asher.voice.tts import TTSManager
+from tests.test_tts import RecordingProvider
 
 
 class _Denied:
@@ -52,10 +54,19 @@ class UIAdapterTests(unittest.TestCase):
             AsherConfig.load(directory),
             contact_resolver=ContactResolver(("Sam Lee",), {"sam": "Sam Lee"}),
         )
-        return CompanionDesktopController(
+        # Adapter tests exercise state/permissions, not the physical Windows
+        # speech device. Real SAPI playback can block interpreter shutdown.
+        tts = TTSManager(selected_profile=controller.config.voice_profile)
+        for provider in {profile.provider for profile in tts.registry.all()}:
+            tts.register_provider(provider, RecordingProvider())
+        self.addCleanup(tts.close, wait=True)
+        adapter = CompanionDesktopController(
             controller,
+            tts=tts,
             strong_authenticator=_Verified() if verified else _Denied(),
         )
+        self.addCleanup(adapter.close)
+        return adapter
 
     def test_voice_history_persists_only_canonical_final_transcript(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

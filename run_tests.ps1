@@ -19,8 +19,14 @@ $savedOpenAi = $env:OPENAI_API_KEY
 $savedCredentialStore = $env:ASHER_CREDENTIAL_STORE
 $savedRemoteOllama = $env:ASHER_ALLOW_REMOTE_OLLAMA
 $savedQtPlatform = $env:QT_QPA_PLATFORM
+$savedDotenvDisabled = $env:PYTHON_DOTENV_DISABLED
+$savedSharedVoice = $env:ASHER_SHARED_VOICE
 try {
     $env:ASHER_DRY_RUN = 'true'
+    # CLI diagnostic tests also call load_dotenv(). Keep private launch
+    # settings and credentials outside the test process configuration.
+    $env:PYTHON_DOTENV_DISABLED = '1'
+    $env:ASHER_SHARED_VOICE = '0'
     Remove-Item Env:OPENAI_API_KEY -ErrorAction SilentlyContinue
     Remove-Item Env:ASHER_CREDENTIAL_STORE -ErrorAction SilentlyContinue
     Remove-Item Env:ASHER_ALLOW_REMOTE_OLLAMA -ErrorAction SilentlyContinue
@@ -45,6 +51,8 @@ try {
     if ($null -eq $savedCredentialStore) { Remove-Item Env:ASHER_CREDENTIAL_STORE -ErrorAction SilentlyContinue } else { $env:ASHER_CREDENTIAL_STORE = $savedCredentialStore }
     if ($null -eq $savedRemoteOllama) { Remove-Item Env:ASHER_ALLOW_REMOTE_OLLAMA -ErrorAction SilentlyContinue } else { $env:ASHER_ALLOW_REMOTE_OLLAMA = $savedRemoteOllama }
     if ($null -eq $savedQtPlatform) { Remove-Item Env:QT_QPA_PLATFORM -ErrorAction SilentlyContinue } else { $env:QT_QPA_PLATFORM = $savedQtPlatform }
+    if ($null -eq $savedDotenvDisabled) { Remove-Item Env:PYTHON_DOTENV_DISABLED -ErrorAction SilentlyContinue } else { $env:PYTHON_DOTENV_DISABLED = $savedDotenvDisabled }
+    if ($null -eq $savedSharedVoice) { Remove-Item Env:ASHER_SHARED_VOICE -ErrorAction SilentlyContinue } else { $env:ASHER_SHARED_VOICE = $savedSharedVoice }
 }
 
 Write-Host 'All requested checks completed.' -ForegroundColor Green

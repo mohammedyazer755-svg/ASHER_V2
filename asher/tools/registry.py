@@ -48,6 +48,7 @@ class ToolDefinition:
     idempotent: bool = False
     expected_postcondition: str = ""
     verification_method: str = ""
+    model_visible: bool = True
 
     def function_schema(self) -> dict[str, Any]:
         return {
@@ -152,6 +153,8 @@ class ToolRegistry:
     def schemas_for(self, session: SessionContext) -> list[dict[str, Any]]:
         schemas: list[dict[str, Any]] = []
         for definition in self._tools.values():
+            if not definition.model_visible:
+                continue
             decision = self.policy.evaluate(definition.policy, session)
             if decision.kind is not DecisionKind.DENY:
                 schemas.append(definition.function_schema())

@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import os
+import shutil
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from asher.core.cancellation import CancelledError
 from asher.security.policy import ToolPolicy
 from asher.tools.registry import ToolContext, ToolDefinition, successful_result
 from asher.tools.windows import CoreAudioState, WindowsCoreAudioEndpoint
@@ -32,6 +34,14 @@ class SystemTools:
             "verification_method": "windows.core_audio.read",
         }
         return (
+            ToolDefinition(
+                name='system.resources', description='Observe current CPU load, RAM availability and system-drive free space.',
+                input_schema=empty, policy=ToolPolicy('public_system', RiskLevel.HARMLESS_LOCAL), timeout_seconds=5,
+                handler=self.resources, preview=lambda args:('local resource counters','Read CPU, RAM and free space',{}),
+                verifier=self.verify_resources, idempotent=True,
+                expected_postcondition='Local resource counters were read from the operating system.',
+                verification_method='windows.resources.read',
+            ),
             ToolDefinition(
                 name="system.audio_state", description="Read Windows master output volume and mute without changing them.",
                 input_schema=empty, policy=ToolPolicy("media", RiskLevel.HARMLESS_LOCAL), timeout_seconds=10,
@@ -61,6 +71,14 @@ class SystemTools:
                 policy=ToolPolicy("media", RiskLevel.HARMLESS_LOCAL), timeout_seconds=10,
                 handler=lambda args, ctx: self._adjust_volume(ctx, -0.10),
                 preview=lambda args: ("Windows master volume", "Decrease master volume", {}),
+                **audio_verification,
+            ),
+            ToolDefinition(
+                name='system.set_mute', description='Set Windows master mute on or off without toggling an already-correct state.',
+                input_schema={'type':'object','properties':{'muted':{'type':'boolean'}},'required':['muted'],'additionalProperties':False},
+                policy=ToolPolicy('media',RiskLevel.HARMLESS_LOCAL),timeout_seconds=10,
+                handler=lambda args,ctx:self._set_mute(ctx,args['muted']),idempotent=True,
+                preview=lambda args:('Windows master volume','Mute output' if args['muted'] else 'Unmute output',dict(args)),
                 **audio_verification,
             ),
             ToolDefinition(
@@ -101,7 +119,9 @@ class SystemTools:
         with self._audio_endpoint() as endpoint:
             observed = endpoint.read()
         name = context.metadata["tool_name"]
-        if name == "system.toggle_mute":
+        if name == 'system.set_mute':
+            matches = observed.muted == arguments['muted']
+        elif name == "system.toggle_mute":
             matches = observed.muted == (not before["before_muted"])
         else:
             target = (arguments["percent"] / 100.0 if name == "system.set_volume" else
@@ -138,6 +158,61 @@ class SystemTools:
                                   'Master volume and mute state were independently read.', 'windows.core_audio.read',
                                   (Evidence('audio_state_reobserved', 'Output endpoint independently read again',
                                             {'volume': observed.volume, 'muted': observed.muted}, source='windows.core_audio.read'),))
+
+    @staticmethod
+    def _resource_snapshot(cancellation):
+        if os.name != 'nt':
+            raise OSError('Windows resource counters are unavailable')
+        import ctypes
+        from ctypes import wintypes
+
+        class MemoryStatus(ctypes.Structure):
+            _fields_ = [('length', wintypes.DWORD), ('load', wintypes.DWORD),
+                        ('total', ctypes.c_ulonglong), ('available', ctypes.c_ulonglong),
+                        ('total_pagefile', ctypes.c_ulonglong), ('available_pagefile', ctypes.c_ulonglong),
+                        ('total_virtual', ctypes.c_ulonglong), ('available_virtual', ctypes.c_ulonglong),
+                        ('extended_virtual', ctypes.c_ulonglong)]
+
+        def cpu_times():
+            idle, kernel, user = wintypes.FILETIME(), wintypes.FILETIME(), wintypes.FILETIME()
+            if not ctypes.windll.kernel32.GetSystemTimes(ctypes.byref(idle), ctypes.byref(kernel), ctypes.byref(user)):
+                raise OSError('CPU counters unavailable')
+            return tuple((value.dwHighDateTime << 32) | value.dwLowDateTime for value in (idle, kernel, user))
+
+        cancellation.raise_if_cancelled()
+        before = cpu_times()
+        cancellation.wait(0.15)
+        cancellation.raise_if_cancelled()
+        after = cpu_times()
+        idle, kernel, user = (end - start for start, end in zip(before, after))
+        total = kernel + user
+        memory = MemoryStatus()
+        memory.length = ctypes.sizeof(memory)
+        if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(memory)) or total <= 0:
+            raise OSError('Resource counters unavailable')
+        disk = shutil.disk_usage(Path(os.environ.get('SystemRoot', r'C:\Windows')).anchor)
+        return {'cpu_percent':round(max(0, min(100, (total-idle)*100/total)), 1),
+                'ram_percent':int(memory.load), 'ram_available_gib':round(memory.available/2**30, 2),
+                'ram_total_gib':round(memory.total/2**30, 2), 'system_drive_free_gib':round(disk.free/2**30, 2)}
+
+    def resources(self, arguments, context):
+        try:
+            data = self._resource_snapshot(context.cancellation)
+        except OSError:
+            return _failure(context, 'resources_unavailable', 'Windows resource counters are unavailable.')
+        message = (f'CPU {data["cpu_percent"]}% during this sample. RAM {data["ram_percent"]}% used, '
+                   f'{data["ram_available_gib"]} GiB available. System drive has {data["system_drive_free_gib"]} GiB free.')
+        if data['cpu_percent'] >= 85 or data['ram_percent'] >= 90 or data['system_drive_free_gib'] < 5:
+            message += ' This sample shows resource pressure. Close unneeded applications and recheck.'
+        return successful_result(context.metadata['call_id'], context.metadata['tool_name'], message,
+            (Evidence('resource_snapshot', 'Local OS counters sampled', data),), dry_run=context.dry_run)
+
+    def verify_resources(self, arguments, context, result):
+        data = self._resource_snapshot(context.cancellation)
+        return VerificationResult(EvidenceGrade.CONFIRMED,
+            'Local resource counters were read from the operating system.', 'windows.resources.read',
+            (Evidence('resource_readback', 'Local OS counters independently sampled again', data,
+                      source='windows.resources.read'),))
 
     def local_time(self, arguments: dict[str, Any], context: ToolContext) -> ToolResult:
         context.cancellation.raise_if_cancelled()
@@ -239,6 +314,29 @@ class SystemTools:
         message = "System audio muted" if after.muted else "System audio unmuted"
         return successful_result(context.metadata["call_id"], context.metadata["tool_name"], message,
                                  self._audio_evidence(before, after))
+
+    def _set_mute(self, context: ToolContext, target: bool) -> ToolResult:
+        if context.dry_run:
+            return successful_result(context.metadata['call_id'],context.metadata['tool_name'],
+                'Dry run: system audio would be '+('muted.' if target else 'unmuted.'),
+                (Evidence('dry_run','Core Audio endpoint was not changed',{'muted':target}),),dry_run=True)
+        try:
+            with self._audio_endpoint() as endpoint:
+                context.cancellation.raise_if_cancelled()
+                before = endpoint.read()
+                context.cancellation.raise_if_cancelled()
+                if before.muted != target:
+                    endpoint.set_muted(target)
+                context.cancellation.raise_if_cancelled()
+                after = endpoint.read()
+        except CancelledError:
+            raise
+        except Exception as error:
+            return _failure(context,'core_audio_failed',f'Could not set system mute: {type(error).__name__}')
+        if after.muted != target:
+            return _failure(context,'mute_unverified','Windows did not report the requested mute state.')
+        return successful_result(context.metadata['call_id'],context.metadata['tool_name'],
+            'System audio muted' if target else 'System audio unmuted',self._audio_evidence(before,after))
 
     def screenshot(self, arguments: dict[str, Any], context: ToolContext) -> ToolResult:
         if context.dry_run:

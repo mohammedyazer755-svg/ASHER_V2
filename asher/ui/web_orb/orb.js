@@ -16,24 +16,9 @@ export function createAsherOrbRenderer(container) {
   let overlayTitle = "";
   let overlayMessage = "";
 
-  // Presentation-only speaking breath. ASHER intentionally suppresses the
-  // microphone during TTS, so use the truthful canonical SPEAKING state
-  // instead of fabricating microphone RMS.
-  let speakingRaf = 0;
-
-  // Normal mode sits slightly farther from the exact ULTRON camera.
-  // 1.16 means ~14% smaller on screen without changing orb geometry.
+  // Stable framing: speech uses measured, smoothed scene audio, never a
+  // second animation loop that pumps the camera in and out.
   const NORMAL_DISTANCE_FACTOR = 1.16;
-
-  // During SPEAKING the camera moves closer, but never farther than normal.
-  // At the peak it approaches the original ULTRON framing.
-  const SPEAKING_MAX_EXPANSION = 0.13;
-
-  let speakingZoom = NORMAL_DISTANCE_FACTOR;
-  let speakingPhase = 0.0;
-  let lastFrameTime = performance.now();
-
-  // Apply the smaller normal framing once.
   scene.zoomBy(NORMAL_DISTANCE_FACTOR);
 
   function setState(value) {
@@ -72,54 +57,9 @@ export function createAsherOrbRenderer(container) {
     }
   }
 
-  function animateSpeakingBreath(now) {
-    if (disposed || !active || !documentVisible || reducedMotion || animationIntensity <= 0) { speakingRaf=0; return; }
-    const dt = Math.min(0.05, Math.max(0, (now - lastFrameTime) / 1000));
-    lastFrameTime = now;
-
-    const isSpeaking = active && documentVisible && state === "speaking";
-
-    if (isSpeaking) {
-      speakingPhase += dt * 4.6;
-    }
-
-    // 0..1 pulse: the orb only grows while speaking.
-    // It never shrinks below the normal-mode size.
-    const wave =
-      0.72 * Math.sin(speakingPhase) +
-      0.28 * Math.sin(speakingPhase * 1.67 + 0.65);
-    const pulse = Math.max(0, Math.min(1, 0.5 + 0.5 * wave));
-
-    const expansion = reducedMotion
-      ? SPEAKING_MAX_EXPANSION * 0.35
-      : SPEAKING_MAX_EXPANSION;
-
-    const targetZoom = isSpeaking
-      ? NORMAL_DISTANCE_FACTOR - expansion * pulse * animationIntensity
-      : NORMAL_DISTANCE_FACTOR;
-
-    const response = isSpeaking ? 0.18 : 0.10;
-    const nextZoom = speakingZoom + (targetZoom - speakingZoom) * response;
-
-    // zoomBy() multiplies camera distance. Apply only the relative delta so
-    // there is no drift and the exact ULTRON camera returns to baseline.
-    const relativeFactor = nextZoom / speakingZoom;
-    if (Math.abs(relativeFactor - 1.0) > 0.00005) {
-      scene.zoomBy(relativeFactor);
-    }
-    speakingZoom = nextZoom;
-
-    speakingRaf = requestAnimationFrame(animateSpeakingBreath);
-  }
-
   function syncAnimation() {
-    cancelAnimationFrame(speakingRaf); speakingRaf=0;
     scene.setMotion(reducedMotion ? 0 : animationIntensity);
     scene.setActive(!disposed && active && documentVisible);
-    if (!disposed && active && documentVisible && !reducedMotion && animationIntensity > 0) {
-      lastFrameTime=performance.now();
-      speakingRaf=requestAnimationFrame(animateSpeakingBreath);
-    }
   }
 
   function setAudioLevel(value) {
@@ -182,6 +122,7 @@ export function createAsherOrbRenderer(container) {
   function snapshot() {
     return Object.freeze({
       renderer: "exact-supplied-ultron-orb",
+      rendering: scene.diagnostics(),
       exactReferenceRenderer: true,
       recolored: false,
       state,
@@ -199,17 +140,8 @@ export function createAsherOrbRenderer(container) {
   }
 
   function dispose() {
+    if (disposed) return;
     disposed = true;
-    if (speakingRaf) {
-      cancelAnimationFrame(speakingRaf);
-      speakingRaf = 0;
-    }
-
-    if (Math.abs(speakingZoom - 1.0) > 0.00005) {
-      scene.zoomBy(1.0 / speakingZoom);
-      speakingZoom = 1.0;
-    }
-
     scene.dispose();
   }
 

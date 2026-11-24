@@ -184,7 +184,9 @@ class TextWakeDetector:
 
     def detect(self, sample: Any, *, fuzzy: bool = False) -> WakeDetection:
         started = time.perf_counter()
-        match = match_wake_phrase(str(sample), self.phrases)
+        value=re.sub(r'^(?:ஹே\s*)?(?:அஷர்|ஆஷர்|ஆஷேர்)(?=$|[,!: ]+)',
+                     'Hey Asher',str(sample).strip())
+        match = match_wake_phrase(value, self.phrases)
         if match.detected:
             return WakeDetection(
                 detected=True,

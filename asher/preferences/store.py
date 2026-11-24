@@ -281,11 +281,16 @@ class PreferenceStore:
         """Only fixed presentation hints; never raw examples or policy fields."""
         if not self.enabled:
             return ''
-        hints = {'shorter': 'Keep answers concise.', 'more_detailed': 'Explain useful details.',
-                 'more_direct': 'Use direct wording.'}
+        hints = {'shorter': ('brevity', 'Keep answers concise.'),
+                 'more_detailed': ('brevity', 'Explain useful details.'),
+                 'more_direct': ('directness', 'Use direct wording.')}
         events = self.list_events(requester, owner_id=owner_id, project_id=project_id, limit=1000)
-        selected = [hints[e.feedback_kind] for e in events[-10:] if e.feedback_kind in hints]
-        return ' '.join(dict.fromkeys(selected))[:300]
+        selected = {}
+        for event in events:
+            if event.feedback_kind in hints:
+                dimension, hint = hints[event.feedback_kind]
+                selected[dimension] = hint
+        return ' '.join(selected.values())[:300]
 
     def export_json(self, requester, *, owner_id, project_id='', confirmed=False):
         """Explicit owner export to local caller; never opens a network/file path."""

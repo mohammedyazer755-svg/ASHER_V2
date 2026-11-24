@@ -18,7 +18,7 @@ from dataclasses import replace
 from asher.brain.routing import ReasoningPolicy, ReasoningMode
 from contextvars import copy_context
 from asher.core.cancellation import CancelledError
-from asher.core.requests import RequestManager, traced_request, current_request_id, current_request, check_request
+from asher.core.requests import RequestManager, traced_request, current_request_id, current_request, check_request, request_scope
 from datetime import datetime
 from collections.abc import Callable
 from pathlib import Path
@@ -75,7 +75,8 @@ class CompanionDesktopController:
         # Real lock/unlock notifications still revoke it and require re-auth.
         if companion.loop.states.current is AssistantState.LOCKED:
             companion.loop.states.transition(AssistantState.STANDBY, 'Local workspace ready')
-        self._tts = tts or build_default_tts(selected_profile=companion.config.voice_profile)
+        self._tts = tts or build_default_tts(selected_profile=companion.config.voice_profile,
+                                            neural_model_root=companion.config.runtime.models/'kokoro')
         self._strong_auth = strong_authenticator or companion.strong_authenticator or DenyStrongAuthenticator()
         if voiceguard is None:
             try:
@@ -189,7 +190,7 @@ class CompanionDesktopController:
             return DesktopStatus(
                 state=state,
                 message=("Shared microphone · " if os.getenv("ASHER_SHARED_VOICE", "0") == "1" else "") + self._message,
-                offline=self._settings.offline_only,
+                offline=self.companion.planner.policy.mode is ReasoningMode.OFFLINE_ONLY,
                 api_configured=self.companion.config.cloud_reasoning_configured
                 and importlib.util.find_spec("openai") is not None,
                 emergency_stopped=self.companion.emergency_stopped,
@@ -267,11 +268,10 @@ class CompanionDesktopController:
         # One model per desktop process, reused after Stop/Start.
         with self._lock:
             if self._speech_transcriber is None:
-                from asher.voice.transcription import FasterWhisperTranscriber, TranscriptionConfig
+                from asher.voice.transcription import FasterWhisperTranscriber
+                from asher.voice.languages import transcription_preferences
                 config = self.companion.config
-                self._speech_transcriber = FasterWhisperTranscriber(TranscriptionConfig(
-                    model_size=config.whisper_model, device=config.whisper_device,
-                    cuda_compute_type=config.whisper_compute_type if config.whisper_compute_type != "auto" else "float16"))
+                self._speech_transcriber = FasterWhisperTranscriber(transcription_preferences(config))
             return self._speech_transcriber
 
     def prepare_voice_background(self) -> None:
@@ -362,6 +362,9 @@ class CompanionDesktopController:
             message = redact_text(getattr(event, "message", ""))
             self._message = message or self._message
             transcript = getattr(event, "transcript", None)
+            if (getattr(event,'kind','') in {'partial_transcript','transcript','clarification'}
+                    and self._manual_pending is not None and self._manual_pending.action=='voice.review'):
+                self._manual_pending=None
             if getattr(event, "kind", "") == "partial_transcript":
                 # A provisional decoder preview is presentation only. It is
                 # never a conversation turn, planner input or saved transcript.
@@ -399,12 +402,31 @@ class CompanionDesktopController:
                 self._offer_voice_review(reply, getattr(event, 'request_id', ''))
             if getattr(event, "kind", "") == "clarification":
                 transcript_text = redact_text(getattr(transcript, "normalized_text", "")).strip() if transcript is not None and getattr(transcript, "is_final", True) else ""
+                reviewed=self._offer_heard_app_review(transcript,getattr(event,'request_id',''))
+                if reviewed:
+                    message="Review '"+reviewed+"' in Confirmations. Nothing has run; approve it there or edit the spoken text."
+                    self._message=message
                 if transcript_text:
                     self._conversation.append(ConversationTurn("You", transcript_text, request_id=getattr(event, "request_id", ""),
                                                                 error_code="misunderstood_speech", error_target=transcript_text))
                 if message:
                     self._conversation.append(ConversationTurn("Asher", message, request_id=getattr(event, "request_id", ""),
                                                                 error_code="misunderstood_speech", error_target=transcript_text))
+
+    def _offer_heard_app_review(self,transcript,request_id):
+        if (not request_id or self._manual_pending is not None or self.companion.loop.active is not None
+                or self.companion.emergency_stopped or self.companion.desktop_blocked):return ''
+        try:self._active_owner_session()
+        except PermissionError:return ''
+        from asher.voice.review import app_command_for_review
+        command=app_command_for_review(transcript)
+        if not command:return ''
+        self._manual_pending=PendingAction(
+            confirmation_id=uuid4().hex,action='voice.review',target=command.removeprefix('open '),
+            effect='Review the heard app command and submit it through the existing desktop policy path.',
+            preview={'heard_request':command,'reason':'Speech recognition was uncertain; no command has executed.'},
+            arguments={'command':command},risk=RiskLevel.HARMLESS_LOCAL)
+        return command
 
     def _offer_voice_review(self, reply, request_id):
         denied_shared = any('unavailable in shared microphone mode' in item.message
@@ -586,8 +608,19 @@ class CompanionDesktopController:
             )
             return self.status()
 
+    def submit_text(self,text: str,*,on_token=None,request_id=None) -> ConversationTurn:
+        with self._lock:
+            if self._manual_pending is not None and self._manual_pending.action=='voice.review':
+                self._manual_pending=None
+        session=self._active_owner_session()
+        context=self.companion.existing_task_context(text,session)
+        if context is not None:
+            with request_scope(context):
+                return self._submit_text_request(text,on_token=on_token)
+        return self._submit_text_request(text,on_token=on_token,request_id=request_id)
+
     @traced_request
-    def submit_text(self, text: str, *, on_token=None) -> ConversationTurn:
+    def _submit_text_request(self, text: str, *, on_token=None) -> ConversationTurn:
         clean = str(text).strip()
         if not clean:
             raise ValueError("Enter a message first")
@@ -605,8 +638,10 @@ class CompanionDesktopController:
             else:
                 reply = self.companion.handle_text(clean, session, source="explicit text")
             error_code = ""
-            last_error = str(getattr(self.companion.planner, "last_error", "")).casefold()
-            if reply.provider == "fallback" and ("ollama" in last_error or "connection refused" in last_error):
+            attempts=reply.route.attempts if reply.route is not None else ()
+            if reply.provider == "fallback" and any(
+                attempt.get('provider')=='ollama' and attempt.get('reason')=='service_unavailable'
+                for attempt in attempts):
                 error_code = "ollama_unavailable"
             response = ConversationTurn("Asher", redact_text(reply.text), request_id=current_request_id(),
                                         error_code=error_code, memory_refs=reply.memory_refs,
@@ -854,6 +889,35 @@ class CompanionDesktopController:
             return None
         return pending
 
+    def personal_snapshot(self):
+        return self.companion.personal.snapshot(self._active_owner_session())
+
+    def personal_windows(self):
+        self.companion.personal.owner(self._active_owner_session())
+        from asher.tools.windows import visible_windows
+        return tuple(visible_windows()[:100])
+
+    def personal_notifications(self):
+        try:
+            session=self._active_owner_session()
+            self.companion.personal.owner(session)
+        except PermissionError:
+            return ()
+        rows=self.companion.personal.store.due(session.actor,self.companion.active_project(session))
+        # Notifications are local UI text only; they cannot dispatch tools or TTS.
+        result=[]
+        for row in rows:
+            text=row['title']
+            if text=='ASHER daily briefing':
+                if self.companion.active_project(session):
+                    text='ASHER project briefing: open Tasks to review this project. A cross-project job summary was not requested.'
+                else:
+                    jobs=self.companion.list_jobs(session)
+                    pending=sum(j['status'] not in {'verified','dry_run','cancelled'} for j in jobs)
+                    text=f'ASHER briefing: {pending} of the latest {len(jobs)} recorded owner jobs are active, failed or unverified. Open Tasks for evidence.'
+            result.append(text)
+        return tuple(result)
+
     def stage_confirmation(self, action: PendingAction) -> None:
         if action.expires_at <= utc_now():
             raise ValueError("Confirmation has already expired")
@@ -917,6 +981,12 @@ class CompanionDesktopController:
         with self._lock:
             self._append_tool_outcomes(reply)
             self._message = redact_text(reply.text)
+        if (any(item.result and item.result.tool_name in {'reasoning.approved_reply','personal.screen'}
+                and item.result.success and not item.result.dry_run for item in reply.updates)
+                and self._tts.selected_profile.provider in {'sapi','kokoro','bilingual_local'}):
+            # This approval names Gemini only. Private generated replies must
+            # not be forwarded automatically to a separate cloud TTS service.
+            self._speak_reply(reply.text,return_state=state_for_outcome(reply.outcome))
         return bool(reply.updates and any(item.status in {"complete", "step"} for item in reply.updates))
 
     def reject_pending(self) -> bool:
@@ -1359,7 +1429,9 @@ class CompanionDesktopController:
     # --------------------------------------------------------------- settings
     def settings(self) -> DesktopSettings:
         with self._lock:
-            return self._settings
+            enabled = bool(self.companion.planner.online_enabled and
+                           self.companion.planner.policy.mode is not ReasoningMode.OFFLINE_ONLY)
+            return replace(self._settings, offline_only=not enabled, api_enabled=enabled)
 
     def voice_profiles(self) -> tuple[tuple[str, str], ...]:
         return tuple((item.name, item.label) for item in self._tts.registry.all())
@@ -1375,14 +1447,14 @@ class CompanionDesktopController:
                 raise ValueError("Minimal mode must be a boolean")
             if changes.get("companion_appearance", self._settings.companion_appearance) not in {"male", "female"}:
                 raise ValueError("Unknown companion appearance")
-            updated = replace(self._settings, **changes)
+            updated = replace(self.settings(), **changes)
             profile = self._tts.registry.get(updated.voice_profile)
             if profile.provider == 'openai' and not self.companion.config.openai_enabled:
                 raise ValueError('OpenAI speech requires its own OpenAI credential; a Groq reasoning key cannot provide speech.')
-            if updated.offline_only and profile.provider != "sapi":
+            if updated.offline_only and profile.provider not in {"sapi","kokoro","bilingual_local"}:
                 raise ValueError("Select an offline voice while offline-only mode is enabled")
             api_ready = self.companion.config.cloud_reasoning_configured and importlib.util.find_spec("openai") is not None
-            if updated.api_enabled and not api_ready:
+            if updated.api_enabled and not api_ready and ('api_enabled' in changes or 'offline_only' in changes):
                 raise ValueError("The selected cloud provider key and SDK are not configured")
             if profile.provider == "openai" and not updated.api_enabled:
                 raise ValueError("Enable the configured API before selecting an online voice")
@@ -1397,12 +1469,8 @@ class CompanionDesktopController:
             # an offline-only/API-disabled UI must not route unsupported text
             # requests to the remote planner either.
             if 'offline_only' in changes or 'api_enabled' in changes:
-                self.companion.planner.online_enabled = bool(
-                    updated.api_enabled and not updated.offline_only
-                )
-                self.companion.planner.policy = replace(self.companion.planner.policy,
-                    mode=ReasoningMode.LOCAL_FIRST if self.companion.planner.online_enabled else ReasoningMode.OFFLINE_ONLY,
-                    cloud_approved=self.companion.planner.online_enabled)
+                self.companion.configure_reasoning(session,
+                    ReasoningMode.LOCAL_FIRST if updated.api_enabled and not updated.offline_only else ReasoningMode.OFFLINE_ONLY)
             if 'low_resource_mode' in changes:
                 with self.companion.database.connect() as connection:
                     connection.execute("INSERT INTO app_settings(setting_key,setting_value,updated_at) VALUES(?,?,?) ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value,updated_at=excluded.updated_at",

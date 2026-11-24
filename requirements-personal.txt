@@ -1,0 +1,7 @@
+# Optional local neural speech; existing NumPy/ONNX Runtime are reused.
+kokoro-onnx==0.6.1
+espeakng-loader==0.2.4
+phonemizer==3.6.0
+attrs==26.1.0
+dlinfo==2.0.0
+Pillow==12.3.0

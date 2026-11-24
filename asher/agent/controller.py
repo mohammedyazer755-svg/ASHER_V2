@@ -9,13 +9,13 @@ from typing import Any
 
 from asher.agent.loop import AgentLoop, ExecutionUpdate
 from asher.agent.jobs import JobStore, JobBlocked
-from asher.brain.deterministic import ContactResolver, DeterministicPlanner
+from asher.brain.deterministic import ContactResolver, DeterministicPlanner, normalize_command_prefix
 from asher.brain.plans import as_execution_plan
 from asher.brain.providers import HybridPlanner, OllamaProvider, OpenAIResponsesProvider, GroqResponsesProvider, GeminiProvider
 from asher.brain.routing import ReasoningPolicy, ReasoningRoute, ReasoningMode
 from asher.config import AsherConfig
 from asher.core.cancellation import EmergencyStop, CancellationToken
-from asher.core.requests import RequestManager, RequestContext, request_scope, traced_request, current_request_id, check_request, cancellable_call, traced_continuation
+from asher.core.requests import RequestManager, RequestContext, request_scope, traced_request, current_request, current_request_id, check_request, cancellable_call, traced_continuation
 from asher.core.state import AssistantState
 from asher.core.redaction import contains_prohibited_secret, redact_text
 from asher.memory.retrieval import MemoryRetriever
@@ -32,6 +32,8 @@ from asher.storage import Database
 from asher.tools.catalog import build_registry
 from asher.types import ActionOutcome, Actor, AuthMethod, Role, SessionContext, ToolCall, PlanStep, ExecutionPlan, GoalIntent
 from asher.brain.goals import GoalDialogue
+from asher.brain.tool_selection import missing_goal_actions
+from asher.personal.dialogue import is_fact_query
 
 
 @dataclass(frozen=True)
@@ -70,11 +72,18 @@ class CompanionController:
         database: Database | None = None,
         contact_resolver: ContactResolver | None = None,
         strong_authenticator: StrongAuthenticator | None = None,
-        project_profiles=(),
+        project_profiles=None,
         coding_adapters=None,
     ) -> None:
         self.config = config or AsherConfig.load()
         self.config.runtime.ensure()
+        self.project_configuration_warning=''
+        if project_profiles is None:
+            from asher.agent.project_profiles import load_project_profiles
+            try:project_profiles=load_project_profiles(self.config.runtime.root/'project-profiles.json')
+            except (OSError,ValueError,TypeError,KeyError):
+                project_profiles=()
+                self.project_configuration_warning='Local coding profiles are invalid; delegation is disabled. Text and voice remain available.'
         self.database = database or Database(self.config.runtime.database)
         self.memory_store = MemoryStore(self.database)
         self.memory_retriever = MemoryRetriever(self.memory_store)
@@ -91,7 +100,9 @@ class CompanionController:
         self.resolver = contact_resolver or _load_contact_resolver()
         self.registry = build_registry(self.config, self.database, contact_resolver=self.resolver,
                                        project_profiles=project_profiles, coding_adapters=coding_adapters)
-        self.goal_dialogue = GoalDialogue(self.registry.operator_tools.store, self.config.runtime.root / 'projects')
+        self.goal_dialogue = GoalDialogue(self.registry.operator_tools.store, self.config.runtime.root / 'projects',
+                                         self.registry.operator_tools.files,resolver=self.resolver,
+                                         project_profiles=self.registry.project_supervisor.profiles)
         self.registry.policy.session_validator = self._active_session
         self._emergency_stop = EmergencyStop()
         # A caller can inject Windows Hello (or another OS-bound verifier),
@@ -130,6 +141,13 @@ class CompanionController:
         self._session_projects: dict[str, str] = {}
         self._preference_lock = threading.RLock()
         self._preference_candidates: dict[str, _PreferenceCandidate] = {}
+        from asher.agent.context_sharing import ReviewedCloudReplies
+        self.reviewed_cloud = ReviewedCloudReplies(self)
+        self.registry.register(self.reviewed_cloud.definition())
+        from asher.personal.service import PersonalCompanion
+        self.personal=PersonalCompanion(self)
+        for definition in self.personal.definitions():
+            self.registry.register(definition)
         from asher.companion.service import CompanionService
         self.phone_companion = CompanionService(self)
 
@@ -176,6 +194,7 @@ class CompanionController:
         return self._desktop_monitor
 
     def close(self):
+        self.reviewed_cloud.clear()
         self.phone_companion.close()
         if self._desktop_monitor is not None:
             self._desktop_monitor.close()
@@ -278,6 +297,60 @@ class CompanionController:
 
     def _active_session(self, session: SessionContext) -> bool:
         return self._resolve_session(session) is not None
+
+    def configure_reasoning(self, session: SessionContext, mode: ReasoningMode | str) -> None:
+        """Owner workspace consent changes routing, never private-context policy."""
+        mode = ReasoningMode(mode)
+        with self._requests.guard():
+            if self._requests.busy and self._requests.latest is not current_request():
+                raise ValueError('Stop the active response before changing reasoning mode.')
+            active = self._resolve_session(session)
+            if (active is None or active.actor.user_id != self.owner.user_id
+                    or active.actor.role is not Role.OWNER
+                    or active.auth_method not in {AuthMethod.LOCAL_UI, AuthMethod.DEVICE_CREDENTIAL}):
+                raise PermissionError('Change reasoning mode in the authenticated owner workspace; shared microphone access cannot enable cloud use.')
+            online = mode is not ReasoningMode.OFFLINE_ONLY
+            if online and (not self.config.cloud_reasoning_configured or self.planner.openai is None):
+                raise ValueError('The configured cloud provider is unavailable. Check its key locally and restart ASHER; no key is needed for local mode.')
+            self.planner.policy = replace(self.planner.policy, mode=mode, cloud_approved=online)
+            self.planner.online_enabled = online
+            self.audit.append('reasoning_mode_changed', actor_id=active.actor.user_id,
+                              session_id=active.session_id, outcome='configured',
+                              details={'mode':mode.value, 'provider':self.config.cloud_provider})
+
+    def _reasoning_control(self, text: str, session: SessionContext, source: str) -> CompanionReply | None:
+        phrase = re.sub(r'\s+', ' ', text.casefold()).strip().rstrip('.!?')
+        phrase = re.sub(r'^(?:(?:hey )?asher[, ]+)?(?:please )?', '', phrase)
+        phrase = re.sub(r'^you are (?:currently working|working currently) (?:on|with) (?:the )?local model[.,] *', '', phrase)
+        phrase = re.sub(r'^i want you to ', '', phrase)
+        if phrase in {'which model are you using','what model are you using','are you online',
+                      'what mode are you in','what reasoning mode are you using'}:
+            route = self.planner.last_route
+            cloud = self.config.cloud_provider if self.config.cloud_reasoning_configured else 'not configured'
+            message = f'Configured reasoning mode: {self.planner.policy.mode.value}. Cloud provider: {cloud}. Local model: {self.config.ollama_model}.'
+            if route and route.status != 'not_used':
+                message += f' Last reasoning route: {"local" if route.local else "cloud"}, {route.provider} / {route.model or "no model"} ({route.status}).'
+            else:
+                message += ' No model response has been observed in this run.'
+            message += ' Conversation history and saved memories remain local.'
+            return CompanionReply(message,provider='local-policy')
+        online = re.fullmatch(r'(?:(?:switch|change)(?: your| the)? to|use|enable|work on|work with) (?:the |a |your |configured )?(?:online|cloud)(?: mode| model| reasoning)?', phrase)
+        local = re.fullmatch(r'(?:(?:switch|change)(?: your| the)? to|use|enable|work on|work with) (?:the |a |your |configured )?(?:offline|local)(?: mode| model| reasoning)?', phrase)
+        if not online and not local:
+            return None
+        if source != 'explicit text':
+            return CompanionReply('To change cloud access, type “switch to online mode” or “switch to local mode” in the owner workspace. No mode was changed.', provider='local-policy')
+        try:
+            self.configure_reasoning(session, ReasoningMode.CLOUD_FIRST if online else ReasoningMode.OFFLINE_ONLY)
+        except (PermissionError, ValueError) as error:
+            return CompanionReply(str(error), provider='local-policy')
+        if local:
+            message = 'Local-only reasoning is enabled for this run. Cloud reasoning is disabled.'
+        else:
+            message = (f'Cloud-first reasoning is enabled for this run using {self.config.cloud_provider}. '
+                       'Availability is checked on the next request. Your existing conversation and saved memories still stay local. '
+                       'Use “new conversation” before a standalone cloud question. Personal follow-ups continue locally.')
+        return CompanionReply(message, provider='local-policy')
 
     @property
     def preference_learning_enabled(self) -> bool:
@@ -440,6 +513,17 @@ class CompanionController:
         session: SessionContext,
     ) -> CompanionReply | None:
         lowered = text.casefold().strip()
+        natural_feedback = {
+            'keep your answers shorter': 'shorter',
+            'keep your answers short': 'shorter',
+            'please keep your answers short': 'shorter',
+            'explain more': 'more detailed',
+            'please explain more': 'more detailed',
+            'be more direct': 'more direct',
+        }.get(lowered.rstrip('.!?'))
+        if natural_feedback:
+            text = 'feedback ' + natural_feedback
+            lowered = text
         is_control = lowered in {
             "preference learning on",
             "preference learning off",
@@ -531,13 +615,59 @@ class CompanionController:
             provider="preference-local",
         )
 
-    @traced_request
+    def existing_task_context(self,text,session):
+        """Return the original context for an authenticated task control only.
+
+        UI adapters must call this before reserving a new request. Returning an
+        ID with a new token is insufficient: RequestManager uses object identity.
+        """
+        control=normalize_command_prefix(text).casefold().rstrip('.,!?;:')
+        active=self.loop.active
+        if active is None or (not is_fact_query(control) and control not in {'what is my current task','what are you working on','what is left',
+            'why did that fail','what is the next step','continue','try again','finish it','finish the task',
+            'resume','resume my task','pause','pause my task','pause my project'}):
+            return None
+        owner=self._resolve_session(session)
+        if (owner is None or owner.session_id!=active.session.session_id
+                or owner.actor.user_id!=active.session.actor.user_id):
+            raise PermissionError('Use the original authenticated task session to inspect or continue this task.')
+        context=self._requests.latest
+        if context is None or context.request_id!=active.plan.request_id or context.cancellation.cancelled:
+            raise CancelledError('Task request is no longer live; reconcile its saved checkpoint.')
+        return context
+
     def handle_text(self, text: str, session: SessionContext, *, on_token=None,
-                    source: str = "explicit text", source_confidence: float = 1.0) -> CompanionReply:
+                    source: str = "explicit text", source_confidence: float = 1.0, request_id=None) -> CompanionReply:
+        # Status/continue queries must retain an existing plan's identity and
+        # exact approval. A new goal still supersedes and revokes the old one.
+        control=normalize_command_prefix(text).casefold().rstrip('.,!?;:')
+        existing=(is_fact_query(control) or control in {'what is my current task','what are you working on','what is left',
+            'why did that fail','what is the next step','continue','try again','finish it','finish the task',
+            'resume','resume my task','pause','pause my task','pause my project'}) and self.loop.active is not None
+        handler=self._handle_existing_text if existing else self._handle_new_text
+        return handler(text,session,on_token=on_token,source=source,source_confidence=source_confidence,request_id=request_id)
+
+    @traced_request
+    def _handle_new_text(self,*args,**kwargs):
+        return self._handle_turn_text(*args,**kwargs)
+
+    @traced_continuation
+    def _handle_existing_text(self,*args,**kwargs):
+        return self._handle_turn_text(*args,**kwargs)
+
+    def _handle_turn_text(self,text,session,*,on_token=None,source='explicit text',source_confidence=1.0):
+        reply=self._handle_text(text,session,on_token=on_token,source=source,source_confidence=source_confidence)
+        check_request()
+        self.personal.capture(text,session,reply,source)
+        return reply
+
+    def _handle_text(self, text: str, session: SessionContext, *, on_token=None,
+                     source: str = "explicit text", source_confidence: float = 1.0) -> CompanionReply:
         check_request()
         if self.loop.active is not None and self.loop.active.token.cancelled:
             self.loop.cancel("Superseded by a new request")
-        text = str(text).strip()
+        literal_text = str(text).strip()
+        text = normalize_command_prefix(text)
         if not text:
             return CompanionReply("Please tell me what you would like me to do.")
         if contains_prohibited_secret(text) or re.search(
@@ -551,11 +681,13 @@ class CompanionController:
             )
         lowered = text.casefold().rstrip(".,!?;:")
         if lowered in {"emergency stop", "stop everything", "asher emergency stop"}:
-            self.goal_dialogue.pause(session.session_id)
+            self.reviewed_cloud.clear()
+            self.goal_dialogue.pause(session.session_id,outcome='cancelled')
             updates = tuple(self.loop.trigger_emergency_stop())
             return CompanionReply("Emergency stop activated. Any active plan was cancelled.", updates)
         if lowered in {"cancel", "stop", "never mind", "nevermind"}:
-            self.goal_dialogue.pause(session.session_id)
+            self.reviewed_cloud.clear(session.session_id)
+            self.goal_dialogue.pause(session.session_id,outcome='cancelled')
             updates = tuple(self.loop.cancel())
             return CompanionReply("Cancelled.", updates)
         active_session = self._resolve_session(session)
@@ -571,23 +703,129 @@ class CompanionController:
                 provider=self.planner.last_provider,
             )
         session = active_session
+        mode_reply = self._reasoning_control(text, session, source)
+        if mode_reply is not None:
+            return mode_reply
         selection = re.fullmatch(r'use project ([A-Za-z0-9_-]{1,64})', lowered)
         if selection or lowered == 'leave project':
             scope = self.select_project(session, selection[1] if selection else '')
             return CompanionReply('Memory context: ' + (scope or 'global') + '. Saved facts are not moved.', provider='local-policy')
         scope = self.active_project(session)
+        local_reply=self.personal.dialogue(text,session)
+        if local_reply is not None:
+            self.working_memory.append(session.session_id,'user',text,project_id=scope)
+            self.working_memory.append(session.session_id,'assistant',local_reply,project_id=scope)
+            return CompanionReply(local_reply,provider='local-context',
+                route=ReasoningRoute(provider='local-context',local=True,status='not_used'))
+        if lowered in {'restore my task context','restore saved task context'}:
+            try:notes=self.personal.saved_task(session)
+            except PermissionError:return CompanionReply('Open the authenticated owner workspace to restore task context.',provider='local-policy')
+            if not notes:return CompanionReply('No approved task context is saved in this project.',provider='local-context')
+            self.goal_dialogue.restore_notes(session.session_id,scope,notes)
+            summary=self.goal_dialogue.summary(session.session_id,scope)
+            self.working_memory.append(session.session_id,'assistant',summary,project_id=scope)
+            return CompanionReply(summary,provider='local-context')
+        try:
+            personal_plan=self.personal.plan(text,session)
+        except (ValueError,PermissionError) as error:
+            return CompanionReply(str(error),provider='personal-local')
+        if personal_plan is not None:
+            if personal_plan.steps[0].call.tool_name=='personal.disable':
+                from asher.tools.registry import ToolContext
+                result=self.registry.execute(personal_plan.steps[0].call,
+                    ToolContext(session,CancellationToken(),self.config.dry_run,request_id=current_request_id()))
+                update=ExecutionUpdate(result.status,result.message,result=result)
+                return CompanionReply(result.message,(update,),provider='personal-local')
+            if self.loop.active is not None:
+                return CompanionReply('Finish or cancel the current task before changing personal data.',provider='personal-local')
+            updates=tuple(self.loop.start(as_execution_plan(personal_plan,source=source,source_confidence=source_confidence),
+                                          session,dry_run=self.config.dry_run))
+            identity=next((u.confirmation_id for u in updates if u.confirmation_id),None)
+            message=next((u.result.message for u in reversed(updates) if u.result is not None),
+                         updates[-1].message if updates else 'Personal action has no result.')
+            return CompanionReply(message,updates,provider='personal-local',confirmation_id=identity)
+        reviewed = re.fullmatch(r'preview (?:personalized )?cloud reply(?: with (chat|memories|both))?\s*:\s*(.+)',text,re.I|re.S)
+        if reviewed:
+            if source != 'explicit text':
+                return CompanionReply('Request and approve a selected-context preview in the owner workspace.',provider='local-policy')
+            if self.loop.active is not None:
+                return CompanionReply('Finish or cancel the current task before creating a cloud-context preview.',provider='local-policy')
+            try:
+                identity = self.reviewed_cloud.create(reviewed[2],session,reviewed[1] or 'chat')
+            except (PermissionError,ValueError) as error:
+                return CompanionReply(str(error),provider='local-policy')
+            plan = ExecutionPlan('One reply from Gemini using an exact owner-reviewed context snapshot',
+                (PlanStep(ToolCall(self.reviewed_cloud.NAME,{'draft_id':identity}),'Review selected context before sharing'),))
+            updates = tuple(self.loop.start(plan,session,dry_run=self.config.dry_run))
+            confirmation = next((item.confirmation_id for item in updates if item.confirmation_id),None)
+            return CompanionReply('Review the complete outbound request in Confirmations. Nothing has been sent. Approval applies to one reply only.',
+                                  updates,provider='local-policy',confirmation_id=confirmation)
+        if lowered in {'new conversation', 'clear conversation', 'forget this conversation'}:
+            self.reviewed_cloud.clear(session.session_id)
+            self.working_memory.clear(session.session_id, project_id=scope)
+            self.goal_dialogue.clear(session.session_id, scope)
+            with self._context_lock:
+                self._session_context.pop(session.session_id, None)
+            with self._preference_lock:
+                self._preference_candidates.pop(session.session_id, None)
+            return CompanionReply('Conversation context cleared. Approved saved memories are retained.', provider='local-policy')
+        if lowered in {'what were you saying', 'what were we discussing', 'repeat your last reply'}:
+            turns = self.working_memory.recent(session.session_id, limit=20, project_id=scope)
+            previous = next((turn.text for turn in reversed(turns) if turn.role == 'assistant'), '')
+            return CompanionReply(previous or 'There is no earlier reply in this conversation yet.', provider='local-context')
+        if lowered in {'what is my current task','what are you working on','what is left','why did that fail','what is the next step'}:
+            summary=self.goal_dialogue.summary(session.session_id,scope)
+            return CompanionReply(summary or 'No task goal is active in this conversation. Saved execution checkpoints are available in Tasks.',provider='local-context')
+        if lowered in {'show task history','show my saved tasks','review saved task checkpoints'}:
+            if session.actor.role is not Role.OWNER:
+                return CompanionReply('Owner authentication is required to review saved task checkpoints.',provider='local-policy')
+            rows=self.jobs.list_jobs(session.actor.user_id,limit=10)
+            lines=['Saved execution checkpoints (all projects; sanitized metadata only):']
+            for row in rows:
+                lines.append(f"{row['job_id']}: {row['status']}; "+', '.join(f"{s['tool']}={s['status']}" for s in row['steps']))
+            lines.append('Recovery requires the exact original plan and reconciliation of uncertain effects. No saved action was replayed.')
+            return CompanionReply('\n'.join(lines) if rows else 'No saved execution checkpoints were found.',provider='local-context')
+        if lowered in {'continue','try again','finish it','finish the task'} and self.loop.active is None:
+            if self.goal_dialogue.can_observe_editor(session.session_id,scope):
+                # Reconcile the requested project by observation only. Existing
+                # app.open_project verifies identity and cannot relaunch here.
+                text=lowered='check the project'
+            else:
+                summary=self.goal_dialogue.summary(session.session_id,scope)
+                if summary:
+                    return CompanionReply(summary+'\nTell me the specific next action; uncertain writes or sends will not be replayed.',provider='local-context')
+                return CompanionReply('Which unfinished task should I continue? Review saved task checkpoints or name the project.',provider='local-context')
+        if lowered in {'continue','try again','finish it','finish the task'}:
+            active=self.loop.active
+            if active is not None and active.session.session_id!=session.session_id:
+                return CompanionReply('Continue the task from its authenticated session.',provider='local-policy')
+            if active is not None and active.waiting_confirmation_id:
+                return CompanionReply('This task is waiting for your exact approval in Confirmations. Continue does not approve it.',
+                                      provider='local-context',confirmation_id=active.waiting_confirmation_id)
+            if active is not None and active.paused:
+                updates=tuple(self.loop.resume_paused(session))
+                self._update_context(updates,session)
+                return CompanionReply(next((u.message for u in reversed(updates) if u.message),'Task resumed.'),updates,provider='local-context')
+            return CompanionReply('The existing task is still running. No duplicate task was submitted.',provider='local-context')
         preference_control = self._handle_preference_control(text, session)
         if preference_control is not None:
             return preference_control
         try:
-            goal_turn = self.goal_dialogue.route(text, session, scope)
+            goal_turn = self.goal_dialogue.route(text, session, scope,literal_text=literal_text)
         except ValueError as error:
             return CompanionReply(str(error), provider='local-safety')
+        active = self.loop.active
+        if (goal_turn is not None and goal_turn.replaces_message and active is not None
+                and active.waiting_confirmation_id and active.session == session
+                and active.plan.steps[active.next_index].call.tool_name == 'whatsapp.send'):
+            # Editing either slot invalidates the entire old exact-message approval.
+            self.loop.reject(active.waiting_confirmation_id,session)
         if goal_turn is not None and goal_turn.control:
             if self.loop.active is None:
                 return CompanionReply('No running tool task. Approved document drafts remain available for review or reconciliation.',
                                       provider='personal-operator', intent=goal_turn.intent)
             updates = tuple(self.pause_job(session) if goal_turn.control == 'pause' else self.loop.resume_paused(session))
+            self._update_context(updates,session)
             return CompanionReply(next((u.message for u in reversed(updates) if u.message), 'Task state updated.'),
                                   updates, provider='personal-operator', intent=goal_turn.intent)
         if goal_turn is not None and goal_turn.response:
@@ -618,22 +856,34 @@ class CompanionController:
             {"role": turn.role, "text": redact_text(turn.text)[:1600]}
             for turn in self.working_memory.recent(session.session_id, limit=8, project_id=scope)
         ]
+        # Contextual dialogue is resolved on-device. A cloud-first setting
+        # cannot authorize exporting private conversation or saved facts.
+        context['requires_local_context'] = bool(context['local_conversation']) or bool(
+            goal_turn is not None and goal_turn.conversation_only)
+        summary=self.working_memory.summary(session.session_id,project_id=scope)
+        goal_summary=self.goal_dialogue.summary(session.session_id,scope)
+        if summary:context['local_summary']=summary
+        if goal_summary:context['local_goal']=goal_summary
+        if summary or goal_summary:context['requires_local_context']=True
+        stated_name=self.working_memory.stated_name(session.session_id,project_id=scope)
+        if stated_name:
+            context['local_profile']=[{'key':'conversation.name','value':stated_name,
+                'source':'Self-reported for this conversation only; not authentication or a saved profile'}]
+            context['requires_local_context']=True
         emotional = infer_emotional_context(text)
         if emotional is not None:
             context["emotional_guidance"] = emotional.response_guidance
         candidate_memories = []
-        # Long-term values only enter a guaranteed local Ollama prompt. When a
-        # cloud planner is enabled, memory is available only through explicit
-        # local retrieval tools after normal policy checks.
-        local_only = (self.planner.ollama is not None and self.planner.ollama.offline
-                      and self.planner.policy.mode is ReasoningMode.OFFLINE_ONLY)
-        if local_only and self.memory_store.enabled:
+        # Relevant approved facts remain local even when online mode is selected.
+        if self.memory_store.enabled and session.actor.role in {Role.OWNER, Role.TRUSTED}:
             candidate_memories = self.memory_retriever.retrieve(
                 session.actor, owner_id=session.actor.user_id, query=text,
                 include_sensitive=False, limit=3,
                 project_id=scope,
+                semantic=goal_turn is None and self.planner.deterministic.plan(text,last_app=last_app,last_contact=last_contact,last_search_query=last_search_query) is None,
             )
             if candidate_memories:
+                context['requires_local_context'] = True
                 context["local_memory"] = [
                     {"key": item.record.key, "value": redact_text(item.record.value)[:1200], "type": item.record.memory_type,
                      'source_type': item.record.source_type, 'project_id': item.record.project_id,
@@ -642,6 +892,21 @@ class CompanionController:
                 ]
         if session.actor.role is Role.OWNER:
             context['style_guidance'] = self.preference_store.style_hints(session.actor, owner_id=session.actor.user_id, project_id=scope)
+            if session.auth_method in {AuthMethod.LOCAL_UI,AuthMethod.DEVICE_CREDENTIAL}:
+                corrections=self.personal.corrections(session,text)
+                if corrections:
+                    context['local_corrections']=corrections
+                    context['requires_local_context']=True
+                profile=self.personal.profiles(session)
+                if profile:
+                    context.setdefault('local_profile',[]).extend({'key':r.key,'value':r.value} for r in profile)
+                    context['requires_local_context']=True
+                    styles={'concise':'Keep answers concise.','detailed':'Explain useful details.',
+                            'direct':'Use direct wording.','warm':'Use warm, natural wording.','balanced':'Balance brevity with useful explanation.'}
+                    style=next((r.value for r in profile if r.key=='profile.response_style'),'')
+                    if style in styles:context['style_guidance']=(context.get('style_guidance','')+' '+styles[style]).strip()
+            if context['style_guidance']:
+                context['requires_local_context'] = True
         self.working_memory.append(session.session_id, "user", redact_text(text), project_id=scope)
         self.loop.states.transition(
             AssistantState.THINKING,
@@ -651,6 +916,8 @@ class CompanionController:
         plan = goal_turn.plan if goal_turn is not None and goal_turn.plan is not None else cancellable_call(
             lambda: self.planner.plan(text, context=context, on_token=on_token) if on_token is not None else self.planner.plan(text, context=context))
         check_request()
+        if plan.provider == 'deterministic' and not plan.steps and plan.clarification is not None:
+            self.goal_dialogue.note_clarification(session.session_id,scope,plan.clarification)
         if goal_turn is not None:
             if goal_turn.conversation_only and plan.steps:
                 return CompanionReply('We are discussing the idea. Execution needs an explicit instruction and approved scope.',
@@ -666,6 +933,11 @@ class CompanionController:
                 step = replace(step, call=replace(step.call, arguments=arguments))
             bound_steps.append(step)
         plan = replace(plan, steps=tuple(bound_steps))
+        gaps=missing_goal_actions(text,plan.steps)
+        if plan.steps and gaps:
+            next_action='The plan is incomplete: '+ '; '.join(gaps)+'. Please specify the missing target or choose a supported workflow.'
+            self.goal_dialogue.note_blocked(session.session_id,scope,text,next_action)
+            return CompanionReply(next_action+' No part of this incomplete plan was executed.',provider='local-safety')
         if (
             not self.memory_store.enabled
             and any(step.call.tool_name.startswith("memory.") for step in plan.steps)
@@ -731,11 +1003,22 @@ class CompanionController:
                 offline=plan.offline,
             )
             return CompanionReply(response, offline=plan.offline, provider=plan.provider, route=plan.route, intent=plan.intent)
+        active = self.loop.active
+        if (active is not None and active.waiting_confirmation_id
+                and active.session.session_id == session.session_id
+                and active.session.actor.user_id == session.actor.user_id
+                and len(active.plan.steps) == len(plan.steps) == 1
+                and active.plan.steps[0].call.tool_name == plan.steps[0].call.tool_name == 'files.inspect_project'
+                and active.plan.steps[0].call.arguments != plan.steps[0].call.arguments):
+            # A corrected target needs a fresh exact-target approval. Revoke the
+            # superseded confirmation through the existing controller path.
+            self.loop.reject(active.waiting_confirmation_id, session)
+        self.goal_dialogue.note_plan(session.session_id,scope,plan)
         updates = tuple(self.loop.start(as_execution_plan(plan, source=source, source_confidence=source_confidence), session, dry_run=self.config.dry_run))
         self._update_context(updates, session)
         confirmation_id = next((item.confirmation_id for item in updates if item.confirmation_id), None)
         text_reply = next((item.message for item in reversed(updates) if item.message), plan.response or "Working on it.")
-        text_reply = self._operator_message(updates, text_reply)
+        text_reply = self._tool_reply(updates, text_reply)
         # Speak observed read results instead of replacing them with a generic
         # dispatch summary. Canonical verification outcomes remain unchanged.
         clock_result = next((item.result for item in updates if item.result is not None
@@ -743,27 +1026,26 @@ class CompanionController:
         if len(plan.steps) == 1 and confirmation_id is None and clock_result is not None:
             text_reply = clock_result.message
         project_handoff = next((item.result for item in updates if item.result is not None
-                                and item.result.tool_name == 'app.open_project'
-                                and any(e.kind == 'project_handoff' for e in item.result.evidence)), None)
+                                and item.result.tool_name == 'app.open_project'), None)
         if len(plan.steps) == 1 and confirmation_id is None and project_handoff is not None:
             text_reply = project_handoff.message
         referenced_memories = list(self._memory_reference(item.record) for item in candidate_memories) if plan.provider == "ollama" else []
-        memory_step = next((step for step in plan.steps if step.call.tool_name == "memory.search"), None)
-        if confirmation_id is None and memory_step is not None and session.actor.role in {Role.OWNER, Role.TRUSTED}:
-            query = str(memory_step.call.arguments.get("query", ""))
-            records = self.memory_retriever.retrieve(
-                session.actor,
-                owner_id=self.owner.user_id,
-                query=query,
-                include_sensitive=False,
-                limit=3,
-                project_id=scope,
-            )
+        memory_result = next((item.result for item in updates if item.result is not None
+                              and item.result.tool_name == 'memory.search' and item.result.success),None)
+        terminal_problem = updates and updates[-1].outcome in {
+            ActionOutcome.FAILED,ActionOutcome.CANCELLED,ActionOutcome.PAUSED,ActionOutcome.WAITING_OWNER}
+        if (confirmation_id is None and memory_result is not None and not terminal_problem
+                and self._resolve_session(session) is not None and session.actor.role in {Role.OWNER,Role.TRUSTED}):
+            record_ids = [row['memory_id'] for evidence in memory_result.evidence if evidence.kind == 'memory_retrieval'
+                          for row in evidence.data.get('records',[])][:3]
+            records = [record for identity in record_ids
+                       if (record := self.memory_store.get(session.actor,identity,project_id=scope)) is not None
+                       and record.sensitivity == 'normal']
             if records:
-                referenced_memories.extend(self._memory_reference(item.record) for item in records)
+                referenced_memories.extend(self._memory_reference(record) for record in records)
                 text_reply = " ".join(
-                    f"Saved{' (' + ', '.join(item.record.annotations) + ')' if item.record.annotations else ''} {item.record.key}: {redact_text(item.record.value)}."
-                    for item in records
+                    f"Saved{' (' + ', '.join(record.annotations) + ')' if record.annotations else ''} {record.key}: {redact_text(record.value)}."
+                    for record in records
                 )
             else:
                 text_reply = "I do not have a non-sensitive memory matching that yet."
@@ -784,12 +1066,18 @@ class CompanionController:
                               confirmation_id=confirmation_id, memory_refs=tuple(unique_refs.values()), route=plan.route, intent=plan.intent)
 
     @staticmethod
-    def _operator_message(updates, default):
+    def _tool_reply(updates, default):
+        if updates and updates[-1].outcome in {
+                ActionOutcome.FAILED, ActionOutcome.CANCELLED,
+                ActionOutcome.PAUSED, ActionOutcome.WAITING_OWNER}:
+            return default
         results = [item.result for item in updates if item.result is not None]
-        if results and all(result.tool_name.startswith('operator.') for result in results):
-            if not any(result.outcome is ActionOutcome.WAITING_OWNER for result in results):
-                return '\n'.join(dict.fromkeys(result.message for result in results))
-        return default
+        if not results or any(result.outcome is ActionOutcome.WAITING_OWNER for result in results):
+            return default
+        messages = list(dict.fromkeys(result.message for result in results))
+        if any(result.outcome in {ActionOutcome.DISPATCHED_UNVERIFIED, ActionOutcome.DRY_RUN} for result in results):
+            messages.append(default)
+        return '\n'.join(dict.fromkeys(messages))
 
     @staticmethod
     def _memory_reference(record):
@@ -804,6 +1092,8 @@ class CompanionController:
         }
 
     def stop_current_task(self, *, request_id: str | None = None):
+        self.reviewed_cloud.clear()
+        self.goal_dialogue.cancel_inspections()
         context = self._requests.cancel()
         identity = request_id or (context.request_id if context else "")
         updates = self.loop.cancel("Cancelled by user")
@@ -872,8 +1162,21 @@ class CompanionController:
             return CompanionReply('Session changed during device authentication; approval denied.',
                                   (ExecutionUpdate('denied', 'Fresh authorization required'),))
         updates = tuple(self.loop.approve_and_resume(confirmation_id, session, method))
+        self._update_context(updates,session)
         message = next((item.message for item in reversed(updates) if item.message), 'Approval processed.')
-        return CompanionReply(self._operator_message(updates, message), updates, offline=self.planner.offline, provider=self.planner.last_provider)
+        message = self._tool_reply(updates, message)
+        last_result=next((u.result for u in reversed(updates) if u.result is not None),None)
+        if last_result is not None and last_result.tool_name.startswith('personal.'):
+            message=last_result.message
+        reviewed_reply = next((item.result for item in updates if item.result is not None
+            and item.result.tool_name == self.reviewed_cloud.NAME and item.result.success and not item.result.dry_run),None)
+        if reviewed_reply is not None:
+            self.personal.mark_cloud(session)
+            message = 'Gemini reply (not independently fact-checked): ' + reviewed_reply.message.removeprefix(
+                'Dispatched; the requested postcondition is not verified. ')
+        check_request()
+        self.working_memory.append(session.session_id, 'assistant', message, project_id=self.active_project(session))
+        return CompanionReply(message, updates, offline=self.planner.offline, provider=self.planner.last_provider,route=self.planner.last_route)
 
     @traced_continuation
     def resume_paused(self, session: SessionContext) -> CompanionReply:
@@ -963,10 +1266,18 @@ class CompanionController:
                 "Rejection denied because the authenticated session is expired or invalid.",
             )
             return CompanionReply(update.message, (update,))
+        pending = self.registry.confirmations.get(confirmation_id)
         updates = tuple(self.loop.reject(confirmation_id, active_session))
+        if (pending is not None and pending.tool_name == self.reviewed_cloud.NAME
+                and pending.session_id == active_session.session_id
+                and pending.actor_id == active_session.actor.user_id
+                and self.registry.confirmations.get(confirmation_id) is None):
+            self.reviewed_cloud.clear(active_session.session_id)
         return CompanionReply("The action was rejected.", updates)
 
     def emergency_stop(self) -> CompanionReply:
+        self.reviewed_cloud.clear()
+        self.goal_dialogue.cancel_inspections()
         updates = tuple(self.loop.trigger_emergency_stop())
         return CompanionReply("Emergency stop activated.", updates)
 
@@ -978,6 +1289,7 @@ class CompanionController:
         updates: tuple[ExecutionUpdate, ...],
         session: SessionContext,
     ) -> None:
+        self.goal_dialogue.observe(session.session_id,self.active_project(session),updates)
         changed: dict[str, str] = {}
         for update in updates:
             if update.result is None:

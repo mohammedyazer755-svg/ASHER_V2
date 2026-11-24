@@ -4,6 +4,8 @@ import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { createPresentationEnvelope } from "../motion.js";
 
                               
                                                                         
@@ -31,7 +33,7 @@ export function createOrbScene(container             )              {
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: false });
   renderer.setSize(width, height);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.8;
   container.appendChild(renderer.domElement);
@@ -56,7 +58,7 @@ export function createOrbScene(container             )              {
 
   const bloom = new UnrealBloomPass(
     new THREE.Vector2(width, height),
-    1.8, // strength
+    0.55, // bounded startup strength, same as idle; no bright first frame
     0.4, // radius
     0.2, // threshold
   );
@@ -99,6 +101,8 @@ export function createOrbScene(container             )              {
   };
   const chromaticPass = new ShaderPass(chromaticShader);
   composer.addPass(chromaticPass);
+  // Map the combined HDR bloom to display range instead of clipping to white.
+  composer.addPass(new OutputPass());
 
   // Controls
   const controls = new OrbitControls(camera, renderer.domElement);
@@ -1004,7 +1008,6 @@ export function createOrbScene(container             )              {
   // ANIMATION
   // ═══════════════════════════════════════════════
   const clock = new THREE.Clock();
-  let flickerTimer = 0;
   let rafId = 0;
   let disposed = false;
   let renderingActive = false;
@@ -1013,12 +1016,23 @@ export function createOrbScene(container             )              {
   let assistantState = 'standby';
   let elapsedTime = 0;
   let liveAudioLevel = 0.0;
+  const envelope = createPresentationEnvelope();
+  let lastFrameAt = 0;
+  let frameCount = 0;
+  let frameTimeMax = 0;
+  let frameTimeTotal = 0;
+  let resizeCount = 0;
+  let viewportWidth = width;
+  let viewportHeight = height;
 
   function setActive(value) {
-    renderingActive = Boolean(value);
+    const next = Boolean(value) && !disposed;
+    if (next === renderingActive) return;
+    renderingActive = next;
     cancelAnimationFrame(rafId);
     rafId = 0;
     if (renderingActive && !disposed) {
+      lastFrameAt = 0;
       clock.start();
       if (motionIntensity > 0) rafId = requestAnimationFrame(animate);
       else composer.render();
@@ -1026,9 +1040,14 @@ export function createOrbScene(container             )              {
   }
 
   function setMotion(value) {
-    motionIntensity = Math.max(0, Math.min(1, Number(value) || 0));
+    const next = Math.max(0, Math.min(1, Number(value) || 0));
+    if (motionIntensity === next) return;
+    motionIntensity = next;
     chromaticPass.uniforms.uIntensity.value = motionIntensity ? 0.003 : 0;
-    setActive(renderingActive);
+    if (renderingActive) {
+      renderingActive = false;
+      setActive(true);
+    }
   }
 
   function setAudioLevel(level) {
@@ -1060,9 +1079,18 @@ export function createOrbScene(container             )              {
     if (renderingActive && motionIntensity === 0) composer.render();
   }
 
-  function animate() {
+  function animate(now) {
     if (disposed || !renderingActive || motionIntensity <= 0) return;
     rafId = requestAnimationFrame(animate);
+    // Bound rendering load while speech/local inference also need the GPU.
+    if (lastFrameAt && now - lastFrameAt < 1000 / 45) return;
+    if (lastFrameAt) {
+      const interval = now - lastFrameAt;
+      frameTimeMax = Math.max(frameTimeMax, interval);
+      frameTimeTotal += interval;
+    }
+    lastFrameAt = now;
+    frameCount += 1;
     const speedMap = {
       idle: 0.35,
       listening: 0.7,
@@ -1078,12 +1106,14 @@ export function createOrbScene(container             )              {
       currentKey = assistantState;
     }
     const speed = speedMap[currentKey] ?? speedMap[assistantPhase] ?? 0.35;
-    const step = Math.min(.05, clock.getDelta()) * 60 * speed * motionIntensity;
+    const dt = Math.min(.05, clock.getDelta());
+    const step = dt * 60 * speed * motionIntensity;
     elapsedTime += step / 60;
     const t = elapsedTime;
 
     // Audio envelope modulation
-    const audioBoost = liveAudioLevel * 0.8;
+    const presentation = envelope.advance(assistantPhase, liveAudioLevel, dt, motionIntensity);
+    const audioBoost = presentation.level * 0.25;
 
     // Outer shell rotation
     outerShell.rotation.y += 0.0015 * step;
@@ -1107,12 +1137,12 @@ export function createOrbScene(container             )              {
     icoWire.rotation.y += 0.012 * step;
 
     // Core pulse — smooth breathing modulated by audio, no abrupt flash or blackout
-    const breathe = Math.sin(t * 1.2) * 0.08;
-    const coreScale = 1.0 + breathe + audioBoost * 0.35;
+    const breathe = Math.sin(t * 1.2) * 0.015 * motionIntensity;
+    const coreScale = presentation.coreScale + breathe;
     coreSphere.scale.setScalar(coreScale);
-    coreSphereMat.opacity = Math.max(0.08, Math.min(0.45, 0.18 + breathe * 0.06 + audioBoost * 0.2));
+    coreSphereMat.opacity = presentation.coreOpacity;
     glowSphere.scale.setScalar(1.0 + breathe * 0.6 + audioBoost * 0.3);
-    glowSphereMat.opacity = Math.max(0.04, Math.min(0.35, 0.12 + breathe * 0.04 + audioBoost * 0.15));
+    glowSphereMat.opacity = presentation.glowOpacity;
     icoWire.scale.setScalar(1.0 + breathe * 0.4);
     icoWireMat.opacity = Math.min(0.85, 0.45 + breathe * 0.1);
 
@@ -1197,23 +1227,8 @@ export function createOrbScene(container             )              {
     // Holographic pedestal subtle rotation
     pedestalGroup.rotation.y += 0.0005 * step;
 
-    // Soft subtle panel activity in thinking phase without jarring flashes
-    flickerTimer += step / 60;
-    if (flickerTimer > 0.4) flickerTimer = 0;
-
-    // Bloom pulse
-    const bloomMap = {
-      idle: 0.65,
-      listening: 0.80,
-      thinking: 0.85,
-      speaking: 0.80,
-      working: 0.85,
-      error: 0.75,
-      paused: 0.55,
-      locked: 0.45,
-    };
-    const baseBloom = bloomMap[assistantPhase] ?? 1.2;
-    bloom.strength = baseBloom + (audioBoost * 0.3) + Math.sin(t * .8) * .1 * motionIntensity;
+    // Fixed brightness per state, smoothly transitioned; no audio bloom pulse.
+    bloom.strength = presentation.bloom;
 
     // Update chromatic aberration time
     chromaticPass.uniforms.uTime.value = t;
@@ -1228,6 +1243,8 @@ export function createOrbScene(container             )              {
   function onResize() {
     const w = Math.max(1, container.clientWidth);
     const h = Math.max(1, container.clientHeight);
+    if (w === viewportWidth && h === viewportHeight) return;
+    viewportWidth = w; viewportHeight = h; resizeCount += 1;
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     renderer.setSize(w, h);
@@ -1239,6 +1256,7 @@ export function createOrbScene(container             )              {
 
   // ——— CLEANUP ———
   function dispose() {
+    if (disposed) return;
     disposed = true;
     cancelAnimationFrame(rafId);
     window.removeEventListener("resize", onResize);
@@ -1277,6 +1295,10 @@ export function createOrbScene(container             )              {
   }
 
   return {
+    diagnostics: () => Object.freeze({frameCount, frameTimeMax,
+      meanFrameTime: frameCount > 1 ? frameTimeTotal / (frameCount - 1) : 0,
+      resizeCount, bloom: bloom.strength, renderingActive, motionIntensity,
+      pixelRatio: renderer.getPixelRatio()}),
     setActive,
     setMotion,
     setAssistantPhase,

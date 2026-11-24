@@ -96,6 +96,8 @@ class AsherConfig:
     whisper_device: str = "auto"
     whisper_compute_type: str = "int8_float16"
     microphone_index: int | str | None = None
+    speech_languages: tuple[str,...] = ('en',)
+    voice_idle_seconds: int = 30
     reasoning_mode: str = 'offline_only'
     allow_cloud_reasoning: bool = False
     cloud_provider: str = 'openai'
@@ -119,6 +121,7 @@ class AsherConfig:
 
     @classmethod
     def load(cls, runtime_dir: str | Path | None = None) -> "AsherConfig":
+        from asher.voice.languages import parse_languages
         owner_name = (
             os.getenv("ASHER_OWNER_NAME")
             or os.getenv("NAME")
@@ -154,6 +157,8 @@ class AsherConfig:
             openai_tts_model=os.getenv("ASHER_OPENAI_TTS_MODEL", "gpt-4o-mini-tts").strip(),
             voice_profile=os.getenv("ASHER_VOICE_PROFILE", "asher_male").strip(),
             whisper_model=os.getenv("ASHER_WHISPER_MODEL", "distil-large-v3").strip(),
+            speech_languages=parse_languages(os.getenv('ASHER_SPEECH_LANGUAGES','en')),
+            voice_idle_seconds=_integer('ASHER_VOICE_IDLE_SECONDS',30,15,300),
             whisper_device=device,
             whisper_compute_type=os.getenv("ASHER_WHISPER_COMPUTE_TYPE", "int8_float16").strip(),
             microphone_index=_microphone_index(),

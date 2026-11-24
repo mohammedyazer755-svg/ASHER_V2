@@ -22,12 +22,12 @@ class PresentationMixin:
             AssistantState.ERROR,
             AssistantState.STOPPED,
         }:
-            color = QColor("#FF7088")
+            color = QColor("#ff3344")
         elif not owner_session_active or state in {
             AssistantState.LOCKED,
             AssistantState.AWAITING_CONFIRMATION,
         }:
-            color = QColor("#F0B46E")
+            color = QColor("#ff9500")
         elif microphone_active or state in {
             AssistantState.WAKE_DETECTED,
             AssistantState.AUTHENTICATING,
@@ -37,9 +37,9 @@ class PresentationMixin:
             AssistantState.EXECUTING,
             AssistantState.SPEAKING,
         }:
-            color = QColor("#66C8FF")
+            color = QColor("#00e5ff")
         else:
-            color = QColor("#86EBCB")
+            color = QColor("#00ff88")
         rim = color.lighter(145).name()
         self.header_state_dot.setStyleSheet(
             f"background: {color.name()}; border: 1px solid {rim}; border-radius: 4px;"
@@ -164,33 +164,41 @@ class PresentationMixin:
         self.privacy_badge.setText(privacy["label"])
         self.privacy_badge.setToolTip(privacy["description"])
         self.privacy_badge.setAccessibleDescription(privacy["description"])
-        self.privacy_badge.setStyleSheet(f"color: {privacy['color']};")
+        self.privacy_badge.setStyleSheet(
+            f"color: {privacy['color']}; "
+            "background: rgba(0, 229, 255, 0.08); "
+            "border: 1px solid rgba(0, 229, 255, 0.40); "
+            "border-radius: 12px; "
+            "padding: 4px 12px; "
+            "font-weight: 700; "
+            "letter-spacing: 0.05em;"
+        )
         self.header_offline.hide()
         self.companion_mode.privacy_badge.setText(privacy["label"])
         self.companion_mode.privacy_badge.setToolTip(privacy["description"])
         self.companion_mode.privacy_badge.setAccessibleDescription(privacy["description"])
         if status.offline:
             self.header_offline.setText("LOCAL MODE")
-            self.header_offline.set_tone("#67C8FF")
+            self.header_offline.set_tone("#00e5ff")
             self.header_api.setText("API DISABLED")
-            self.header_api.set_tone("#777185")
+            self.header_api.set_tone("#5c6a82")
         elif status.api_configured:
             self.header_offline.setText("HYBRID MODE")
-            self.header_offline.set_tone("#9B83FF")
+            self.header_offline.set_tone("#00e5ff")
             self.header_api.setText("API CONFIGURED")
-            self.header_api.set_tone("#82E7C7")
+            self.header_api.set_tone("#00ff88")
         else:
             self.header_offline.setText("LOCAL MODE")
-            self.header_offline.set_tone("#67C8FF")
+            self.header_offline.set_tone("#00e5ff")
             self.header_api.setText("API UNAVAILABLE")
-            self.header_api.set_tone("#C7A46A")
+            self.header_api.set_tone("#ff9500")
         self.header_session.setText(
             "SESSION ACTIVE" if status.owner_session_active else "SESSION EXPIRED"
         )
         self.header_api.hide()
         self.header_session.hide()
         self.header_session.set_tone(
-            "#82E7C7" if status.owner_session_active else "#F1A36F"
+            "#00ff88" if status.owner_session_active else "#ff9500"
         )
         self.reauthenticate_button.setEnabled(not status.owner_session_active)
         self.reauthenticate_button.setVisible(not status.owner_session_active)

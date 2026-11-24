@@ -5,16 +5,19 @@ Cinematic obsidian glassmorphism palette with electric cyan accents.
 from types import MappingProxyType
 
 PALETTE = MappingProxyType({
-    "canvas": "#090d16",
-    "surface": "#111726",
-    "elevated": "#1a2236",
-    "accent": "#38bdf8",
-    "secondary": "#94a3b8",
+    "canvas": "#02050b",
+    "surface": "#061224",
+    "elevated": "#0c1e36",
+    "accent": "#00e5ff",
+    "accent_dim": "#00a3cc",
+    "gold": "#ff9500",
+    "gold_bright": "#ffb800",
+    "secondary": "#8e9bb0",
     "primary": "#f8fafc",
-    "danger": "#ef4444",
-    "danger_text": "#f87171",
-    "positive": "#86efac",
-    "warning": "#fde68a",
+    "danger": "#ff3344",
+    "danger_text": "#ff6b7d",
+    "positive": "#00ff88",
+    "warning": "#ffb800",
 })
 FONT_FAMILY = '"Segoe UI Variable Text", "Segoe UI", sans-serif'
 MONOSPACE_FAMILY = '"Consolas", "Cascadia Code", monospace'

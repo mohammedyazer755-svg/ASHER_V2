@@ -24,6 +24,7 @@ from asher.tools.registry import ToolRegistry
 from asher.tools.system import SystemTools
 from asher.tools.whatsapp import WhatsAppTools
 from asher.tools.windows import AppCatalog, WindowsAppTools
+from asher.tools.chrome import ChromeTools
 from asher.tools.uia import UIATools, load_profiles
 
 
@@ -50,6 +51,8 @@ def build_registry(config: AsherConfig, database: Database | None = None, *, con
     project_roots.extend(profile.repo_root for profile in project_profiles)
     for definition in WindowsAppTools(catalog, project_roots=project_roots).definitions():
         registry.register(definition)
+    for definition in ChromeTools().definitions():
+        registry.register(definition)
     for definition in BrowserTools().definitions():
         registry.register(definition)
     for definition in SystemTools(config.runtime.screenshots).definitions():
@@ -62,6 +65,7 @@ def build_registry(config: AsherConfig, database: Database | None = None, *, con
     if configured_roots:
         roots.extend(Path(item.strip()) for item in configured_roots.split(os.pathsep) if item.strip())
     protected_runtime = [
+        config.runtime.root/'project-profiles.json',
         config.runtime.database,
         Path(str(config.runtime.database) + "-wal"),
         Path(str(config.runtime.database) + "-shm"),
