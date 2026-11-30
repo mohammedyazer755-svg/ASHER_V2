@@ -11,11 +11,11 @@ Try:
 * `Explain recursion in one sentence.`
 * `search Google for Python documentation`
 
-**Stop immediately:** Ctrl+Shift+Space or the square Stop button. Esc leaves fullscreen; a second Esc returns to the workspace. The keyboard/workspace button opens the normal conversation pages. Settings includes microphone/device diagnostics and the native low-resource view.
+Use **Minimize**, **Workspace** and **Cancel task** in the bar above the orb. Cancel task stops the current request and speech. For an emergency stop, use **Ctrl+Shift+Space**, the square Stop button or the native STOP button. Esc leaves fullscreen. A second Esc returns to the workspace. Settings includes microphone diagnostics and the low-resource 2D view.
 
 The local launcher uses the existing **shared microphone** mode: it does not identify a speaker and does not grant owner identity. Public application/media/browser capabilities use the existing shared-mode policy. Private data, sensitive changes and Windows verification still require the existing owner approval paths. Speaker biometrics are not required to try ordinary public commands.
 
-The lighter installed `qwen2.5:3b` is selected because the 9B model timed out under the current workload. `qwen3.5:9b` remains installed; change `ASHER_OLLAMA_MODEL` in your ignored `.env` to select it. Speech recognition runs on CPU/int8 to leave GPU room for the orb and Qwen. Local speech output uses Windows SAPI.
+This PC uses `qwen3.5:4b` for local reasoning. The untracked `.env` selects the local model, English recognition and the female Kokoro voice. Windows speech is available as a fallback.
 
 For Gemini or Groq online reasoning, follow [ONLINE_SETUP.md](ONLINE_SETUP.md), then double-click **`START_ASHER_ONLINE.cmd`**. Online mode requires your own provider key.
 

@@ -35,7 +35,7 @@ export function createOrbScene(container             )              {
   renderer.setSize(width, height);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.8;
+  renderer.toneMappingExposure = 0.72;
   container.appendChild(renderer.domElement);
 
   const onContextLost = (event) => {
@@ -58,7 +58,7 @@ export function createOrbScene(container             )              {
 
   const bloom = new UnrealBloomPass(
     new THREE.Vector2(width, height),
-    0.55, // bounded startup strength, same as idle; no bright first frame
+    0.46, // Match the idle envelope from the first frame.
     0.4, // radius
     0.2, // threshold
   );
@@ -1025,6 +1025,14 @@ export function createOrbScene(container             )              {
   let viewportWidth = width;
   let viewportHeight = height;
 
+  function requestStaticFrame() {
+    if (disposed || !renderingActive || motionIntensity > 0 || rafId) return;
+    rafId = requestAnimationFrame(() => {
+      rafId = 0;
+      if (!disposed && renderingActive && motionIntensity === 0) composer.render();
+    });
+  }
+
   function setActive(value) {
     const next = Boolean(value) && !disposed;
     if (next === renderingActive) return;
@@ -1035,7 +1043,7 @@ export function createOrbScene(container             )              {
       lastFrameAt = 0;
       clock.start();
       if (motionIntensity > 0) rafId = requestAnimationFrame(animate);
-      else composer.render();
+      else requestStaticFrame();
     } else clock.stop();
   }
 
@@ -1069,14 +1077,14 @@ export function createOrbScene(container             )              {
   function setAssistantState(value) {
     assistantState = String(value ?? 'standby').trim().toLowerCase() || 'standby';
     updateCoreColors();
-    if (renderingActive && motionIntensity === 0) composer.render();
+    requestStaticFrame();
   }
 
   function setAssistantPhase(value) {
     const validPhases = ['idle', 'listening', 'thinking', 'speaking', 'working', 'error', 'paused', 'locked'];
     assistantPhase = validPhases.includes(value) ? value : 'idle';
     updateCoreColors();
-    if (renderingActive && motionIntensity === 0) composer.render();
+    requestStaticFrame();
   }
 
   function animate(now) {
@@ -1249,6 +1257,8 @@ export function createOrbScene(container             )              {
     camera.updateProjectionMatrix();
     renderer.setSize(w, h);
     composer.setSize(w, h);
+    // Resizing reallocates the canvas even when animation is disabled.
+    requestStaticFrame();
   }
   window.addEventListener("resize", onResize);
   const resizeObserver = new ResizeObserver(onResize);

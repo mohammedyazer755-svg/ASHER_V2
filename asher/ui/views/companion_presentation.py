@@ -9,10 +9,13 @@ class CompanionPresentationMixin:
     """Controller-backed UI operations retained on the main window interface."""
 
     _manual_companion_mode: bool = False
+    _companion_dismissed: bool = False
 
     def _set_companion_mode(self, enabled: bool, manual: Any = None) -> None:
         if manual is not None:
             self._manual_companion_mode = bool(manual)
+            if enabled and manual:
+                self._companion_dismissed = False
         elif not enabled:
             self._manual_companion_mode = False
 
@@ -45,6 +48,14 @@ class CompanionPresentationMixin:
         self._companion_restore_pending = False
         if hasattr(self, "home") and hasattr(self.home, "companion_host") and hasattr(self, "stack") and self.stack.currentWidget() is self.home:
             self.home.companion_host.resume_rendering()
+
+    def leave_command_center(self) -> None:
+        """Honor a workspace selection until the current voice turn settles."""
+        status = self.controller.status()
+        self._companion_dismissed = should_use_companion_mode(
+            status.state, bool(status.microphone_active)
+        )
+        self._set_companion_mode(False)
 
     def _leave_companion_fullscreen(self) -> bool:
         """Reveal the regular resizable Companion window without ending it."""
@@ -86,12 +97,12 @@ class CompanionPresentationMixin:
             # Preserved manual immersive command center entry:
             # Do not kick out to workspace on idle mic ticks!
             return
-        self._set_companion_mode(
-            should_use_companion_mode(
-                status.state,
-                bool(status.microphone_active),
-            )
+        show_for_voice = should_use_companion_mode(
+            status.state, bool(status.microphone_active)
         )
+        if not show_for_voice:
+            self._companion_dismissed = False
+        self._set_companion_mode(show_for_voice and not self._companion_dismissed)
 
     def set_companion_appearance(self, appearance: str) -> None:
         clean = "female" if str(appearance).lower() == "female" else "male"

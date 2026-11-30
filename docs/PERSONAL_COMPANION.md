@@ -14,9 +14,9 @@ This upgrade adds SQLite schema 9. A private pre-upgrade backup was created whil
 .\start_asher_live.ps1 -Local
 ```
 
-The current local selection is `asher_female_bilingual`: English uses Kokoro `af_heart`; Tamil currently uses a **basic, robotic eSpeak fallback**, not the proposed neural Tamil voice. The optional neural Tamil model is access-gated and has not been installed or accepted in a listening test. Tamil failure is reported instead of silently reading Tamil through English SAPI. Set `ASHER_VOICE_PROFILE=asher_female_neural` for the English-only neural profile, or `asher_female` for Windows speech. No cloud speech key is required.
+The live checkout uses English recognition and the local female Kokoro voice. The local settings are `ASHER_SPEECH_LANGUAGES=en` and `ASHER_VOICE_PROFILE=asher_female_neural`. Select `asher_female` for Windows speech. Both options work without a cloud speech key.
 
-The configured speech languages are `ASHER_SPEECH_LANGUAGES=en,ta`; the conversation idle timeout is `ASHER_VOICE_IDLE_SECONDS=300`. This does not extend an authenticated session or override lock, Stop, permissions or required confirmations. Short mixed-language recognition is **not ready**: the owner-present tests detected microphone signal but did not reliably recognize the three expected commands. See [voice-first acceptance](qa/VOICE_FIRST_ACCEPTANCE.md).
+The conversation idle timeout is `ASHER_VOICE_IDLE_SECONDS=300`. Previous owner-present tests detected microphone signal but did not reliably recognize the three mixed-language test commands. See [voice-first acceptance](qa/VOICE_FIRST_ACCEPTANCE.md).
 
 Optional owner-run neural Tamil setup, after accepting the model-access terms yourself:
 

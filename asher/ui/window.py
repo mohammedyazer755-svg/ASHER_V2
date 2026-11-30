@@ -255,7 +255,7 @@ else:
                 if self.isFullScreen():
                     self._leave_companion_fullscreen()
                 else:
-                    self._set_companion_mode(False)
+                    self.leave_command_center()
             else:
                 self.stop_current_task()
 

@@ -88,8 +88,6 @@
         border-bottom-left-radius: 40px;
         border-bottom-right-radius: 40px;
         background: linear-gradient(180deg, rgba(8, 20, 38, 0.6) 0%, rgba(3, 8, 18, 0.2) 100%);
-        backdrop-filter: blur(12px);
-        -webkit-backdrop-filter: blur(12px);
         box-shadow: 0 4px 24px rgba(0, 229, 255, 0.08), inset 0 1px 0 rgba(0, 229, 255, 0.3);
         display: flex;
         justify-content: center;
@@ -135,8 +133,6 @@
         background: radial-gradient(130% 100% at 0% 0%, rgba(14, 26, 46, 0.75) 0%, rgba(4, 10, 20, 0.88) 100%);
         border: 1px solid var(--glass-border);
         border-radius: 14px;
-        backdrop-filter: blur(18px);
-        -webkit-backdrop-filter: blur(18px);
         box-shadow: 0 8px 32px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(0, 229, 255, 0.35), inset 0 0 16px rgba(0, 229, 255, 0.05);
         pointer-events: auto;
         position: relative;
@@ -250,8 +246,6 @@
         flex-direction: column;
         align-items: center;
         gap: 16px;
-        backdrop-filter: blur(16px);
-        -webkit-backdrop-filter: blur(16px);
         pointer-events: auto;
         box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
       }
@@ -885,8 +879,6 @@
         border: 1px solid rgba(0, 229, 255, 0.3);
         border-radius: 8px;
         padding: 10px 18px;
-        backdrop-filter: blur(20px);
-        -webkit-backdrop-filter: blur(20px);
         box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6), inset 0 0 16px rgba(0, 229, 255, 0.05);
         clip-path: polygon(
           12px 0%, calc(100% - 12px) 0%,
@@ -998,8 +990,6 @@
         border: 1px solid rgba(0, 229, 255, 0.22);
         border-radius: 20px;
         padding: 4px 8px;
-        backdrop-filter: blur(14px);
-        -webkit-backdrop-filter: blur(14px);
       }
 
       .pill-btn {
@@ -1194,14 +1184,8 @@
         <button class="hud-btn" id="btn-settings" title="Settings" aria-label="Settings" role="button" tabindex="0">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
         </button>
-        <button class="hud-btn" id="btn-minimize" title="Minimize" aria-label="Minimize" role="button" tabindex="0">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-        </button>
         <button class="hud-btn" id="btn-fullscreen" title="Toggle Fullscreen" aria-label="Toggle Fullscreen" role="button" tabindex="0">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path></svg>
-        </button>
-        <button class="hud-btn" id="btn-close" title="Exit Command Center" aria-label="Exit Command Center" role="button" tabindex="0">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
         </button>
       </div>
 

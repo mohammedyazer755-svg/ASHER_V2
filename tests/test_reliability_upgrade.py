@@ -196,7 +196,7 @@ let prior=0, maxJump=0;
 for(let i=0;i<600;i++) {
  const result=envelope.advance('speaking',i%2,1/60);
  maxJump=Math.max(maxJump,Math.abs(result.level-prior));prior=result.level;
- assert(result.bloom>=.45 && result.bloom<=.62);
+ assert(result.bloom>=.42 && result.bloom<=.52);
  assert(result.coreScale>=1 && result.coreScale<=1.06);
  assert(result.coreOpacity<=.205);
 }

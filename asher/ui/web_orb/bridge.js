@@ -422,8 +422,6 @@ function wireHudControls() {
   document.getElementById("btn-master-mic")?.addEventListener("click", () => trigger("toggle_mic"));
   document.getElementById("btn-keyboard-toggle")?.addEventListener("click", () => trigger("focus_text_chat"));
   document.getElementById("btn-screen-toggle")?.addEventListener("click", () => trigger("toggle_display_mode"));
-  document.getElementById("btn-close")?.addEventListener("click", () => trigger("exit_command_center"));
-  document.getElementById("btn-minimize")?.addEventListener("click", () => trigger("minimize"));
   document.getElementById("btn-fullscreen")?.addEventListener("click", () => trigger("toggle_fullscreen"));
   document.getElementById("btn-settings")?.addEventListener("click", () => trigger("open_settings"));
   document.getElementById("btn-pause-task")?.addEventListener("click", () => trigger("pause_task"));
@@ -563,16 +561,16 @@ try {
   if (typeof QWebChannel !== "undefined") {
     channel = new QWebChannel(qt.webChannelTransport, (ch) => {
       const bridgeObj = ch.objects.asherBridge || ch.objects.bridge;
+      const hudObj = ch.objects.asherHud || ch.objects.hud;
+      if (hudObj) {
+        window._asherHud = hudObj;
+        connectHud(hudObj);
+      }
       if (bridgeObj) {
         window._bridge = bridgeObj;
         connectBridge(bridgeObj);
       } else {
         reportRendererError("asherBridge not found on QWebChannel");
-      }
-      const hudObj = ch.objects.asherHud || ch.objects.hud;
-      if (hudObj) {
-        window._asherHud = hudObj;
-        connectHud(hudObj);
       }
     });
   } else {

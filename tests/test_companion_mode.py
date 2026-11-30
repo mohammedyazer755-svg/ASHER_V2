@@ -181,6 +181,44 @@ class CompanionMinimalUiContractTests(unittest.TestCase):
         self.assertFalse(window.isFullScreen())
         window.close()
 
+    def test_native_companion_controls_work_with_webgl_selected(self) -> None:
+        from dataclasses import replace
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+        from tests.test_ui import _controller
+        from asher.ui.window import AsherMainWindow
+
+        controller = _controller()
+        window = AsherMainWindow(controller)
+        self.addCleanup(window.close)
+        window.show()
+        window._set_companion_mode(True, manual=True)
+        page = window.companion_mode
+        # Simulate WebGL selected without using its page or action bridge.
+        page._renderer_changed(True, "WebGL selected")
+        self.app.processEvents()
+        for button in (page.minimize_button, page.workspace_button, page.cancel_task_button, page.stop_button):
+            self.assertTrue(button.isVisible())
+            self.assertTrue(button.isEnabled())
+
+        QTest.mouseClick(page.minimize_button, Qt.MouseButton.LeftButton)
+        self.app.processEvents()
+        self.assertTrue(window.isMinimized())
+        window.showFullScreen()
+        self.app.processEvents()
+        with patch.object(controller, "stop_current_task", wraps=controller.stop_current_task) as cancel:
+            QTest.mouseClick(page.cancel_task_button, Qt.MouseButton.LeftButton)
+            cancel.assert_called_once_with()
+
+        status = replace(controller.status(), state=AssistantState.LISTENING, microphone_active=True)
+        with patch.object(controller, "status", return_value=status):
+            QTest.mouseClick(page.workspace_button, Qt.MouseButton.LeftButton)
+            window._sync_mode_for_status(status)
+        self.assertIs(window.mode_stack.currentWidget(), window.workspace)
+        window._sync_mode_for_status(replace(status, state=AssistantState.STANDBY))
+        window._sync_mode_for_status(status)
+        self.assertIs(window.mode_stack.currentWidget(), page)
+
     def test_companion_window_toggle_restores_maximized_workspace(self) -> None:
         from tests.test_ui import _controller
         from asher.ui.window import AsherMainWindow

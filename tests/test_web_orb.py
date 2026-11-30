@@ -628,11 +628,11 @@ class WebOrbRendererSourceContractTests(unittest.TestCase):
         self.assertRegex(renderer_source, r"textInner\s*=\s*scatterText\(\s*100")
         self.assertRegex(renderer_source, r"textAmbient\s*=\s*scatterText\(\s*400")
 
-        # Preserve geometry/exposure, but tone-map HDR bloom safely.
-        self.assertIn("renderer.toneMappingExposure = 0.8;", renderer_source)
+        # Use the gentler exposure and startup bloom, with HDR tone mapping.
+        self.assertIn("renderer.toneMappingExposure = 0.72;", renderer_source)
         self.assertRegex(
             renderer_source,
-            r"new UnrealBloomPass\(\s*new THREE\.Vector2\(width, height\),\s*0\.55,\s*(?://[^\n]*\n\s*)?0\.4,\s*(?://[^\n]*\n\s*)?0\.2",
+            r"new UnrealBloomPass\(\s*new THREE\.Vector2\(width, height\),\s*0\.46,\s*(?://[^\n]*\n\s*)?0\.4,\s*(?://[^\n]*\n\s*)?0\.2",
         )
         self.assertIn('composer.addPass(new OutputPass());', renderer_source)
         self.assertIn("ShaderPass", renderer_source)

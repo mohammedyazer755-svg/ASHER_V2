@@ -1,7 +1,7 @@
 // Presentation only: bounded envelopes cannot grant actions or report progress.
 export function createPresentationEnvelope() {
   let level = 0;
-  let bloom = 0.55;
+  let bloom = 0.46;
   return {
     advance(phase, input, seconds, intensity = 1) {
       const dt = Math.min(0.05, Math.max(0, Number(seconds) || 0));
@@ -11,8 +11,8 @@ export function createPresentationEnvelope() {
         ? Math.min(1, Math.max(0, measured)) * motion : 0;
       // Fast enough to follow speech, slow enough to suppress 0/1 frame jumps.
       level += (target - level) * (1 - Math.exp(-dt / 0.22));
-      const desiredBloom = ({idle: .55, listening: .60, thinking: .60,
-        speaking: .60, working: .62, error: .55, paused: .48, locked: .45})[phase] ?? .55;
+      const desiredBloom = ({idle: .46, listening: .50, thinking: .50,
+        speaking: .50, working: .52, error: .46, paused: .44, locked: .42})[phase] ?? .46;
       bloom += (desiredBloom - bloom) * (1 - Math.exp(-dt / 0.45));
       // Audio changes geometry subtly, never whole-scene exposure/bloom.
       return Object.freeze({level, bloom, coreScale: 1 + level * .06,

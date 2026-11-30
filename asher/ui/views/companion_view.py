@@ -72,9 +72,18 @@ class CompanionModePage(QWidget):
         gesture.toggled.connect(self._toggle_gestures)
         self.gesture_button = gesture
         top.addWidget(gesture)
-        cancel_task = QPushButton("Stop")
+        minimize = QPushButton("Minimize")
+        minimize.clicked.connect(window.showMinimized)
+        self.minimize_button = minimize
+        top.addWidget(minimize)
+        workspace = QPushButton("Workspace")
+        workspace.setToolTip("Leave the orb and return to the workspace")
+        workspace.clicked.connect(window.leave_command_center)
+        self.workspace_button = workspace
+        top.addWidget(workspace)
+        cancel_task = QPushButton("Cancel task")
         cancel_task.setObjectName("companionStop")
-        cancel_task.setToolTip("Cancel current request and speech (Esc)")
+        cancel_task.setToolTip("Cancel the current request and speech")
         cancel_task.clicked.connect(window.stop_current_task)
         self.cancel_task_button = cancel_task
         top.addWidget(cancel_task)
@@ -89,6 +98,7 @@ class CompanionModePage(QWidget):
         root.addLayout(top)
 
         self.orb = CompanionOrbHost(self)
+        self.orb.set_animation_intensity(0.5)
         self.orb.set_overlay_text("LISTENING", "")
         self.orb.rendererChanged.connect(self._renderer_changed)
         self.orb.gestureStateChanged.connect(self._gesture_state_changed)
@@ -103,11 +113,11 @@ class CompanionModePage(QWidget):
             )
             self.orb.hud_bridge.register_handler(
                 "toggle_workspace",
-                lambda _p: self.window._set_companion_mode(False) if hasattr(self.window, "_set_companion_mode") else None,
+                lambda _p: self.window.leave_command_center(),
             )
             self.orb.hud_bridge.register_handler(
                 "exit_command_center",
-                lambda _p: self.window._set_companion_mode(False) if hasattr(self.window, "_set_companion_mode") else None,
+                lambda _p: self.window.leave_command_center(),
             )
             self.orb.hud_bridge.register_handler(
                 "emergency_stop",
@@ -130,18 +140,18 @@ class CompanionModePage(QWidget):
                 lambda _p: self.window.showMinimized() if hasattr(self.window, "showMinimized") else None,
             )
             def _handle_settings(_p: str) -> None:
-                self.window._set_companion_mode(False)
+                self.window.leave_command_center()
                 if hasattr(self.window, "select_page"):
                     self.window.select_page("Settings")
 
             def _handle_chat(_p: str) -> None:
-                self.window._set_companion_mode(False)
+                self.window.leave_command_center()
                 if hasattr(self.window, "select_page"):
                     self.window.select_page("Home")
 
             def _handle_nav(route: str) -> None:
                 clean = str(route or "home").lower().strip()
-                self.window._set_companion_mode(False)
+                self.window.leave_command_center()
                 if not hasattr(self.window, "select_page"):
                     return
                 if clean == "home":
@@ -162,20 +172,12 @@ class CompanionModePage(QWidget):
                     self.window.select_page("Home")
 
             def _handle_notifications(_p: str) -> None:
-                self.window._set_companion_mode(False)
+                self.window.leave_command_center()
                 if hasattr(self.window, "select_page"):
                     self.window.select_page("Activity")
 
-            def _handle_audio_wave(_p: str) -> None:
-                controller = getattr(self.window, "controller", None)
-                if controller is not None and hasattr(controller, "toggle_listening"):
-                    try:
-                        controller.toggle_listening()
-                    except Exception:
-                        pass
-
             def _handle_capabilities(_p: str) -> None:
-                self.window._set_companion_mode(False)
+                self.window.leave_command_center()
                 if hasattr(self.window, "select_page"):
                     self.window.select_page("Diagnostics")
 
@@ -184,7 +186,9 @@ class CompanionModePage(QWidget):
             self.orb.hud_bridge.register_handler("focus_text_chat", _handle_chat)
             self.orb.hud_bridge.register_handler("submit_text", self.window.submit_text_from)
             self.orb.hud_bridge.register_handler("open_notifications", _handle_notifications)
-            self.orb.hud_bridge.register_handler("toggle_audio_wave", _handle_audio_wave)
+            self.orb.hud_bridge.register_handler(
+                "toggle_audio_wave", lambda _p: self.window.toggle_listening()
+            )
             self.orb.hud_bridge.register_handler("open_capabilities", _handle_capabilities)
             self.orb.hud_bridge.register_handler("navigate", _handle_nav)
             self.orb.hud_bridge.register_handler("nav_home", lambda _p: _handle_nav("home"))
@@ -254,24 +258,11 @@ class CompanionModePage(QWidget):
         if not webgl_active and self.gesture_button.isChecked():
             self.gesture_button.setChecked(False)
 
-        # In WebGL mode, the cinematic HUD provides its own canopy arch,
-        # header, window buttons, and controls directly on the canvas.
-        if webgl_active:
-            self.brand.setVisible(False)
-            self.presence.setVisible(False)
-            self.privacy_badge.setVisible(False)
-            self.gesture_button.setVisible(False)
-            self.cancel_task_button.setVisible(False)
-            self.stop_button.setVisible(False)
-            self.top_layout.setContentsMargins(0, 0, 0, 0)
-        else:
-            self.brand.setVisible(True)
-            self.presence.setVisible(True)
-            self.privacy_badge.setVisible(True)
-            self.gesture_button.setVisible(True)
-            self.cancel_task_button.setVisible(True)
-            self.stop_button.setVisible(True)
-            self.top_layout.setContentsMargins(24, 16, 24, 8)
+        # Window and safety controls stay native even when Chromium is active.
+        self.brand.setVisible(not webgl_active)
+        self.presence.setVisible(not webgl_active)
+        self.privacy_badge.setVisible(not webgl_active)
+        self.gesture_button.setVisible(not webgl_active)
 
     def _toggle_gestures(self, enabled: bool) -> None:
         applied = self.orb.set_gesture_enabled(bool(enabled))
