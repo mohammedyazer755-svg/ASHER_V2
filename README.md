@@ -1,5 +1,7 @@
 # ASHER
 
+**Restoring after deleting a checkout:** follow [RESTORE.md](RESTORE.md). The full installed Python environment is captured in `requirements-restore.lock`; private profiles, credentials and model weights require separate backup.
+
 **Working Windows checkout:** `D:\VOICE AI`. Double-click **`START_ASHER.cmd`** for the live cinematic assistant with automatic microphone listening. See [START_HERE.md](START_HERE.md) for controls and [ONLINE_SETUP.md](ONLINE_SETUP.md) for Gemini or Groq key setup. Archived phase worktrees are private recovery copies under `.git/asher-recovery/`.
 
 ASHER is a private, local-first Windows 11 voice assistant for conversation, desktop actions, and user-controlled memory.

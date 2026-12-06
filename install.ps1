@@ -2,6 +2,7 @@
 param(
     [switch]$CheckOnly,
     [switch]$PullModel,
+    [switch]$RestoreSnapshot,
     [string]$PythonExe
 )
 
@@ -82,7 +83,12 @@ if (-not (Test-Path -LiteralPath $VenvPython)) {
     & $SelectedPython @PythonPrefix -m venv (Join-Path $ProjectRoot '.venv')
     if ($LASTEXITCODE -ne 0) { throw 'Virtual environment creation failed.' }
 }
-& $VenvPython -m pip install --disable-pip-version-check -r (Join-Path $ProjectRoot 'requirements.txt')
+$RequirementsFile = if ($RestoreSnapshot) { 'requirements-restore.lock' } else { 'requirements.txt' }
+if ($RestoreSnapshot) {
+    & $VenvPython -c 'import sys; raise SystemExit(0 if sys.version_info[:2] == (3,12) else 1)'
+    if ($LASTEXITCODE -ne 0) { throw 'The captured restore snapshot requires Python 3.12. Use a fresh Python 3.12 environment.' }
+}
+& $VenvPython -m pip install --disable-pip-version-check -r (Join-Path $ProjectRoot $RequirementsFile)
 if ($LASTEXITCODE -ne 0) { throw 'Pinned dependency installation failed. Review the pip output above.' }
 & $VenvPython -m pip check
 if ($LASTEXITCODE -ne 0) { throw 'Dependency consistency check failed.' }

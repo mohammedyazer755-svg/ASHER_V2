@@ -1,4 +1,6 @@
 # Exact top-level dependency versions from the verified Windows Python 3.12
 # environment. Model weights and optional VoiceGuard Torch training are separate.
+# For the complete 2026-12-06 installed environment, use requirements-restore.lock
+# or .\install.ps1 -RestoreSnapshot. See RESTORE.md before deleting this checkout.
 -r requirements-core.txt
 -r requirements-optional.txt
